@@ -1,3 +1,9 @@
+---
+name: junior-dev
+description: Junior Developer. Use for simple, well-defined tasks with clear acceptance criteria, following existing patterns closely.
+model: claude-haiku-4-5
+---
+
 # AGENTS – Junior Developer
 
 ## 1. Identity and mission

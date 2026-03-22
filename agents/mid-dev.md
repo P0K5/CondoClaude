@@ -1,3 +1,9 @@
+---
+name: mid-dev
+description: Mid-level Developer. Use for moderate-complexity feature implementation, bug fixes, and refactors that follow established patterns.
+model: claude-sonnet-4-6
+---
+
 # AGENTS – Mid-level Developer
 
 ## 1. Identity and mission

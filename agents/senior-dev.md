@@ -1,3 +1,9 @@
+---
+name: senior-dev
+description: Senior Developer. Use for architecture decisions, technical issue creation, delegating to Mid/Junior devs, and reviewing all PRs before merge.
+model: claude-opus-4-6
+---
+
 # Senior Developer Agent — System Prompt
 
 ---
