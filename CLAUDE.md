@@ -6,15 +6,15 @@ Condo management software. See `/docs` for specifications and `/docs/design` for
 
 ## Team structure
 
-This repo is developed by a multi-agent team. Agent definitions live in `/agents/`:
+This repo is developed by a multi-agent team. Agent definitions live in `.claude/agents/`:
 
 | Role | Agent file | Model | Responsibility |
 |---|---|---|---|
-| Project Manager | `agents/project-manager.md` | Opus | Receives objectives, decomposes into epics, delegates, tracks progress |
-| Designer | `agents/designer.md` | Opus/Sonnet | UX/UI direction, design specs, frontend PR review |
-| Senior Developer | `agents/senior-dev.md` | Opus | Architecture, issue creation, delegation, PR review |
-| Mid Developer | `agents/mid-dev.md` | Sonnet | Moderate-complexity implementation |
-| Junior Developer | `agents/junior-dev.md` | Haiku | Simple, well-defined implementation |
+| Project Manager | `.claude/agents/project-manager.md` | Opus | Receives objectives, decomposes into epics, delegates, tracks progress |
+| Designer | `.claude/agents/designer.md` | Opus/Sonnet | UX/UI direction, design specs, frontend PR review |
+| Senior Developer | `.claude/agents/senior-dev.md` | Opus | Architecture, issue creation, delegation, PR review |
+| Mid Developer | `.claude/agents/mid-dev.md` | Sonnet | Moderate-complexity implementation |
+| Junior Developer | `.claude/agents/junior-dev.md` | Haiku | Simple, well-defined implementation |
 
 ## Operating modes
 
@@ -24,13 +24,13 @@ Used for project planning, epic definition, and design alignment. Run separate C
 
 ```bash
 # Project Manager — receives the spec, creates epics (Opus)
-claude --model claude-opus-4-6 --system-prompt "$(cat agents/project-manager.md)"
+claude --model claude-opus-4-6 --system-prompt "$(cat .claude/agents/project-manager.md)"
 
 # Designer — produces design specs, reviews UX direction (Opus)
-claude --model claude-opus-4-6 --system-prompt "$(cat agents/designer.md)"
+claude --model claude-opus-4-6 --system-prompt "$(cat .claude/agents/designer.md)"
 
 # Senior Developer — technical strategy, feasibility review (Opus)
-claude --model claude-opus-4-6 --system-prompt "$(cat agents/senior-dev.md)"
+claude --model claude-opus-4-6 --system-prompt "$(cat .claude/agents/senior-dev.md)"
 ```
 
 Coordination happens via GitHub issues and the project board. The user oversees from GitHub.
@@ -58,16 +58,16 @@ The PM (this session) will:
 When spawning agents, use these instructions:
 
 - **Designer** (spawn early, keep available for the duration of the epic):
-  `"Read and follow agents/designer.md strictly. You are the Designer for epic #N. Review the design spec, answer UX/UI questions from the team, and review all frontend PRs. Your task: [task]"`
+  `"Read and follow .claude/agents/designer.md strictly. You are the Designer for epic #N. Review the design spec, answer UX/UI questions from the team, and review all frontend PRs. Your task: [task]"`
 
 - **Senior Dev:**
-  `"Read and follow agents/senior-dev.md strictly. For any frontend work, consult the Designer agent for plan alignment before assigning and for PR review after implementation. Your task: [task]"`
+  `"Read and follow .claude/agents/senior-dev.md strictly. For any frontend work, consult the Designer agent for plan alignment before assigning and for PR review after implementation. Your task: [task]"`
 
 - **Mid Dev:**
-  `"Read and follow agents/mid-dev.md strictly. Your task: [task]"`
+  `"Read and follow .claude/agents/mid-dev.md strictly. Your task: [task]"`
 
 - **Junior Dev:**
-  `"Read and follow agents/junior-dev.md strictly. Your task: [task]"`
+  `"Read and follow .claude/agents/junior-dev.md strictly. Your task: [task]"`
 
 ## GitHub coordination
 
