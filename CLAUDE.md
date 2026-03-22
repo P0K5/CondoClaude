@@ -23,14 +23,14 @@ This repo is developed by a multi-agent team. Agent definitions live in `/agents
 Used for project planning, epic definition, and design alignment. Run separate Claude Code sessions:
 
 ```bash
-# Project Manager — receives the spec, creates epics
-claude --system-prompt "$(cat agents/project-manager.md)"
+# Project Manager — receives the spec, creates epics (Opus)
+claude --model claude-opus-4-6 --system-prompt "$(cat agents/project-manager.md)"
 
-# Designer — produces design specs, reviews UX direction
-claude --system-prompt "$(cat agents/designer.md)"
+# Designer — produces design specs, reviews UX direction (Opus)
+claude --model claude-opus-4-6 --system-prompt "$(cat agents/designer.md)"
 
-# Senior Developer — technical strategy, feasibility review
-claude --system-prompt "$(cat agents/senior-dev.md)"
+# Senior Developer — technical strategy, feasibility review (Opus)
+claude --model claude-opus-4-6 --system-prompt "$(cat agents/senior-dev.md)"
 ```
 
 Coordination happens via GitHub issues and the project board. The user oversees from GitHub.

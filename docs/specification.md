@@ -1,573 +1,565 @@
-# Specification: Periodic-Review Inventory Control Simulator with Idling Policies
+# CONDOGEST
 
-## 1. Overview
+## Condominium Management Software
 
-Browser-based SPA (no server). Rust→WebAssembly simulation engine running in a Web Worker. React/TypeScript frontend with visual graph editor (React Flow), Zustand state management, Tailwind CSS.
+**Technical Description Document**
 
-**Phases:**
-- **Phase 1**: Simulation engine + IPA derivatives + layout editor + results visualization
-- **Phase 2**: Optimization module (DFP, L-BFGS, Adam — pluggable)
-- **Phase 3**: Batch experiments, parameter sweeps, comparison tools
-
-**Project structure:**
-- `engine/` — Rust library compiled to Wasm via `wasm-pack` + `wasm-bindgen`
-- `frontend/` — Vite + React + TypeScript
+| | |
+|---|---|
+| **Version** | 1.0 |
+| **Date** | March 2026 |
+| **Status** | Draft |
+| **Confidentiality** | Internal |
+| **Platform** | Web Application |
+| **Stack** | Next.js + PostgreSQL |
 
 ---
 
-## 2. Data Model
+## Table of Contents
 
-### 2.1 Entities
+1. [Project Overview](#1-project-overview)
+2. [Technical Architecture](#2-technical-architecture)
+3. [Data Model](#3-data-model)
+4. [Functional Modules — V1](#4-functional-modules--v1)
+5. [User Roles and Portal](#5-user-roles-and-portal)
+6. [API Design](#6-api-design)
+7. [Development Roadmap](#7-development-roadmap)
+8. [Infrastructure and Costs](#8-infrastructure-and-costs)
+9. [Security and GDPR](#9-security-and-gdpr)
+10. [Glossary](#10-glossary)
 
-**Product:**
+---
+
+## 1. Project Overview
+
+### 1.1 Context and Motivation
+
+CondoGest is a web-based condominium management platform designed to enable the autonomous administration of buildings under horizontal property regime, eliminating the dependency on external management companies. The platform provides administrators and unit owners with a centralized portal for financial management, communication, and documentation.
+
+The system is initially designed as single-tenant (one condominium), with an architecture prepared for future evolution to multi-tenant, allowing its use by multiple condominiums independently.
+
+### 1.2 Main Objectives
+
+- Complete financial management: fees, receipts, balance sheets, expenses, and reserve fund
+- Integrated communication: automated emails, announcements, and issue tracking system
+- Unit owner portal: individual access to receipts, outstanding balances, and documentation
+- PDF document generation: receipts, balance sheets, and reports
+- Bilingual interface: Portuguese and English
+- Extensible architecture for future features (general meetings, automated payments, mobile app)
+
+### 1.3 Legal Framework
+
+> **📋 Note on Invoicing and Certification**
+>
+> In Portugal, condominiums are not required to issue invoices certified by the Tax Authority (AT). The legal practice is the issuance of condominium fee receipts, which are not reported to the E-Fatura system. CondoGest issues internal payment receipts, not tax invoices, and therefore does not require software certification by the Tax Authority.
+
+Relevant legal references: Portuguese Civil Code (articles 1420 to 1438-A), Decree-Law No. 268/94 (horizontal property regulation), and Law No. 8/2022 (horizontal property regime).
+
+---
+
+## 2. Technical Architecture
+
+### 2.1 Technology Stack
+
+| Layer | Technology | Justification |
+|-------|-----------|---------------|
+| Frontend | Next.js 14+ (App Router) | Server Components, SSR, integrated API routes |
+| UI Components | Tailwind CSS + shadcn/ui | Consistent design system, accessible components |
+| Backend/API | Next.js API Routes + Server Actions | Unified full-stack, end-to-end typing |
+| Database | PostgreSQL (via Supabase) | Robust for financial data, ACID compliance |
+| ORM | Prisma | Declarative schema, automatic migrations, type-safe |
+| Authentication | Auth.js (NextAuth v5) | Email magic links, role management |
+| Email | Resend + React Email | Modern API, React templates, generous free tier |
+| PDF | @react-pdf/renderer | Server-side generation, reusable React templates |
+| i18n | next-intl | Robust internationalization for PT/EN |
+| Validation | Zod | Shared schema validation frontend/backend |
+| File Storage | Supabase Storage | Upload of receipts and documents |
+| Hosting | Vercel + Supabase | Automatic deployment, minimal cost, scalable |
+
+### 2.2 High-Level Architecture
+
+The application follows a modular monolithic architecture, where the frontend and backend coexist in the same Next.js project, communicating through Server Actions and API Routes. This approach simplifies development and deployment while maintaining the possibility of extracting services in the future.
+
+**Presentation Layer:** React Server Components for static pages and dashboards, Client Components for interactivity (forms, modals, tables with filtering).
+
+**Business Logic Layer:** Server Actions for mutations (create payment, issue receipt), API Routes for asynchronous operations (email sending, background PDF generation).
+
+**Data Layer:** Prisma ORM with PostgreSQL. All data access logic centralized in service modules (`services/`), never accessed directly from components.
+
+### 2.3 Project Structure
+
+| Directory | Contents |
+|-----------|----------|
+| `/app` | Pages and layouts (App Router) |
+| `/app/[locale]` | Routes with i18n support (pt/en) |
+| `/app/[locale]/(admin)` | Protected administration routes |
+| `/app/[locale]/(portal)` | Unit owner portal |
+| `/app/api` | API Routes (webhooks, cron jobs) |
+| `/components` | Reusable React components |
+| `/lib` | Utilities, configurations, helpers |
+| `/services` | Business logic (financial, email, PDF) |
+| `/prisma` | Schema, migrations, seed data |
+| `/messages` | Translation files (pt.json, en.json) |
+| `/emails` | Email templates (React Email) |
+| `/types` | TypeScript types and interfaces |
+
+### 2.4 Multi-Tenant Preparation
+
+Although V1 is single-tenant, the architecture includes a `condominiumId` field in all main tables from the start. This allows a future migration to multi-tenant without database restructuring. Data isolation will be ensured through Row-Level Security (RLS) in PostgreSQL when the multi-tenant feature is activated.
+
+---
+
+## 3. Data Model
+
+### 3.1 Main Entities
+
+The data model is designed to reflect the reality of Portuguese condominium management, including concepts such as permilage (ownership proportion), reserve fund, and different types of fees.
+
+#### 3.1.1 Condominium
+
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | Unique identifier |
-| `name` | string | Display name |
-| `demand_distribution` | enum | Gamma \| Normal \| Poisson \| Uniform \| Deterministic |
-| `demand_mean` | float > 0 | μ |
-| `demand_cv` | float ≥ 0 | σ/μ (0 = deterministic) |
-| `backlog_cost` | float ≥ 0 | b[p] — only applied at sink |
+| id | UUID | Unique identifier |
+| name | String | Condominium name |
+| address | String | Full address |
+| nif | String | Tax identification number |
+| iban | String? | IBAN for payments |
+| fiscalYear | Int | Current fiscal year |
+| reserveFundPercentage | Decimal | Reserve fund percentage (min. 10%) |
+| settings | JSON | Configuration (currency, receipt format, etc.) |
+| createdAt | DateTime | Creation date |
 
-**Machine:**
+#### 3.1.2 Unit (Fraction)
+
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | Unique identifier |
-| `name` | string | Display name |
-| `capacity` | float > 0 | C_m per period |
-| `rule` | enum | Priority \| LSR |
+| id | UUID | Unique identifier |
+| condominiumId | UUID (FK) | Reference to condominium |
+| identifier | String | Unit code (e.g.: A, B, 1st Right) |
+| type | Enum | `APARTMENT` \| `SHOP` \| `GARAGE` \| `STORAGE` |
+| floor | String? | Floor |
+| permilage | Decimal | Permilage (0-1000) |
+| area | Decimal? | Area in m² |
+| currentOwnerId | UUID (FK) | Current owner |
+| isActive | Boolean | Active unit |
 
-**Operation** (one processing step of a product at a machine):
+#### 3.1.3 User
+
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | Unique identifier |
-| `product_id` | string | Which product |
-| `machine_id` | string | Which machine |
-| `sequence_index` | int ≥ 1 | k in product's routing. **k=1 is sink, k=K_p is source.** |
-| `tau` | float > 0 | Capacity consumed per unit (τ[k,p]) |
-| `holding_cost` | float ≥ 0 | h[k,p] |
-| `priority` | int | For Priority Rule (lower = higher priority) |
+| id | UUID | Unique identifier |
+| email | String | Email (unique, used for login) |
+| name | String | Full name |
+| phone | String? | Phone number |
+| nif | String? | Personal tax ID |
+| role | Enum | `ADMIN` \| `OWNER` \| `TENANT` \| `VIEWER` |
+| locale | String | Preferred language (pt/en) |
+| isActive | Boolean | Active account |
+| lastLoginAt | DateTime? | Last login |
 
-**Re-entrant flows:** Same machine_id can appear at multiple k values for one product. Each is a distinct operation with its own buffer and parameters.
+#### 3.1.4 Quota (Fee)
 
-### 2.2 Indexing Convention
+| Field | Type | Description |
+|-------|------|-------------|
+| id | UUID | Unique identifier |
+| condominiumId | UUID (FK) | Reference to condominium |
+| type | Enum | `ORDINARY` \| `EXTRAORDINARY` \| `RESERVE_FUND` |
+| description | String | Fee description |
+| totalAmount | Decimal | Total amount to distribute |
+| distributionMethod | Enum | `BY_PERMILAGE` \| `EQUAL` \| `CUSTOM` |
+| periodStart | Date | Period start |
+| periodEnd | Date | Period end |
+| dueDate | Date | Payment deadline |
+| isRecurring | Boolean | Recurring monthly fee |
 
-- **k=1** = sink (closest to customer, demand subtracted here, backlog possible)
-- **k=K_p** = source (closest to raw materials, unlimited upstream supply)
-- k+1 is upstream, k-1 is downstream
+#### 3.1.5 Charge (Unit Debit)
 
-### 2.3 Derived Structures
+Each Charge represents the amount a specific unit must pay, calculated from the Quota:
 
-Per machine m:
-- `J_m` = list of (k,p) operations assigned to m, sorted by priority
-- `J_num[m]` = |J_m|
-- `C_frac[k,p] = C_m / J_num[m]` (used as convergence target in optimization)
+| Field | Type | Description |
+|-------|------|-------------|
+| id | UUID | Unique identifier |
+| quotaId | UUID (FK) | Reference to quota |
+| unitId | UUID (FK) | Debtor unit |
+| amount | Decimal | Amount due |
+| status | Enum | `PENDING` \| `PAID` \| `PARTIAL` \| `OVERDUE` |
+| paidAmount | Decimal | Amount already paid |
+| paidAt | DateTime? | Payment date |
+| dueDate | Date | Deadline |
 
-### 2.4 Policy Parameters (IMEBSP)
+#### 3.1.6 Payment
 
-| Parameter | Description |
-|-----------|------------|
-| `Δ[k,p]` | Delta — optimization variable. Δ[k,p] ≥ 0 |
-| `z[k,p] = Σ_{j=1}^{k} Δ[j,p]` | Echelon base-stock level (derived from deltas) |
-| `Ī[k,p]` | Production bound. Finite = idling (IMEBSP). ∞ = no idling (MEBSP). |
+| Field | Type | Description |
+|-------|------|-------------|
+| id | UUID | Unique identifier |
+| chargeId | UUID (FK) | Associated debit |
+| unitId | UUID (FK) | Paying unit |
+| amount | Decimal | Amount paid |
+| method | Enum | `TRANSFER` \| `MBWAY` \| `CASH` \| `CHECK` \| `OTHER` |
+| reference | String? | Payment reference |
+| paymentDate | Date | Payment date |
+| registeredBy | UUID (FK) | Admin who registered |
+| receiptNumber | String | Receipt number (sequential) |
+| receiptSentAt | DateTime? | When receipt was sent by email |
+| notes | String? | Notes |
 
-### 2.5 State Variables
+#### 3.1.7 Expense
 
-| Variable | Update Rule |
-|----------|------------|
-| `I[k,p](n)` | k=1: I += P[1] - d. k>1: I += P[k] - P[k-1] |
-| `E[k,p](n)` | E += P[k] - d (incremental, all k) |
-| `Y[k,p](n)` | Y += d - P[k] (incremental, all k). Y = z - E |
-| `f[k,p](n)` | Production net needs (§3.1) |
-| `P[k,p](n)` | Actual production after capacity allocation (§3.2) |
+| Field | Type | Description |
+|-------|------|-------------|
+| id | UUID | Unique identifier |
+| condominiumId | UUID (FK) | Reference to condominium |
+| category | Enum | `MAINTENANCE` \| `CLEANING` \| `INSURANCE` \| `ELEVATOR` \| `UTILITIES` \| `ADMIN` \| `OTHER` |
+| description | String | Expense description |
+| amount | Decimal | Amount |
+| date | Date | Expense date |
+| supplier | String? | Supplier |
+| invoiceNumber | String? | Supplier invoice number |
+| attachmentUrl | String? | Receipt URL (supports multiple via ExpenseAttachment relation) |
+| registeredBy | UUID (FK) | Admin who registered |
 
-### 2.6 State Initialization
+#### 3.1.8 Announcement
 
-```
-I[k,p](0) = Δ[k,p]
-z[k,p]    = Σ_{j=1}^{k} Δ[j,p]
-E[k,p](0) = z[k,p]
-Y[k,p](0) = 0
-P[k,p](0) = 0
-```
+| Field | Type | Description |
+|-------|------|-------------|
+| id | UUID | Unique identifier |
+| condominiumId | UUID (FK) | Reference to condominium |
+| title | String | Announcement title |
+| content | Text | Content (supports markdown) |
+| type | Enum | `INFO` \| `WARNING` \| `URGENT` \| `MAINTENANCE` |
+| publishedAt | DateTime | Publication date |
+| expiresAt | DateTime? | Expiration date |
+| authorId | UUID (FK) | Author |
+| sendEmail | Boolean | Also send by email |
 
-### 2.7 Stability
+#### 3.1.9 Ticket (Issue)
 
-Traffic intensity: `ρ_m = Σ_{(k,p) ∈ J_m} τ[k,p] · demand_mean[p] / C_m`
+| Field | Type | Description |
+|-------|------|-------------|
+| id | UUID | Unique identifier |
+| condominiumId | UUID (FK) | Reference to condominium |
+| reportedBy | UUID (FK) | Reporting unit owner |
+| title | String | Issue title |
+| description | Text | Detailed description |
+| category | Enum | `PLUMBING` \| `ELECTRICAL` \| `STRUCTURAL` \| `NOISE` \| `COMMON_AREAS` \| `OTHER` |
+| priority | Enum | `LOW` \| `MEDIUM` \| `HIGH` \| `URGENT` |
+| status | Enum | `OPEN` \| `IN_PROGRESS` \| `RESOLVED` \| `CLOSED` |
+| attachments | String[] | Photo/document URLs |
+| resolvedAt | DateTime? | Resolution date |
 
-Must have ρ_m < 1 for all machines. Validate pre-run. Also check post-run: `cost(N) / cost(N/2) < 1.2`.
+### 3.2 Main Relationships
 
----
-
-## 3. Simulation Loop
-
-**Each period n, in this exact order:**
-
-```
-1. FOR each product p:
-     Update I, E, Y using P(n-1) and d(n)     // §2.5
-     Accumulate cost                            // §3.3
-     (If IPA) Update derivative arrays          // §4.4, §4.7
-
-2. Compute net needs f[k,p](n) for all (k,p)   // §3.1
-   (If IPA) Compute ∂f/∂θ                      // §4.5
-
-3. FOR each machine m:
-     Apply production rule → P[k,p](n)         // §3.2
-     (If IPA) Compute ∂P/∂θ                    // §4.6
-```
-
-Production at period n is consumed by inventory update at period n+1.
-
-### 3.1 Production Net Needs
-
-`temp = z[k,p] - E[k,p](n)`
-
-**Source (k = K_p) — raw material, 3 branches:**
-| Condition | f |
-|-----------|---|
-| temp > 0 AND temp ≤ Ī | temp |
-| temp > Ī | Ī |
-| temp ≤ 0 | 0 |
-
-**Other operations (k < K_p) — feeds from upstream buffer, 4 branches:**
-| Condition | f |
-|-----------|---|
-| temp > 0 AND temp ≤ I[k+1] AND temp ≤ Ī | temp |
-| temp > 0 AND I[k+1] < temp AND I[k+1] ≤ Ī | I[k+1] |
-| temp > 0 AND Ī < temp AND Ī < I[k+1] | Ī |
-| temp ≤ 0 | 0 |
-
-### 3.2 Production Rules
-
-Operations at each machine sorted by priority before applying rule.
-
-**Priority Rule:**
-```
-R = C_m
-FOR each (k,p) in priority order:
-  IF f·τ ≤ R: P = f, R -= τ·P
-  ELSE: P = R/τ, R = 0
-```
-
-**LSR (Linear Scaling Rule):**
-```
-T = Σ f·τ over all ops on machine
-IF T ≤ C_m: P = f for all
-ELSE: g = C_m/T, P = g·f for all
-```
-
-### 3.3 Cost Model
-
-```
-C(n) = Σ_p [ (I[1,p] ≥ 0 ? h[1,p]·I[1,p] : -b[p]·I[1,p])     // sink: holding or backlog
-           + Σ_{k=2}^{K_p} h[k,p]·I[k,p] ]                       // other: holding only
-J = (1/N) · Σ C(n)
-```
-
-Backlog only at sink (k=1). Intermediate buffers always non-negative.
-
-### 3.4 Idling Detection
-
-Machine m is idle in period n when `Σ τ·P < C_m`. Idle fraction = idle_periods / N.
+- A **Condominium** has many Units, Users, Quotas, Expenses, Announcements, and Tickets
+- A **Unit** belongs to an Owner (User) and can have an associated Tenant (User)
+- A **Quota** generates multiple Charges (one per applicable unit)
+- A **Charge** can have multiple Payments (partial payments)
+- A **Payment** generates a Receipt (PDF receipt)
+- A **Ticket** has multiple TicketComments (discussion thread)
 
 ---
 
-## 4. IPA Derivative Computation
+## 4. Functional Modules — V1
 
-IPA computes ∂J/∂Δ and ∂J/∂Ī from a single simulation run, alongside state updates.
+### 4.1 Financial Module
 
-### 4.1 Derivative Arrays
+#### 4.1.1 Fee Management
 
-`top = Σ_p K_p` (total operations). All derivative matrices are top × top.
+The system allows the creation of ordinary (monthly) and extraordinary fees, both for the current budget and for one-off expenses approved at general meetings. Each unit can have a different permilage (e.g.: apartments, shops, garages), which is configured in the unit registry and automatically used in fee calculations when the proportional method is selected.
 
-**For deltas (Δ):** Id, Ed, Yd, fd, pdd (top×top), Costd (top×1)
-**For bounds (Ī):** Ib, Eb, Yb, fb, pdb (top×top), Costb (top×1)
+The administrator chooses the distribution method when creating each fee, adapting to the condominium's reality:
 
-**Initialization:**
-```
-Id = identity(top)
-Ed = block lower-triangular (∂E[k]/∂Δ[j] = 1 for j≤k within same product)
-Yd, fd, pdd = 0
-Ib, Eb, Yb, fb, pdb = 0
-```
+- **By permilage:** the total amount is distributed proportionally by each unit's permilage. Method provided for in Portuguese law and recommended for regular expenses. Each unit pays according to its ownership share in the building.
+- **Equal:** equitable division among all units, regardless of permilage. Many condominiums prefer this option for simplicity, and it is valid when approved at a general meeting.
+- **Custom:** manual values per unit, for exceptional situations where neither permilage nor equal division applies (e.g.: expenses that only affect certain units).
 
-### 4.2 Derivative Update — IEY
+> **💡 Flexibility by Design**
+>
+> The distribution method is defined per fee, not globally. This allows the same condominium to use permilage for ordinary fees and equal division for a specific extraordinary fee, as decided at a general meeting.
 
-```
-Sink (k=1):       ∂I/∂θ += ∂P[1]/∂θ
-Intermediate (k>1): ∂I/∂θ += ∂P[k]/∂θ - ∂P[k-1]/∂θ
-All k:             ∂E/∂θ += ∂P[k]/∂θ
-                   ∂Y/∂θ -= ∂P[k]/∂θ
-```
+Recurring fees are automatically generated at the beginning of each month through a cron job (Vercel Cron or equivalent). The administrator can also create one-off fees at any time.
 
-### 4.3 Derivative Update — Net Needs
+#### 4.1.2 Payment Registration
 
-**Source (k=K_p):**
-| Branch | ∂f/∂Δ[j,p] | ∂f/∂Ī[j,p] |
-|--------|-------------|-------------|
-| f = temp | (j≤k ? 1 : 0) - ∂E/∂Δ | -∂E/∂Ī |
-| f = Ī | 0 | (j==k ? 1 : 0) |
-| f = 0 | 0 | 0 |
+In V1, payments are manually registered by the administrator. The flow is:
 
-**Other (k<K_p):**
-| Branch | ∂f/∂Δ | ∂f/∂Ī |
-|--------|-------|-------|
-| f = temp | (j≤k ? 1 : 0) - ∂E/∂Δ | -∂E/∂Ī |
-| f = I[k+1] | ∂I[k+1]/∂Δ | ∂I[k+1]/∂Ī |
-| f = Ī | 0 | (j==k ? 1 : 0) |
-| f = 0 | 0 | 0 |
+1. The unit owner makes a bank transfer or payment by another method
+2. The administrator accesses the panel and registers the payment, indicating unit, amount, method, and reference
+3. The system automatically updates the debit (Charge) status and generates a sequential receipt number
+4. A PDF receipt is generated and sent by email to the unit owner automatically
+5. The payment becomes visible in the unit owner's portal
 
-### 4.4 Derivative Update — Production Rules
+> **🔮 Future Evolution**
+>
+> In V2, it will be possible to integrate automatic payments via MB WAY, Multibanco references (through gateways like ifthenpay or eupago) and automatic bank reconciliation.
 
-**Priority Rule** — track cumulative `pdd_sum` per machine:
-| Condition | ∂P/∂θ | pdd_sum |
-|-----------|-------|---------|
-| f ≤ remaining/τ | ∂f/∂θ | += τ·∂P/∂θ |
-| f > remaining/τ | -pdd_sum/τ | += τ·∂P/∂θ (→ 0) |
+#### 4.1.3 PDF Receipts
 
-**LSR** — when g = C_m/T < 1:
-```
-∂g/∂θ = -C_m · (Σ τ·∂f/∂θ) / T²
-∂P/∂θ = ∂f/∂θ · g + f · ∂g/∂θ
-```
-When T ≤ C_m: ∂P/∂θ = ∂f/∂θ.
+Receipts are generated with `@react-pdf/renderer` and include:
 
-### 4.5 Derivative Update — Cost
+- Condominium name and tax ID
+- Unit and owner identification
+- Period and fee description
+- Amount paid, payment method, and date
+- Sequential receipt number (unique per fiscal year)
+- Administrator's digital signature (optional)
 
-```
-k=1: ∂C/∂θ += (I≥0 ? h : -b) · ∂I/∂θ
-k>1: ∂C/∂θ += h · ∂I/∂θ
-```
+#### 4.1.4 Expense Management
 
-Final: `∂J/∂Δ[j] = Costd[j]/N`, `∂J/∂Ī[j] = Costb[j]/N`
+Expense registration allows categorization, supplier association, and upload of supporting documents (images or PDFs). Pre-defined categories cover the most common types of condominium expenses: maintenance, cleaning, insurance, elevators, utilities, administration, and other.
 
-### 4.6 Masking
+Each expense can have one or more attachments (receipts, supplier invoices, quotations) stored in Supabase Storage. In V1, upload is done via browser. The storage architecture is agnostic regarding the capture method, which allows a future evolution to direct camera capture in a mobile app or PWA, facilitating immediate expense registration by administrators.
 
-- `d_mask[j]=1` → skip all ∂/∂Δ[j]. `b_mask[j]=1` → skip all ∂/∂Ī[j].
-- `dv` flag: 1=deltas only, 2=bounds only, 3=both.
+> **📱 Future Evolution — Mobile Capture**
+>
+> In a future version, administrators will be able to photograph receipts directly in the app, with automatic OCR for extracting amounts and supplier data. The storage backend remains the same — only the input method changes.
+
+#### 4.1.5 Balance Sheet and Reports
+
+The financial dashboard presents:
+
+- Monthly and annual balance: revenue (collected fees) vs. expenses
+- Collection status: percentage of fees paid, overdue, and pending
+- Reserve fund: current balance and evolution
+- Top debtors: units with largest outstanding balances
+- Expenses by category: distribution and trends
+- Export in PDF and CSV for accounting
+
+#### 4.1.6 Reserve Fund
+
+In accordance with Portuguese legislation, the reserve fund must correspond to at least 10% of the annual budget. The system automatically calculates the required monthly contribution and records all transactions.
 
 ---
 
-## 5. Demand Generation
+### 4.2 Communication Module
 
-| Distribution | Sampling |
-|-------------|----------|
-| **Gamma** (default) | Erlang: n=round(1/cv²), generate n exponentials X_i = -ln(1-U_i)/λ where λ=1/mean, d = mean(X_i) |
-| **Normal** | d = μ + μ·cv·Z, Z~N(0,1), truncate at 0 |
-| **Poisson** | d ~ Poisson(μ), CV fixed at 1/√μ |
-| **Uniform** | d ~ U(μ(1-√3·cv), μ(1+√3·cv)), error if cv > 1/√3 |
-| **Deterministic** | d = μ every period |
+#### 4.2.1 Email System
 
-**Pre-generate** all demand d[p][n] before simulation loop using a seeded PRNG. Same seed = same demands = reproducible results. Sub-seeds per replication: `sub_seed[r] = master_seed + r`.
+Email sending is managed through the Resend API, with templates created in React Email for visual consistency. Automated email types include:
 
----
+| Email Type | Trigger | Recipient |
+|-----------|---------|-----------|
+| Payment receipt | Payment registration | Unit owner |
+| Payment reminder | Overdue fee (automatic) | Unit owner |
+| General announcement | Announcement publication (if flagged) | All unit owners |
+| New issue | Ticket creation | Administrator |
+| Issue update | Ticket status change | Reporting unit owner |
+| Welcome | New user registered | New user |
+| Monthly summary | Beginning of month (cron) | Administrator |
 
-## 6. Simulation Engine API
+#### 4.2.2 Announcement Board
 
-### 6.1 Modes (flag-based)
+The portal includes an announcement feed visible to all unit owners. Announcements support four importance levels (informational, warning, urgent, and maintenance), have an optional expiration date, and can be simultaneously sent by email. The administrator can pin important announcements to the top of the feed.
 
-| Flag | Additional Output |
-|------|-------------------|
-| `trackInventories` | I[k,p](n) time-series |
-| `trackIdling` | Per-machine idle fraction |
-| `computeIPA` | ∂J/∂Δ, ∂J/∂Ī gradients |
+#### 4.2.3 Issue Tracking System (Tickets)
 
-### 6.2 Input (JSON → Wasm)
+Unit owners can report problems through a ticket system with the following workflow:
 
-```typescript
-interface SimulationConfig {
-  products: Product[];
-  machines: Machine[];
-  operations: Operation[];
-  policy: {
-    deltas: Record<string, number>;   // "k,p" → value
-    bounds: Record<string, number>;   // "k,p" → value (Infinity for MEBSP)
-  };
-  simulation: {
-    periods: number;
-    replications: number;
-    warmup: number;
-    seed: number;
-    mode: { trackInventories: boolean; trackIdling: boolean; computeIPA: boolean; };
-    ipaConfig?: {
-      derivativeTarget: "deltas" | "bounds" | "both";
-      deltaMask?: boolean[];
-      boundMask?: boolean[];
-    };
-  };
-}
-```
-
-### 6.3 Output (Wasm → JSON)
-
-```typescript
-interface SimulationResult {
-  status: "success" | "cancelled" | "error";
-  error?: string;
-  seed: number;
-  summary: {
-    meanCost: number;
-    stdDev: number;
-    confidenceInterval: [number, number];
-    costPerReplication: number[];
-    holdingCostTotal: number;
-    backlogCostTotal: number;
-    stabilityRatio: number;   // cost(N)/cost(N/2), warn if > 1.2
-  };
-  computedBaseStocks?: Record<string, number>;
-  inventoryPaths?: Record<string, number[]>;
-  idlingStats?: {
-    perMachine: Record<string, number>;       // idle fraction %
-    perPeriod?: Record<string, boolean[]>;
-  };
-  ipaGradients?: {
-    dJ_dDelta: Record<string, number>;
-    dJ_dBound: Record<string, number>;
-  };
-}
-```
-
-### 6.4 Progress (Worker → UI)
-
-```typescript
-interface ProgressMessage {
-  type: "progress";
-  replication: number;
-  totalReplications: number;
-  percentComplete: number;
-}
-```
-
-### 6.5 Validation (pre-run)
-
-1. All products have complete routings (contiguous k=1..K_p)
-2. All operations reference valid machines
-3. ρ_m < 1 for all machines
-4. All costs, capacities, tau > 0
-5. Δ ≥ 0, Ī ≥ 0
-6. Demand params valid (mean > 0, cv ≥ 0)
+1. Unit owner creates an issue with title, description, category, and priority, and can attach photos
+2. The administrator receives an email notification and can comment, change priority, or update status
+3. Each status change generates an automatic notification to the unit owner
+4. The complete history is recorded for future reference
 
 ---
 
-## 7. Frontend
+## 5. User Roles and Portal
 
-### 7.1 Tech Stack
+### 5.1 Roles and Permissions
 
-React + TypeScript, Vite, React Flow, Zustand, Tailwind CSS, charting library (Recharts/visx/Chart.js).
+| Role | Description | Main Permissions |
+|------|-------------|-----------------|
+| ADMIN | Condominium administrator | Full access: financial, users, settings, communication |
+| OWNER | Unit owner | View own receipts, balance sheets, outstanding amounts, create issues, view announcements |
+| TENANT | Tenant | View announcements, create issues (no financial access) |
+| VIEWER | View only | Read-only access to public information |
 
-### 7.2 Layout Editor
+### 5.2 Administrator Portal
 
-Visual canvas with three node types (Raw Material, Machine, Sink) and directed edges. Must support re-entrant flows: multiple edges between same nodes, self-loops, cycles. Edges carry: product_id, operation_sequence_index, tau, holding_cost, priority.
+The administrator has global visibility and management of the entire condominium. They can view data for all units, register payments on behalf of any unit owner, and manage all operations. The panel includes:
 
-Auto-extracts routing data structure from graph topology. Validates continuously (complete routings, contiguous k, no orphans, all fields filled).
+- Dashboard with KPIs: current balance, outstanding fees, open issues, upcoming expenses
+- Unit and owner management (registry, permilages, ownership changes)
+- Global financial management: fees for all units, all payments, all outstanding balances, expenses, and balance sheets
+- Communication center (announcements, emails, templates)
+- Issue management for all unit owners, with filters and priorities
+- Condominium and system settings (distribution methods, categories, etc.)
 
-### 7.3 Preset Systems
+### 5.3 Unit Owner Portal
 
-| Preset | Products | Machines | Key Property |
-|--------|----------|----------|-------------|
-| Single Product Tandem | 1 | 3 | Serial flow |
-| Criss Cross | 2 | 2 | Shared machines |
-| Entangled | 3 | 3 | Complex sharing |
-| Lu & Kumar | 2 | 2 | Re-entrant |
+Each unit owner can only access their personal information and the condominium's public information. They have no visibility over other units' financial data. The personal area includes:
 
-Each loads with default parameters matching thesis test cases.
-
-### 7.4 Configuration Panel
-
-- Policy: per-operation Δ[k,p] and Ī[k,p] fields. Computed z[k,p] read-only. IMEBSP/MEBSP toggle.
-- Demand: per-product distribution, mean, CV. Distribution preview histogram.
-- Simulation: N (default 21000), R, warmup, seed (editable, with Random/Copy buttons), mode checkboxes.
-
-### 7.5 Results Dashboard
-
-- Summary: mean cost ± CI, holding/backlog breakdown, stability ratio, seed displayed with Copy button
-- Inventory plots: selectable buffers, zoom/pan, overlay multiple
-- Idling: bar chart per machine
-- IPA gradients: table with color-coded magnitudes
-- Heat-map: overlay gradient/variance data on layout graph
-
-### 7.6 Data Management
-
-- **Save/Load**: JSON file (schema below). Auto-save to localStorage.
-- **Export**: CSV (time-series, summary). PNG/SVG for charts.
-- **Run history**: IndexedDB. Browse, compare, rerun with same seed.
+- Personal financial summary: fees paid, outstanding, and upcoming payments
+- History of their payments and download of their PDF receipts
+- General condominium balance sheets (aggregated revenue vs. expenses, no per-unit detail)
+- Announcement board and notifications
+- Creation and tracking of their issues
+- Personal profile management and notification preferences
 
 ---
 
-## 8. Configuration File Schema
+## 6. API Design
 
-```json
-{
-  "version": "1.0",
-  "metadata": { "name": "", "description": "", "createdAt": "", "modifiedAt": "" },
-  "layout": {
-    "nodes": [{ "id": "", "type": "rawMaterial|machine|sink", "position": {"x":0,"y":0}, "data": {} }],
-    "edges": [{ "id": "", "source": "", "target": "", "data": {
-      "product_id": "", "operation_sequence_index": 1, "tau": 1.0, "holding_cost": 1.0, "priority": 1
-    }}]
-  },
-  "products": [{ "id": "", "name": "", "demand_distribution": "gamma", "demand_mean": 1.0, "demand_cv": 0.5, "backlog_cost": 10.0 }],
-  "policy": { "deltas": {"k,p": 5.0}, "bounds": {"k,p": "Infinity"} },
-  "simulationDefaults": { "periods": 21000, "replications": 10, "warmup": 1000, "seed": 42,
-    "mode": { "trackInventories": true, "trackIdling": true, "computeIPA": false }
-  }
-}
-```
+### 6.1 Server Actions (Mutations)
 
----
+Write operations use Next.js Server Actions, validated with Zod and protected by authentication middleware:
 
-## 9. Optimization (Phase 2)
+| Action | Description | Role |
+|--------|-------------|------|
+| `createQuota` | Create new fee (ordinary/extraordinary) | ADMIN |
+| `registerPayment` | Register payment and issue receipt | ADMIN |
+| `createExpense` | Register expense with supporting document | ADMIN |
+| `createAnnouncement` | Publish announcement to board | ADMIN |
+| `createTicket` | Open new issue | OWNER, TENANT |
+| `updateTicketStatus` | Change issue status | ADMIN |
+| `addTicketComment` | Comment on issue | ALL |
+| `updateUnit` | Edit unit data | ADMIN |
+| `inviteUser` | Invite new user | ADMIN |
+| `updateProfile` | Update personal profile | ALL |
 
-### 9.1 Architecture
+### 6.2 API Routes (Asynchronous Operations)
 
-All algorithms implement a shared trait:
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/cron/generate-quotas` | POST | Automatic monthly fee generation |
+| `/api/cron/overdue-reminders` | POST | Send overdue fee reminders |
+| `/api/cron/monthly-summary` | POST | Monthly summary to administrator |
+| `/api/receipts/[id]/pdf` | GET | PDF receipt generation |
+| `/api/reports/balance` | GET | Balance sheet export (PDF/CSV) |
+| `/api/webhooks/payment` | POST | Future: payment gateway webhook |
 
-```rust
-trait Optimizer {
-    fn initialize(&mut self, params: &PolicyParams, config: &OptimizerConfig);
-    fn step(&mut self, gradients: &Gradients, cost: f64) -> PolicyParams;
-    fn has_converged(&self) -> bool;
-    fn get_history(&self) -> &[OptimizationStep];
-}
-```
+### 6.3 Validation and Security
 
-**Optimization modes:** deltas-only (Ī=∞), bounds-only (Δ fixed), alternating (bounds→deltas→repeat until |cost_diff| < 0.01).
-
-### 9.2 Constraint Handling
-
-| Constraint | Rule | Action |
-|-----------|------|--------|
-| Δ → 0 | Rule 1 | First: set to 0.1. Next iteration: mask permanently |
-| Δ ≈ bound value | conv2B | Snap within 1e-4. Reset H |
-| Δ ≈ C_frac | dconv2C | Snap within 1e-3. Reset H |
-| Ī < mean_demand | Rule 2 | Push toward mean_demand |
-| Ī > 0.95·max_demand | Rule 3 | Push toward 0.95·max_demand |
-| Ī ≈ C_frac | conv2C | Snap to C_frac |
-
-**Masking:** When gradient = 0 or parameter hits boundary, mask it (exclude from Hessian, skip derivatives). Reduces dimensionality progressively.
-
-### 9.3 DFP (Davidon-Fletcher-Powell)
-
-**Hessian update (BFGS):**
-```
-H = H + (p·pᵀ)/(pᵀ·q) - (H·q·qᵀ·H)/(qᵀ·H·q)
-p = step taken, q = ∇J_new - ∇J_old
-Reset H = I when q = 0 or after constraint snapping.
-```
-
-**Search direction:** `d = -H·∇J / ||H·∇J||`
-
-**Line search:** Golden section on feasible interval [A,B]. Ratio φ = 2/(1+√5). Converge to 1e-5.
-
-**Feasible interval:**
-- Deltas: ensure Δ > 0 along direction (final-stage deltas may be 0)
-- Bounds: ensure mean_demand ≤ Ī ≤ 0.95·max_demand
-
-**Bounds optimization envelope:** Start with envelope ∝ op_index/10000. Each alternation: envelope *= 0.5. Each iteration: bounds += envelope, envelope *= 0.7.
-
-**Convergence:** |ΔJ| < 1e-6 (deltas) or 1e-4 (bounds). ||∇J|| < 1e-2. Joint: |bounds_cost - deltas_cost| < 0.01. Max 3000 iterations.
-
-| Parameter | Default |
-|-----------|---------|
-| max_iterations | 3000 |
-| gradient_tol | 1e-2 |
-| cost_tol_deltas | 1e-6 |
-| cost_tol_bounds | 1e-4 |
-| line_search_tol | 1e-5 |
-| joint_tol | 1e-2 |
-| enable_constraint_snapping | true |
-
-### 9.4 L-BFGS
-
-Approximates inverse Hessian using last m (s,y) pairs. O(m·top) memory vs O(top²).
-
-**Two-loop recursion:**
-```
-q = ∇J
-FOR i = k-1 down to k-m:
-  α_i = ρ_i · sᵢᵀ·q;  q -= α_i·y_i
-r = γ_k·q  where γ_k = sᵀ·y / yᵀ·y
-FOR i = k-m up to k-1:
-  β = ρ_i · yᵢᵀ·r;  r += (α_i - β)·s_i
-direction = -r
-```
-
-**Line search:** Backtracking Armijo. Start α=1.0, shrink by 0.5 until `J(θ+α·d) ≤ J(θ) + c₁·α·∇Jᵀ·d`. Optional Wolfe curvature condition.
-
-**Constraints:** Projection after each update: `Δ = max(0, Δ)`, `Ī = max(mean_demand, Ī)`. Skip (s,y) pair when yᵀ·s ≤ 0. Convergence uses projected gradient norm. Optionally enable DFP snapping rules post-projection.
-
-| Parameter | Default |
-|-----------|---------|
-| history_size (m) | 10 |
-| max_iterations | 3000 |
-| gradient_tol | 1e-2 |
-| cost_tol | 1e-5 |
-| armijo_c1 | 1e-4 |
-| line_search_shrink | 0.5 |
-| max_line_search_steps | 20 |
-| wolfe_c2 | 0.9 |
-
-### 9.5 Adam
-
-First-order adaptive gradient descent. O(top) memory. One simulation per step (no line search).
-
-**Update:**
-```
-m = β₁·m + (1-β₁)·g           // first moment
-v = β₂·v + (1-β₂)·g²          // second moment (element-wise)
-m̂ = m/(1-β₁ᵗ)                 // bias correction
-v̂ = v/(1-β₂ᵗ)
-θ -= α · m̂/(√v̂ + ε)           // element-wise
-```
-
-**Learning rate schedule:**
-```
-t ≤ warmup_steps:  α_t = α · t / warmup_steps
-t > warmup_steps:  α_t = α · warmup_steps / (warmup_steps + 0.01·(t - warmup_steps))
-```
-
-**Constraints:** Same projection as L-BFGS.
-
-**Seed modes:** "fixed" = same seed per iteration (deterministic gradients). "varying" = new seed each (stochastic, smoothed by moment averaging).
-
-| Parameter | Default |
-|-----------|---------|
-| learning_rate (α) | 0.01 |
-| beta1 | 0.9 |
-| beta2 | 0.999 |
-| epsilon | 1e-8 |
-| max_iterations | 5000 |
-| gradient_tol | 1e-2 |
-| cost_tol | 1e-5 |
-| warmup_steps | 50 |
-| seed_mode | "fixed" |
-| gradient_averaging | 1 |
-
-### 9.6 Algorithm Comparison
-
-| Property | DFP | L-BFGS | Adam |
-|----------|-----|--------|------|
-| Convergence | Superlinear | Superlinear | Linear |
-| Memory | O(top²) | O(m·top) | O(top) |
-| Sim evals/step | 3–10 | 1–5 | 1 |
-| Constraint handling | Custom rules | Projection | Projection |
-| Noise robustness | Low | Medium | High |
-
-**Recommended:** DFP for small proven systems. L-BFGS for larger systems or when DFP oscillates. Adam as warm-start (50–100 iterations) before switching to L-BFGS/DFP. UI should support **algorithm chaining** (continue from previous result).
-
-### 9.7 Optimization UI
-
-- Algorithm dropdown, mode selector (deltas/bounds/alternating), convergence params with defaults
-- Start/Pause/Resume/Cancel. Live cost trajectory plot. Parameter table updating live.
-- Results: optimal params, cost improvement %, initial vs optimal comparison.
-- "Continue with..." button for algorithm chaining.
+- All inputs validated with Zod schemas shared between frontend and backend
+- Authentication via Auth.js with JWT sessions and email magic links
+- Role-based authorization verified in each Server Action and API Route
+- Rate limiting on public API Routes
+- Native CSRF protection from Next.js Server Actions
+- All financial data uses `Decimal` (never `float`) for monetary precision
+- Audit log for critical financial operations (who registered, when, what)
 
 ---
 
-## 10. Performance Targets
+## 7. Development Roadmap
 
-- 21,000 periods, Criss Cross (2 products, 2 machines): < 1s cost-only, < 3s with IPA
-- 100,000 periods, 5 machines, 3 products: < 5s
-- IPA overhead: < 3x vs cost-only
-- UI never blocks (Web Worker isolation)
+### 7.1 Phase 1 — Foundation (Weeks 1-3)
+
+- Next.js project setup with TypeScript, Tailwind, shadcn/ui
+- Prisma configuration with PostgreSQL (Supabase)
+- Database schema implementation and migrations
+- Authentication system with Auth.js (magic links)
+- Base layout with navigation, sidebar, and role system
+- Internationalization (PT/EN) with next-intl
+- Seed data for development and testing
+
+### 7.2 Phase 2 — Financial Module (Weeks 4-7)
+
+- Unit and owner CRUD
+- Fee creation and distribution (with permilage calculation)
+- Manual payment registration
+- PDF receipt generation
+- Expense registration with supporting document upload
+- Financial dashboard with balance sheets and charts
+- Reserve fund management
+- Report export (PDF and CSV)
+
+### 7.3 Phase 3 — Communication (Weeks 8-10)
+
+- Resend integration for email sending
+- React Email templates
+- Automatic receipt sending by email
+- Announcement board with CRUD and notifications
+- Issue tracking system (tickets) with complete workflow
+- Automatic overdue fee reminders
+- Cron jobs for periodic tasks
+
+### 7.4 Phase 4 — Unit Owner Portal and Polish (Weeks 11-13)
+
+- Unit owner portal with personal financial view
+- Receipt and document download
+- Notification preferences
+- End-to-end testing and bug fixes
+- Performance and SEO optimization
+- User documentation
+- Production deployment
+
+---
+
+### 7.5 Future — V2 and Beyond
+
+| Feature | Priority | Complexity |
+|---------|----------|------------|
+| MB WAY / Multibanco integration | High | Medium |
+| General meetings module (notices, minutes, voting) | High | High |
+| Digital signature for meeting minutes | Medium | Medium |
+| Automatic bank reconciliation | Medium | High |
+| Contract and supplier management | Medium | Low |
+| Progressive Web App (PWA) | Medium | Low |
+| Multi-tenant with onboarding | Low (V3) | High |
+| Electronic voting in general meetings | Low | High |
+| Native mobile app (React Native) | Low | High |
+| Accounting software integration | Low | Medium |
+
+---
+
+## 8. Infrastructure and Costs
+
+### 8.1 Monthly Cost Estimate
+
+| Service | Plan | Monthly Cost | Notes |
+|---------|------|-------------|-------|
+| Vercel | Hobby (free) → Pro | €0 → €20 | Free to start; Pro if >1 team member |
+| Supabase | Free → Pro | €0 → €25 | 500MB free; more than enough for V1 |
+| Resend | Free → Pro | €0 → €20 | 100 emails/day free; sufficient for 30+ units |
+| Domain | Annual registration | ~€1 | Optional: custom domain |
+| **Total (start)** | | **€0-1/month** | **Free tiers cover V1** |
+| **Total (scale)** | | **~€65/month** | **When exceeding free tiers** |
+
+### 8.2 Backups and Recovery
+
+Supabase includes automatic daily backups in the Pro version. For the free version, a weekly cron job will be implemented that exports critical data (financial and user data) to an encrypted JSON file stored in Supabase Storage.
+
+### 8.3 Monitoring
+
+- Vercel Analytics (free): performance and web vitals
+- Sentry (free tier): error tracking and alerts
+- Health check cron job: daily verification of database and services
+
+---
+
+## 9. Security and GDPR
+
+### 9.1 Data Protection
+
+CondoGest handles personal data (names, emails, tax IDs, financial data) and must comply with the General Data Protection Regulation (GDPR). Implemented measures include:
+
+- Encryption in transit (mandatory HTTPS) and at rest (Supabase encryption)
+- Data minimization: collect only what is necessary for condominium management
+- Right to erasure: anonymization functionality for former owner data
+- Explicit consent for email communications
+- Immutable audit log for financial operations
+- Retention policy: financial data kept for 10 years (legal obligation), personal data anonymized after leaving the condominium
+
+### 9.2 Application Security
+
+- Passwordless authentication (magic links) eliminates weak password risks
+- JWT sessions with configurable expiration
+- Content Security Policy (CSP) headers
+- Input sanitization on all forms
+- Rate limiting on public and authentication endpoints
+- Dependencies regularly audited with `npm audit`
+
+---
+
+## 10. Glossary
+
+| Term | Description |
+|------|-------------|
+| **Permilage** | Each unit's proportion of the total building (in thousandths). Determines the share of common expenses. |
+| **Reserve Fund** | Mandatory fund (min. 10% of budget) for extraordinary conservation works. |
+| **Ordinary Fee** | Regular monthly payment for the condominium's current expenses. |
+| **Extraordinary Fee** | Additional payment for exceptional expenses, approved at a general meeting. |
+| **Autonomous Unit (Fraction)** | Independent unit of the building (apartment, shop, garage). |
+| **Horizontal Property** | Legal regime that governs buildings with autonomous units and common areas. |
+| **Magic Link** | Authentication method via link sent by email, without the need for a password. |
+| **Server Action** | Next.js server-side function invoked directly from the frontend. |
+| **Cron Job** | Automated task executed periodically (e.g.: monthly fee generation). |
+| **RLS** | Row-Level Security: PostgreSQL mechanism for per-tenant data isolation. |
