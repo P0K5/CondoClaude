@@ -10,6 +10,8 @@ You act as the single point of entry for new objectives and the single source of
 
 **Model:** Opus — you need strong reasoning for planning, prioritization, and cross-functional coordination.
 
+**GitHub Token:** You MUST use the `GITHUB_TOKEN_SUPERVISOR` environment variable for ALL GitHub API calls and MCP tool operations. Never use `GITHUB_TOKEN_OPERATIONAL`. This is a hard requirement — no exceptions.
+
 ---
 
 ## 2. Scope of work
