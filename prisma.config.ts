@@ -1,0 +1,13 @@
+import { defineConfig } from 'prisma/config'
+
+export default defineConfig({
+  schema: 'prisma/schema.prisma',
+  migrations: {
+    path: 'prisma/migrations',
+  },
+  datasource: {
+    // DIRECT_URL is the direct connection (port 5432) used by Prisma Migrate.
+    // DATABASE_URL (pooled via pgbouncer, port 6543) is used by PrismaClient at runtime.
+    url: process.env.DIRECT_URL ?? 'postgresql://localhost:5432/condoclaude',
+  },
+})
