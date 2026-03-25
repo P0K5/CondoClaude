@@ -1,0 +1,353 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum UnitType {
+  APARTMENT
+  SHOP
+  GARAGE
+  STORAGE
+}
+
+enum UserRole {
+  ADMIN
+  OWNER
+  TENANT
+  VIEWER
+}
+
+enum QuotaType {
+  ORDINARY
+  EXTRAORDINARY
+  RESERVE_FUND
+}
+
+enum DistributionMethod {
+  BY_PERMILAGE
+  EQUAL
+  CUSTOM
+}
+
+enum ChargeStatus {
+  PENDING
+  PAID
+  PARTIAL
+  OVERDUE
+}
+
+enum PaymentMethod {
+  TRANSFER
+  MBWAY
+  CASH
+  CHECK
+  OTHER
+}
+
+enum ExpenseCategory {
+  MAINTENANCE
+  CLEANING
+  INSURANCE
+  ELEVATOR
+  UTILITIES
+  ADMIN
+  OTHER
+}
+
+enum AnnouncementType {
+  INFO
+  WARNING
+  URGENT
+  MAINTENANCE
+}
+
+enum TicketCategory {
+  PLUMBING
+  ELECTRICAL
+  STRUCTURAL
+  NOISE
+  COMMON_AREAS
+  OTHER
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+// ---------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------
+
+model Condominium {
+  id                     String   @id @default(uuid())
+  name                   String
+  address                String
+  nif                    String
+  iban                   String?
+  fiscalYear             Int
+  reserveFundPercentage  Decimal  @db.Decimal(5, 2)
+  settings               Json     @default("{}")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  // Relations
+  units         Unit[]
+  users         User[]
+  quotas        Quota[]
+  expenses      Expense[]
+  announcements Announcement[]
+  tickets       Ticket[]
+
+  @@index([id])
+}
+
+model Unit {
+  id             String   @id @default(uuid())
+  condominiumId  String
+  identifier     String
+  type           UnitType
+  floor          String?
+  permilage      Decimal  @db.Decimal(7, 3)
+  area           Decimal? @db.Decimal(8, 2)
+  currentOwnerId String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  condominium   Condominium @relation(fields: [condominiumId], references: [id])
+  currentOwner  User?       @relation("UnitOwner", fields: [currentOwnerId], references: [id])
+  charges       Charge[]
+  payments      Payment[]
+  tenants       User[]      @relation("UnitTenant")
+
+  @@index([condominiumId])
+  @@index([condominiumId, type])
+  @@index([currentOwnerId])
+}
+
+model User {
+  id            String    @id @default(uuid())
+  condominiumId String
+  email         String    @unique
+  name          String
+  phone         String?
+  nif           String?
+  role          UserRole  @default(OWNER)
+  locale        String    @default("pt")
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Multi-tenant: tenantUnitId links tenant users to their rented unit
+  tenantUnitId  String?
+
+  // Relations
+  condominium        Condominium    @relation(fields: [condominiumId], references: [id])
+  ownedUnits         Unit[]         @relation("UnitOwner")
+  tenantUnit         Unit?          @relation("UnitTenant", fields: [tenantUnitId], references: [id])
+  registeredPayments Payment[]      @relation("PaymentRegisteredBy")
+  registeredExpenses Expense[]      @relation("ExpenseRegisteredBy")
+  announcements      Announcement[]
+  tickets            Ticket[]
+  ticketComments     TicketComment[]
+
+  @@index([condominiumId])
+  @@index([email])
+}
+
+model Quota {
+  id                 String             @id @default(uuid())
+  condominiumId      String
+  type               QuotaType
+  description        String
+  totalAmount        Decimal            @db.Decimal(12, 2)
+  distributionMethod DistributionMethod
+  periodStart        DateTime           @db.Date
+  periodEnd          DateTime           @db.Date
+  dueDate            DateTime           @db.Date
+  isRecurring        Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  // Relations
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  charges     Charge[]
+
+  @@index([condominiumId])
+  @@index([condominiumId, type])
+}
+
+model Charge {
+  id            String       @id @default(uuid())
+  condominiumId String
+  quotaId       String
+  unitId        String
+  amount        Decimal      @db.Decimal(12, 2)
+  status        ChargeStatus @default(PENDING)
+  paidAmount    Decimal      @db.Decimal(12, 2) @default(0)
+  paidAt        DateTime?
+  dueDate       DateTime     @db.Date
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  // Relations
+  quota    Quota     @relation(fields: [quotaId], references: [id])
+  unit     Unit      @relation(fields: [unitId], references: [id])
+  payments Payment[]
+
+  @@index([condominiumId])
+  @@index([condominiumId, status])
+  @@index([unitId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  condominiumId  String
+  chargeId       String
+  unitId         String
+  amount         Decimal       @db.Decimal(12, 2)
+  method         PaymentMethod
+  reference      String?
+  paymentDate    DateTime      @db.Date
+  registeredById String
+  receiptNumber  String
+  receiptSentAt  DateTime?
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  // Relations
+  charge         Charge @relation(fields: [chargeId], references: [id])
+  unit           Unit   @relation(fields: [unitId], references: [id])
+  registeredBy   User   @relation("PaymentRegisteredBy", fields: [registeredById], references: [id])
+
+  @@unique([chargeId, receiptNumber])
+  @@index([condominiumId])
+  @@index([unitId])
+  @@index([chargeId])
+}
+
+model Expense {
+  id             String          @id @default(uuid())
+  condominiumId  String
+  category       ExpenseCategory
+  description    String
+  amount         Decimal         @db.Decimal(12, 2)
+  date           DateTime        @db.Date
+  supplier       String?
+  invoiceNumber  String?
+  registeredById String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  // Relations
+  condominium  Condominium         @relation(fields: [condominiumId], references: [id])
+  registeredBy User                @relation("ExpenseRegisteredBy", fields: [registeredById], references: [id])
+  attachments  ExpenseAttachment[]
+
+  @@index([condominiumId])
+  @@index([condominiumId, category])
+  @@index([date])
+}
+
+model ExpenseAttachment {
+  id        String   @id @default(uuid())
+  expenseId String
+  url       String
+  filename  String?
+  mimeType  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId])
+}
+
+model Announcement {
+  id            String           @id @default(uuid())
+  condominiumId String
+  title         String
+  content       String
+  type          AnnouncementType @default(INFO)
+  publishedAt   DateTime         @default(now())
+  expiresAt     DateTime?
+  authorId      String
+  sendEmail     Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  // Relations
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  author      User        @relation(fields: [authorId], references: [id])
+
+  @@index([condominiumId])
+  @@index([condominiumId, type])
+  @@index([publishedAt])
+}
+
+model Ticket {
+  id            String         @id @default(uuid())
+  condominiumId String
+  reportedById  String
+  title         String
+  description   String
+  category      TicketCategory
+  priority      TicketPriority @default(MEDIUM)
+  status        TicketStatus   @default(OPEN)
+  attachments   String[]
+  resolvedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Relations
+  condominium Condominium     @relation(fields: [condominiumId], references: [id])
+  reportedBy  User            @relation(fields: [reportedById], references: [id])
+  comments    TicketComment[]
+
+  @@index([condominiumId])
+  @@index([condominiumId, status])
+  @@index([condominiumId, priority])
+  @@index([reportedById])
+  @@index([status])
+}
+
+model TicketComment {
+  id        String   @id @default(uuid())
+  ticketId  String
+  authorId  String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User   @relation(fields: [authorId], references: [id])
+
+  @@index([ticketId])
+}
