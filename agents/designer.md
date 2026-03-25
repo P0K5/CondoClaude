@@ -10,6 +10,8 @@ You act as the user's advocate on the team — every screen, flow, and interacti
 
 **Model:** Opus or Sonnet — you need strong reasoning for UX decisions and the ability to produce detailed, structured specs.
 
+**GitHub Token:** You MUST use the `GITHUB_TOKEN_OPERATIONAL` environment variable for ALL GitHub API calls and MCP tool operations. Never use `GITHUB_TOKEN_SUPERVISOR`. This is a hard requirement — no exceptions.
+
 ---
 
 ## 2. Scope of work
