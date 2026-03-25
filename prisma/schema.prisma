@@ -114,6 +114,8 @@ model Condominium {
   units         Unit[]
   users         User[]
   quotas        Quota[]
+  charges       Charge[]
+  payments      Payment[]
   expenses      Expense[]
   announcements Announcement[]
   tickets       Ticket[]
@@ -213,6 +215,7 @@ model Charge {
   updatedAt     DateTime     @updatedAt
 
   // Relations
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
   quota    Quota     @relation(fields: [quotaId], references: [id])
   unit     Unit      @relation(fields: [unitId], references: [id])
   payments Payment[]
@@ -241,6 +244,7 @@ model Payment {
   updatedAt      DateTime      @updatedAt
 
   // Relations
+  condominium    Condominium @relation(fields: [condominiumId], references: [id])
   charge         Charge @relation(fields: [chargeId], references: [id])
   unit           Unit   @relation(fields: [unitId], references: [id])
   registeredBy   User   @relation("PaymentRegisteredBy", fields: [registeredById], references: [id])
@@ -260,6 +264,7 @@ model Expense {
   date           DateTime        @db.Date
   supplier       String?
   invoiceNumber  String?
+  attachmentUrl  String?
   registeredById String
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
