@@ -18,7 +18,27 @@
       "upload": "Carregar",
       "view": "Ver",
       "details": "Detalhes",
-      "actions": "Ações"
+      "actions": "Ações",
+      "reset": "Repor"
+    },
+    "components": {
+      "emptyState": {
+        "noData": "Sem dados disponíveis",
+        "tryAgain": "Tentar novamente"
+      },
+      "filterBar": {
+        "searchPlaceholder": "Pesquisar...",
+        "reset": "Repor filtros"
+      },
+      "confirmDialog": {
+        "areYouSure": "Tem a certeza?",
+        "thisActionCannotBeUndone": "Esta ação não pode ser desfeita.",
+        "typeToConfirm": "Digite {name} para confirmar",
+        "confirmAction": "Confirmar ação"
+      },
+      "pageHeader": {
+        "back": "Voltar"
+      }
     },
     "status": {
       "paid": "Pago",

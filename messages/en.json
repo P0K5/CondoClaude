@@ -18,7 +18,27 @@
       "upload": "Upload",
       "view": "View",
       "details": "Details",
-      "actions": "Actions"
+      "actions": "Actions",
+      "reset": "Reset"
+    },
+    "components": {
+      "emptyState": {
+        "noData": "No data available",
+        "tryAgain": "Try again"
+      },
+      "filterBar": {
+        "searchPlaceholder": "Search...",
+        "reset": "Reset filters"
+      },
+      "confirmDialog": {
+        "areYouSure": "Are you sure?",
+        "thisActionCannotBeUndone": "This action cannot be undone.",
+        "typeToConfirm": "Type {name} to confirm",
+        "confirmAction": "Confirm action"
+      },
+      "pageHeader": {
+        "back": "Back"
+      }
     },
     "status": {
       "paid": "Paid",
