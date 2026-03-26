@@ -127,6 +127,31 @@
       "confirmPassword": "Confirmar nova palavra-passe",
       "submit": "Redefinir palavra-passe"
     },
+    "magicLink": {
+      "title": "Inicie sessão no CondoGest",
+      "description": "Enviaremos um link mágico para iniciar sessão",
+      "emailLabel": "E-mail",
+      "emailPlaceholder": "nome@exemplo.com",
+      "submitButton": "Enviar link mágico",
+      "sending": "A enviar...",
+      "success": "Consulte o seu e-mail para um link de início de sessão",
+      "successDescription": "Enviámos um link de início de sessão para o seu endereço de e-mail. O link expira em 24 horas.",
+      "errorInvalid": "Introduza um endereço de e-mail válido"
+    },
+    "verify": {
+      "title": "Consulte o seu e-mail",
+      "description": "Enviámos um link de início de sessão para o seu endereço de e-mail",
+      "expiresIn": "O link expira em 24 horas"
+    },
+    "authError": {
+      "title": "Erro de autenticação",
+      "verificationFailed": "O link de início de sessão expirou ou já foi utilizado",
+      "accessDenied": "Não tem permissão para aceder a esta área",
+      "rateLimit": "Demasiadas tentativas de início de sessão. Aguarde 15 minutos e tente novamente",
+      "unknownError": "Ocorreu um erro. Tente novamente",
+      "backToSignIn": "Voltar ao início de sessão",
+      "tryAgain": "Tentar novamente"
+    },
     "errors": {
       "invalidCredentials": "E-mail ou palavra-passe incorretos",
       "accountDisabled": "Conta desativada. Contacte o administrador.",

@@ -1,58 +1,81 @@
+import { getTranslations } from "next-intl/server";
+import { Building2, AlertCircle } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
+
 interface AuthErrorPageProps {
   searchParams: Promise<{ error?: string }>;
 }
 
-export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps) {
+export default async function AuthErrorPage({
+  searchParams,
+}: AuthErrorPageProps) {
   const params = await searchParams;
   const error = params.error ?? "Default";
-  const { titlePt, titleEn, descPt, descEn } = getErrorContent(error);
+
+  const t = await getTranslations("auth");
+
+  const getErrorTitle = (): string => {
+    switch (error) {
+      case "Verification":
+        return t("authError.verificationFailed");
+      case "AccessDenied":
+        return t("authError.accessDenied");
+      case "RateLimit":
+        return t("authError.rateLimit");
+      default:
+        return t("authError.unknownError");
+    }
+  };
+
+  const errorTitle = getErrorTitle();
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 px-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">CondoGest</h1>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-blue-50 px-4 py-12">
+      <div className="w-full max-w-sm flex flex-col">
+        {/* Card */}
+        <Card className="border-slate-200 shadow-md border-red-200 bg-red-50/30">
+          <CardHeader className="pb-4">
+            <div className="flex justify-center mb-4">
+              <div className="flex items-center gap-2">
+                <Building2 className="w-8 h-8 text-primary" />
+                <CardTitle className="text-2xl font-bold text-primary">
+                  CondoGest
+                </CardTitle>
+              </div>
+            </div>
+          </CardHeader>
+
+          <CardContent className="space-y-6">
+            <div className="space-y-4 text-center py-4">
+              <div className="flex justify-center mb-4">
+                <AlertCircle className="w-12 h-12 text-red-600" />
+              </div>
+
+              <h3 className="text-xl font-semibold text-slate-900">
+                {t("authError.title")}
+              </h3>
+
+              <p className="text-sm text-slate-600">{errorTitle}</p>
+            </div>
+
+            <div className="space-y-3">
+              <Button
+                onClick={() => (window.location.href = "/auth/signin")}
+                className="w-full h-10 bg-primary hover:bg-primary/90 text-white font-semibold"
+              >
+                {t("authError.backToSignIn")}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Language Switcher */}
+        <div className="flex justify-center mt-6">
+          <LanguageSwitcher />
         </div>
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm p-6">
-          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50 text-center mb-2">
-            {titlePt} / {titleEn}
-          </h2>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center mb-1">{descPt}</p>
-          <p className="text-xs text-zinc-400 dark:text-zinc-500 text-center mb-6">{descEn}</p>
-          <a
-            href="/auth/signin"
-            className="block w-full py-2 px-4 rounded-lg bg-zinc-900 dark:bg-zinc-50 text-white dark:text-zinc-900 text-sm font-semibold text-center hover:bg-zinc-700 dark:hover:bg-zinc-200 transition-colors"
-          >
-            Voltar ao início de sessão / Back to sign in
-          </a>
-        </div>
-        <p className="mt-6 text-center text-xs text-zinc-400 dark:text-zinc-600">
-          © {new Date().getFullYear()} CondoGest
-        </p>
       </div>
     </div>
   );
-}
-
-interface ErrorContent { titlePt: string; titleEn: string; descPt: string; descEn: string; }
-
-function getErrorContent(error: string): ErrorContent {
-  switch (error) {
-    case "Verification": return {
-      titlePt: "Link inválido ou expirado", titleEn: "Invalid or expired link",
-      descPt: "O link de acesso expirou ou já foi utilizado.", descEn: "The sign-in link has expired or was already used.",
-    };
-    case "AccessDenied": return {
-      titlePt: "Acesso negado", titleEn: "Access denied",
-      descPt: "Não tem permissão para aceder a esta área.", descEn: "You do not have permission to access this area.",
-    };
-    case "RateLimit": return {
-      titlePt: "Demasiados pedidos", titleEn: "Too many requests",
-      descPt: "Aguarde 15 minutos.", descEn: "Wait 15 minutes.",
-    };
-    default: return {
-      titlePt: "Erro de autenticação", titleEn: "Authentication error",
-      descPt: "Tente novamente.", descEn: "Please try again.",
-    };
-  }
 }
