@@ -8,13 +8,10 @@ export const ticketCreateSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   description: z.string().min(1, 'Description is required'),
   category: z.nativeEnum(TicketCategory, {
-    errorMap: () => ({ message: 'Invalid ticket category' }),
   }),
   priority: z.nativeEnum(TicketPriority, {
-    errorMap: () => ({ message: 'Invalid ticket priority' }),
   }).default('MEDIUM' as const),
   status: z.nativeEnum(TicketStatus, {
-    errorMap: () => ({ message: 'Invalid ticket status' }),
   }).default('OPEN' as const),
   attachments: z.array(z.string()).default([]),
   resolvedAt: z.coerce.date().optional().nullable(),

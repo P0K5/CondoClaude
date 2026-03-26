@@ -9,9 +9,8 @@ export const condominiumCreateSchema = z.object({
   fiscalYear: z.number().int().positive('Fiscal year must be a positive number'),
   reserveFundPercentage: z
     .number()
-    .nonnegative('Reserve fund percentage must be non-negative')
+    .min(0, 'Reserve fund percentage must be non-negative')
     .max(100, 'Reserve fund percentage must not exceed 100'),
-  settings: z.record(z.unknown()).optional().default({}),
 });
 
 // Update schema for Condominium (all fields optional)

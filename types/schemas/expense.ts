@@ -5,7 +5,6 @@ import { ExpenseCategory } from '@prisma/client';
 export const expenseCreateSchema = z.object({
   condominiumId: z.string().uuid('Condominium ID must be a valid UUID'),
   category: z.nativeEnum(ExpenseCategory, {
-    errorMap: () => ({ message: 'Invalid expense category' }),
   }),
   description: z.string().min(1, 'Description is required'),
   amount: z
