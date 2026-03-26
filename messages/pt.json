@@ -139,11 +139,17 @@
       "units": "Frações",
       "residents": "Residentes",
       "financial": "Financeiro",
+      "fees": "Quotas",
+      "payments": "Pagamentos",
+      "expenses": "Despesas",
+      "reports": "Relatórios",
+      "management": "Gestão",
+      "owners": "Proprietários",
+      "communication": "Comunicação",
       "announcements": "Avisos",
       "tickets": "Pedidos",
       "documents": "Documentos",
-      "settings": "Configurações",
-      "reports": "Relatórios"
+      "settings": "Configurações"
     },
     "portal": {
       "home": "Início",
@@ -159,7 +165,11 @@
       "logout": "Sair",
       "language": "Idioma",
       "profile": "Perfil",
-      "notifications": "Notificações"
+      "notifications": "Notificações",
+      "openMenu": "Abrir menu",
+      "closeMenu": "Fechar menu",
+      "toggleSidebar": "Alternar barra lateral",
+      "appName": "CondoGest"
     }
   },
   "dashboard": {

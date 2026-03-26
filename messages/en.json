@@ -139,11 +139,17 @@
       "units": "Units",
       "residents": "Residents",
       "financial": "Financial",
+      "fees": "Fees",
+      "payments": "Payments",
+      "expenses": "Expenses",
+      "reports": "Reports",
+      "management": "Management",
+      "owners": "Owners",
+      "communication": "Communication",
       "announcements": "Announcements",
       "tickets": "Tickets",
       "documents": "Documents",
-      "settings": "Settings",
-      "reports": "Reports"
+      "settings": "Settings"
     },
     "portal": {
       "home": "Home",
@@ -159,7 +165,11 @@
       "logout": "Sign out",
       "language": "Language",
       "profile": "Profile",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "openMenu": "Open menu",
+      "closeMenu": "Close menu",
+      "toggleSidebar": "Toggle sidebar",
+      "appName": "CondoGest"
     }
   },
   "dashboard": {
