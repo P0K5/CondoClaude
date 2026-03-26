@@ -1,0 +1,310 @@
+{
+  "common": {
+    "buttons": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "edit": "Edit",
+      "create": "Create",
+      "back": "Back",
+      "confirm": "Confirm",
+      "submit": "Submit",
+      "close": "Close",
+      "search": "Search",
+      "filter": "Filter",
+      "export": "Export",
+      "import": "Import",
+      "download": "Download",
+      "upload": "Upload",
+      "view": "View",
+      "details": "Details",
+      "actions": "Actions"
+    },
+    "status": {
+      "paid": "Paid",
+      "pending": "Pending",
+      "overdue": "Overdue",
+      "open": "Open",
+      "closed": "Closed",
+      "active": "Active",
+      "inactive": "Inactive",
+      "draft": "Draft",
+      "published": "Published",
+      "cancelled": "Cancelled"
+    },
+    "validation": {
+      "required": "This field is required",
+      "invalidEmail": "Invalid email address",
+      "minLength": "Must be at least {min} characters",
+      "maxLength": "Cannot exceed {max} characters",
+      "invalidFormat": "Invalid format",
+      "passwordMismatch": "Passwords do not match",
+      "invalidPhone": "Invalid phone number",
+      "invalidNIF": "Invalid tax ID",
+      "positiveNumber": "Must be a positive number",
+      "invalidDate": "Invalid date"
+    },
+    "datetime": {
+      "dateFormat": "mm/dd/yyyy",
+      "timeFormat": "hh:mm AM/PM",
+      "dateTimeFormat": "mm/dd/yyyy hh:mm AM/PM",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "tomorrow": "Tomorrow",
+      "thisWeek": "This week",
+      "thisMonth": "This month",
+      "thisYear": "This year"
+    },
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page",
+      "of": "of",
+      "results": "results",
+      "perPage": "per page"
+    },
+    "empty": "No data available",
+    "loading": "Loading...",
+    "error": "An error occurred. Please try again.",
+    "success": "Operation completed successfully.",
+    "noResults": "No results found."
+  },
+  "auth": {
+    "login": {
+      "title": "Sign In",
+      "email": "Email",
+      "password": "Password",
+      "rememberMe": "Remember me",
+      "forgotPassword": "Forgot password?",
+      "submit": "Sign in",
+      "noAccount": "Don't have an account?",
+      "register": "Register"
+    },
+    "logout": {
+      "title": "Sign Out",
+      "confirm": "Are you sure you want to sign out?"
+    },
+    "register": {
+      "title": "Create Account",
+      "name": "Full name",
+      "email": "Email",
+      "password": "Password",
+      "confirmPassword": "Confirm password",
+      "submit": "Create account",
+      "alreadyAccount": "Already have an account?",
+      "login": "Sign in"
+    },
+    "forgotPassword": {
+      "title": "Recover Password",
+      "description": "Enter your email to receive recovery instructions.",
+      "email": "Email",
+      "submit": "Send instructions",
+      "backToLogin": "Back to sign in"
+    },
+    "resetPassword": {
+      "title": "Reset Password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "submit": "Reset password"
+    },
+    "errors": {
+      "invalidCredentials": "Invalid email or password",
+      "accountDisabled": "Account disabled. Please contact the administrator.",
+      "sessionExpired": "Your session has expired. Please sign in again."
+    }
+  },
+  "navigation": {
+    "admin": {
+      "dashboard": "Dashboard",
+      "units": "Units",
+      "residents": "Residents",
+      "financial": "Financial",
+      "announcements": "Announcements",
+      "tickets": "Tickets",
+      "documents": "Documents",
+      "settings": "Settings",
+      "reports": "Reports"
+    },
+    "portal": {
+      "home": "Home",
+      "myUnit": "My Unit",
+      "payments": "Payments",
+      "announcements": "Announcements",
+      "tickets": "Tickets",
+      "documents": "Documents",
+      "profile": "Profile"
+    },
+    "common": {
+      "help": "Help",
+      "logout": "Sign out",
+      "language": "Language",
+      "profile": "Profile",
+      "notifications": "Notifications"
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "welcome": "Welcome, {name}",
+    "overview": "Overview",
+    "stats": {
+      "totalUnits": "Total Units",
+      "occupiedUnits": "Occupied Units",
+      "pendingPayments": "Pending Payments",
+      "openTickets": "Open Tickets",
+      "totalResidents": "Total Residents",
+      "monthlyRevenue": "Monthly Revenue"
+    },
+    "recentActivity": "Recent Activity",
+    "quickActions": "Quick Actions"
+  },
+  "financial": {
+    "title": "Financial",
+    "fees": {
+      "title": "Fees",
+      "monthly": "Monthly Fee",
+      "annual": "Annual Fee",
+      "special": "Special Fee",
+      "amount": "Amount",
+      "dueDate": "Due Date",
+      "issueDate": "Issue Date"
+    },
+    "payments": {
+      "title": "Payments",
+      "reference": "Reference",
+      "amount": "Amount",
+      "date": "Date",
+      "method": "Method",
+      "status": "Status",
+      "receipt": "Receipt"
+    },
+    "expenses": {
+      "title": "Expenses",
+      "description": "Description",
+      "category": "Category",
+      "amount": "Amount",
+      "date": "Date",
+      "supplier": "Supplier"
+    },
+    "budget": {
+      "title": "Budget",
+      "planned": "Planned",
+      "actual": "Actual",
+      "variance": "Variance"
+    },
+    "currency": {
+      "format": "€ #,###.##",
+      "decimal": ".",
+      "thousands": ","
+    }
+  },
+  "units": {
+    "title": "Units",
+    "unit": "Unit",
+    "number": "Number",
+    "floor": "Floor",
+    "type": "Type",
+    "area": "Area (sqft)",
+    "fraction": "Fraction",
+    "parking": "Parking",
+    "status": "Status",
+    "owner": "Owner",
+    "tenant": "Tenant",
+    "occupied": "Occupied",
+    "vacant": "Vacant",
+    "types": {
+      "apartment": "Apartment",
+      "commercial": "Commercial",
+      "parking": "Parking",
+      "storage": "Storage"
+    }
+  },
+  "announcements": {
+    "title": "Announcements",
+    "announcement": "Announcement",
+    "subject": "Subject",
+    "content": "Content",
+    "author": "Author",
+    "date": "Date",
+    "priority": "Priority",
+    "category": "Category",
+    "published": "Published",
+    "draft": "Draft",
+    "priorities": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "categories": {
+      "general": "General",
+      "maintenance": "Maintenance",
+      "financial": "Financial",
+      "safety": "Safety",
+      "events": "Events"
+    }
+  },
+  "tickets": {
+    "title": "Tickets",
+    "ticket": "Ticket",
+    "subject": "Subject",
+    "description": "Description",
+    "status": "Status",
+    "priority": "Priority",
+    "category": "Category",
+    "submittedBy": "Submitted by",
+    "assignedTo": "Assigned to",
+    "createdAt": "Created at",
+    "updatedAt": "Updated at",
+    "closedAt": "Closed at",
+    "comments": "Comments",
+    "addComment": "Add comment",
+    "statuses": {
+      "open": "Open",
+      "inProgress": "In Progress",
+      "resolved": "Resolved",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "priorities": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "categories": {
+      "maintenance": "Maintenance",
+      "cleaning": "Cleaning",
+      "security": "Security",
+      "noise": "Noise",
+      "other": "Other"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "general": {
+      "title": "General",
+      "buildingName": "Building Name",
+      "address": "Address",
+      "phone": "Phone",
+      "email": "Email",
+      "nif": "Tax ID",
+      "iban": "IBAN"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "email": "Email",
+      "sms": "SMS",
+      "push": "Push"
+    },
+    "language": {
+      "title": "Language",
+      "portuguese": "Portuguese",
+      "english": "English"
+    },
+    "security": {
+      "title": "Security",
+      "changePassword": "Change Password",
+      "twoFactor": "Two-Factor Authentication"
+    }
+  }
+}

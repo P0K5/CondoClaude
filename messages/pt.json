@@ -1,0 +1,310 @@
+{
+  "common": {
+    "buttons": {
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "delete": "Eliminar",
+      "edit": "Editar",
+      "create": "Criar",
+      "back": "Voltar",
+      "confirm": "Confirmar",
+      "submit": "Enviar",
+      "close": "Fechar",
+      "search": "Pesquisar",
+      "filter": "Filtrar",
+      "export": "Exportar",
+      "import": "Importar",
+      "download": "Descarregar",
+      "upload": "Carregar",
+      "view": "Ver",
+      "details": "Detalhes",
+      "actions": "Ações"
+    },
+    "status": {
+      "paid": "Pago",
+      "pending": "Pendente",
+      "overdue": "Em atraso",
+      "open": "Aberto",
+      "closed": "Fechado",
+      "active": "Ativo",
+      "inactive": "Inativo",
+      "draft": "Rascunho",
+      "published": "Publicado",
+      "cancelled": "Cancelado"
+    },
+    "validation": {
+      "required": "Este campo é obrigatório",
+      "invalidEmail": "Endereço de e-mail inválido",
+      "minLength": "Deve ter pelo menos {min} caracteres",
+      "maxLength": "Não pode exceder {max} caracteres",
+      "invalidFormat": "Formato inválido",
+      "passwordMismatch": "As palavras-passe não coincidem",
+      "invalidPhone": "Número de telefone inválido",
+      "invalidNIF": "NIF inválido",
+      "positiveNumber": "Deve ser um número positivo",
+      "invalidDate": "Data inválida"
+    },
+    "datetime": {
+      "dateFormat": "dd/mm/aaaa",
+      "timeFormat": "HH:mm",
+      "dateTimeFormat": "dd/mm/aaaa HH:mm",
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "tomorrow": "Amanhã",
+      "thisWeek": "Esta semana",
+      "thisMonth": "Este mês",
+      "thisYear": "Este ano"
+    },
+    "pagination": {
+      "previous": "Anterior",
+      "next": "Seguinte",
+      "page": "Página",
+      "of": "de",
+      "results": "resultados",
+      "perPage": "por página"
+    },
+    "empty": "Sem dados disponíveis",
+    "loading": "A carregar...",
+    "error": "Ocorreu um erro. Tente novamente.",
+    "success": "Operação realizada com sucesso.",
+    "noResults": "Nenhum resultado encontrado."
+  },
+  "auth": {
+    "login": {
+      "title": "Iniciar Sessão",
+      "email": "E-mail",
+      "password": "Palavra-passe",
+      "rememberMe": "Lembrar-me",
+      "forgotPassword": "Esqueceu a palavra-passe?",
+      "submit": "Entrar",
+      "noAccount": "Não tem conta?",
+      "register": "Registar"
+    },
+    "logout": {
+      "title": "Terminar Sessão",
+      "confirm": "Tem a certeza que quer terminar a sessão?"
+    },
+    "register": {
+      "title": "Criar Conta",
+      "name": "Nome completo",
+      "email": "E-mail",
+      "password": "Palavra-passe",
+      "confirmPassword": "Confirmar palavra-passe",
+      "submit": "Criar conta",
+      "alreadyAccount": "Já tem conta?",
+      "login": "Iniciar sessão"
+    },
+    "forgotPassword": {
+      "title": "Recuperar Palavra-passe",
+      "description": "Introduza o seu e-mail para receber instruções de recuperação.",
+      "email": "E-mail",
+      "submit": "Enviar instruções",
+      "backToLogin": "Voltar ao início de sessão"
+    },
+    "resetPassword": {
+      "title": "Redefinir Palavra-passe",
+      "newPassword": "Nova palavra-passe",
+      "confirmPassword": "Confirmar nova palavra-passe",
+      "submit": "Redefinir palavra-passe"
+    },
+    "errors": {
+      "invalidCredentials": "E-mail ou palavra-passe incorretos",
+      "accountDisabled": "Conta desativada. Contacte o administrador.",
+      "sessionExpired": "A sua sessão expirou. Inicie sessão novamente."
+    }
+  },
+  "navigation": {
+    "admin": {
+      "dashboard": "Painel",
+      "units": "Frações",
+      "residents": "Residentes",
+      "financial": "Financeiro",
+      "announcements": "Avisos",
+      "tickets": "Pedidos",
+      "documents": "Documentos",
+      "settings": "Configurações",
+      "reports": "Relatórios"
+    },
+    "portal": {
+      "home": "Início",
+      "myUnit": "Minha Fração",
+      "payments": "Pagamentos",
+      "announcements": "Avisos",
+      "tickets": "Pedidos",
+      "documents": "Documentos",
+      "profile": "Perfil"
+    },
+    "common": {
+      "help": "Ajuda",
+      "logout": "Sair",
+      "language": "Idioma",
+      "profile": "Perfil",
+      "notifications": "Notificações"
+    }
+  },
+  "dashboard": {
+    "title": "Painel de Controlo",
+    "welcome": "Bem-vindo, {name}",
+    "overview": "Resumo",
+    "stats": {
+      "totalUnits": "Total de Frações",
+      "occupiedUnits": "Frações Ocupadas",
+      "pendingPayments": "Pagamentos Pendentes",
+      "openTickets": "Pedidos em Aberto",
+      "totalResidents": "Total de Residentes",
+      "monthlyRevenue": "Receita Mensal"
+    },
+    "recentActivity": "Atividade Recente",
+    "quickActions": "Ações Rápidas"
+  },
+  "financial": {
+    "title": "Financeiro",
+    "fees": {
+      "title": "Quotas",
+      "monthly": "Quota Mensal",
+      "annual": "Quota Anual",
+      "special": "Quota Especial",
+      "amount": "Valor",
+      "dueDate": "Data de Vencimento",
+      "issueDate": "Data de Emissão"
+    },
+    "payments": {
+      "title": "Pagamentos",
+      "reference": "Referência",
+      "amount": "Valor",
+      "date": "Data",
+      "method": "Método",
+      "status": "Estado",
+      "receipt": "Recibo"
+    },
+    "expenses": {
+      "title": "Despesas",
+      "description": "Descrição",
+      "category": "Categoria",
+      "amount": "Valor",
+      "date": "Data",
+      "supplier": "Fornecedor"
+    },
+    "budget": {
+      "title": "Orçamento",
+      "planned": "Planeado",
+      "actual": "Real",
+      "variance": "Variação"
+    },
+    "currency": {
+      "format": "€ #.###,##",
+      "decimal": ",",
+      "thousands": "."
+    }
+  },
+  "units": {
+    "title": "Frações",
+    "unit": "Fração",
+    "number": "Número",
+    "floor": "Piso",
+    "type": "Tipo",
+    "area": "Área (m²)",
+    "fraction": "Permilagem",
+    "parking": "Garagem",
+    "status": "Estado",
+    "owner": "Proprietário",
+    "tenant": "Inquilino",
+    "occupied": "Ocupada",
+    "vacant": "Livre",
+    "types": {
+      "apartment": "Apartamento",
+      "commercial": "Comercial",
+      "parking": "Garagem",
+      "storage": "Arrecadação"
+    }
+  },
+  "announcements": {
+    "title": "Avisos",
+    "announcement": "Aviso",
+    "subject": "Assunto",
+    "content": "Conteúdo",
+    "author": "Autor",
+    "date": "Data",
+    "priority": "Prioridade",
+    "category": "Categoria",
+    "published": "Publicado",
+    "draft": "Rascunho",
+    "priorities": {
+      "low": "Baixa",
+      "normal": "Normal",
+      "high": "Alta",
+      "urgent": "Urgente"
+    },
+    "categories": {
+      "general": "Geral",
+      "maintenance": "Manutenção",
+      "financial": "Financeiro",
+      "safety": "Segurança",
+      "events": "Eventos"
+    }
+  },
+  "tickets": {
+    "title": "Pedidos",
+    "ticket": "Pedido",
+    "subject": "Assunto",
+    "description": "Descrição",
+    "status": "Estado",
+    "priority": "Prioridade",
+    "category": "Categoria",
+    "submittedBy": "Submetido por",
+    "assignedTo": "Atribuído a",
+    "createdAt": "Criado em",
+    "updatedAt": "Atualizado em",
+    "closedAt": "Fechado em",
+    "comments": "Comentários",
+    "addComment": "Adicionar comentário",
+    "statuses": {
+      "open": "Aberto",
+      "inProgress": "Em progresso",
+      "resolved": "Resolvido",
+      "closed": "Fechado",
+      "cancelled": "Cancelado"
+    },
+    "priorities": {
+      "low": "Baixa",
+      "normal": "Normal",
+      "high": "Alta",
+      "urgent": "Urgente"
+    },
+    "categories": {
+      "maintenance": "Manutenção",
+      "cleaning": "Limpeza",
+      "security": "Segurança",
+      "noise": "Ruído",
+      "other": "Outro"
+    }
+  },
+  "settings": {
+    "title": "Configurações",
+    "general": {
+      "title": "Geral",
+      "buildingName": "Nome do Edifício",
+      "address": "Morada",
+      "phone": "Telefone",
+      "email": "E-mail",
+      "nif": "NIF",
+      "iban": "IBAN"
+    },
+    "notifications": {
+      "title": "Notificações",
+      "email": "E-mail",
+      "sms": "SMS",
+      "push": "Push"
+    },
+    "language": {
+      "title": "Idioma",
+      "portuguese": "Português",
+      "english": "Inglês"
+    },
+    "security": {
+      "title": "Segurança",
+      "changePassword": "Alterar Palavra-passe",
+      "twoFactor": "Autenticação de Dois Fatores"
+    }
+  }
+}
