@@ -7,12 +7,9 @@ export const ticketCreateSchema = z.object({
   reportedById: z.string().uuid('Reported by ID must be a valid UUID'),
   title: z.string().min(1, 'Title is required'),
   description: z.string().min(1, 'Description is required'),
-  category: z.nativeEnum(TicketCategory, {
-  }),
-  priority: z.nativeEnum(TicketPriority, {
-  }).default('MEDIUM' as const),
-  status: z.nativeEnum(TicketStatus, {
-  }).default('OPEN' as const),
+  category: z.nativeEnum(TicketCategory),
+  priority: z.nativeEnum(TicketPriority).default('MEDIUM' as const),
+  status: z.nativeEnum(TicketStatus).default('OPEN' as const),
   attachments: z.array(z.string()).default([]),
   resolvedAt: z.coerce.date().optional().nullable(),
 });

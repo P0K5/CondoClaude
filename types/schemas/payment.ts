@@ -10,8 +10,7 @@ export const paymentCreateSchema = z.object({
     .number()
     .positive('Amount must be a positive number')
     .multipleOf(0.01, 'Amount must have at most 2 decimal places'),
-  method: z.nativeEnum(PaymentMethod, {
-  }),
+  method: z.nativeEnum(PaymentMethod),
   reference: z.string().optional().nullable(),
   paymentDate: z.coerce.date(),
   registeredById: z.string().uuid('Registered by ID must be a valid UUID'),

@@ -5,8 +5,7 @@ import { UnitType } from '@prisma/client';
 export const unitCreateSchema = z.object({
   condominiumId: z.string().uuid('Condominium ID must be a valid UUID'),
   identifier: z.string().min(1, 'Unit identifier is required'),
-  type: z.nativeEnum(UnitType, {
-  }),
+  type: z.nativeEnum(UnitType),
   floor: z.string().optional().nullable(),
   permilage: z
     .number()

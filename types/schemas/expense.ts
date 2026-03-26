@@ -4,8 +4,7 @@ import { ExpenseCategory } from '@prisma/client';
 // Create schema for new Expense
 export const expenseCreateSchema = z.object({
   condominiumId: z.string().uuid('Condominium ID must be a valid UUID'),
-  category: z.nativeEnum(ExpenseCategory, {
-  }),
+  category: z.nativeEnum(ExpenseCategory),
   description: z.string().min(1, 'Description is required'),
   amount: z
     .number()

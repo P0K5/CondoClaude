@@ -12,8 +12,7 @@ export const userCreateSchema = z.object({
     .regex(/^\d{9}$/, 'NIF must be 9 digits')
     .optional()
     .nullable(),
-  role: z.nativeEnum(UserRole, {
-  }).default('OWNER' as const),
+  role: z.nativeEnum(UserRole).default('OWNER' as const),
   locale: z.string().default('pt'),
   isActive: z.boolean().default(true),
   tenantUnitId: z.string().uuid('Tenant unit ID must be a valid UUID').optional().nullable(),

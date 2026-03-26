@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import { cn } from "@/lib/utils";
+import { signOutAction } from "@/app/actions/auth";
 
 interface AdminTopBarProps {
   /** Called when the hamburger button is clicked (mobile) */
@@ -119,9 +120,16 @@ export function AdminTopBar({
               {t("common.profile")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive focus:text-destructive">
-              <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
-              {t("common.logout")}
+            <DropdownMenuItem asChild>
+              <form action={signOutAction}>
+                <button
+                  type="submit"
+                  className="flex w-full items-center text-destructive focus:text-destructive"
+                >
+                  <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+                  {t("common.logout")}
+                </button>
+              </form>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
