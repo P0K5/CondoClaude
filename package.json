@@ -32,6 +32,9 @@
     "prisma": "^7.5.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "@auth/prisma-adapter": "^2.11.1",
+    "next-auth": "^5.0.0-beta.30",
+    "resend": "^6.9.4",
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {

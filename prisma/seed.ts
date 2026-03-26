@@ -75,7 +75,7 @@ async function main() {
         data: {
           condominiumId: condominium.id,
           email,
-          name: ownerNames[idx] || "Owner",
+          name: ownerNames[idx]!,
           phone: `+351 21 ${900 + idx} 1234`,
           nif: String(200000000 + idx * 1000),
           role: "OWNER",
@@ -139,7 +139,7 @@ async function main() {
           floor,
           permilage: 110 + idx * 1, // 110-117
           area: 85 + idx * 5, // 85-130 sqm
-          currentOwnerId: owners[idx]?.id,
+          currentOwnerId: owners[idx]!.id,
           isActive: true,
         },
       });
@@ -157,7 +157,7 @@ async function main() {
           floor: "R/C",
           permilage: 85 + idx * 5, // 85-90
           area: 45 + idx * 10, // 45-55 sqm
-          currentOwnerId: owners[6 + idx]?.id,
+          currentOwnerId: owners[6 + idx]!.id,
           isActive: true,
         },
       });
@@ -173,7 +173,7 @@ async function main() {
       floor: "-1",
       permilage: 30,
       area: 15,
-      currentOwnerId: owners[0]?.id,
+      currentOwnerId: owners[0]!.id,
       isActive: true,
     },
   });
@@ -187,7 +187,7 @@ async function main() {
       floor: "-1",
       permilage: 20,
       area: 10,
-      currentOwnerId: owners[1]?.id,
+      currentOwnerId: owners[1]!.id,
       isActive: true,
     },
   });
@@ -198,12 +198,12 @@ async function main() {
   // Assign tenants to units
   await prisma.user.update({
     where: { id: tenant1.id },
-    data: { tenantUnitId: apartments[0]?.id },
+    data: { tenantUnitId: apartments[0]!.id },
   });
 
   await prisma.user.update({
     where: { id: tenant2.id },
-    data: { tenantUnitId: apartments[1]?.id },
+    data: { tenantUnitId: apartments[1]!.id },
   });
 
   console.log("Assigned tenants to units");
@@ -295,15 +295,13 @@ async function main() {
   for (let i = 0; i < allCharges.length; i++) {
     // Pay 70% of charges
     if (Math.random() < 0.7) {
-      const charge = allCharges[i];
-      if (!charge) continue;
-
+      const charge = allCharges[i]!;
       const statuses: Array<"PAID" | "PARTIAL" | "OVERDUE"> = ["PAID", "PARTIAL", "OVERDUE"];
       const status = statuses[Math.floor(Math.random() * statuses.length)];
 
-      let paidAmount = Number(charge.amount);
+      let paidAmount: number = Number(charge.amount);
       if (status === "PARTIAL") {
-        paidAmount = paidAmount * (0.3 + Math.random() * 0.5); // 30-80% paid
+        paidAmount = Number(charge.amount) * (0.3 + Math.random() * 0.5); // 30-80% paid
       }
 
       const paymentDate = new Date(charge.dueDate);
@@ -314,7 +312,7 @@ async function main() {
           condominiumId: condominium.id,
           chargeId: charge.id,
           unitId: charge.unitId,
-          amount: paidAmount.toString(),
+          amount: paidAmount,
           method: ["TRANSFER", "MBWAY", "CHECK"][Math.floor(Math.random() * 3)] as
             | "TRANSFER"
             | "MBWAY"
@@ -407,8 +405,6 @@ async function main() {
 
     for (let i = 0; i < descriptions.length; i++) {
       const expenseDate = new Date(2024, Math.floor(Math.random() * 6), Math.floor(Math.random() * 28) + 1);
-      const description = descriptions[i] || "Expense";
-      const amount = amounts[i] || 100;
 
       await prisma.expense.create({
         data: {
@@ -421,8 +417,8 @@ async function main() {
             | "UTILITIES"
             | "ADMIN"
             | "OTHER",
-          description: description,
-          amount: amount.toString(),
+          description: descriptions[i]!,
+          amount: amounts[i]!,
           date: expenseDate,
           supplier: [
             "Empresa Limpeza",
@@ -526,7 +522,7 @@ async function main() {
     ],
   };
 
-  const ticketDescriptions = {
+  const ticketDescriptions: Record<string, string[]> = {
     PLUMBING: [
       "Torneira da casa de banho do 1º andar está a gotejar constantemente.",
       "O cano da cozinha entupiu novamente. Já aconteceu 3 vezes este ano.",
@@ -560,29 +556,26 @@ async function main() {
 
   let ticketCount = 0;
   for (const category of ticketCategories) {
-    const titles = ticketTitles[category as keyof typeof ticketTitles] || [];
-    const descriptions = ticketDescriptions[category as keyof typeof ticketDescriptions] || [];
+    const titles = ticketTitles[category] || [];
+    const descriptions = ticketDescriptions[category] || [];
 
     for (let i = 0; i < Math.max(titles.length, 2); i++) {
-      const title = titles[i % titles.length] || "Support Request";
-      const description = descriptions[i % descriptions.length] || "User support needed";
+      const title = titles[i % titles.length]!;
+      const description = descriptions[i % descriptions.length]!;
       const priorities: Array<"LOW" | "MEDIUM" | "HIGH" | "URGENT"> = ["LOW", "MEDIUM", "HIGH", "URGENT"];
-      const priority = priorities[Math.floor(Math.random() * priorities.length)];
+      const priority = priorities[Math.floor(Math.random() * priorities.length)]!;
       const statuses: Array<"OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED"> = [
         "OPEN",
         "IN_PROGRESS",
         "RESOLVED",
         "CLOSED",
       ];
-      const status = statuses[Math.floor(Math.random() * statuses.length)];
-
-      const reportedById = owners[Math.floor(Math.random() * owners.length)]?.id;
-      if (!reportedById) continue;
+      const status = statuses[Math.floor(Math.random() * statuses.length)]!;
 
       const ticket = await prisma.ticket.create({
         data: {
           condominiumId: condominium.id,
-          reportedById,
+          reportedById: owners[Math.floor(Math.random() * owners.length)]!.id,
           title,
           description,
           category: category as
@@ -600,9 +593,7 @@ async function main() {
 
       // Add 1-2 comments to some tickets
       if (Math.random() < 0.6) {
-        const commenter = Math.random() < 0.5 ? adminUser : owners[0];
-        if (!commenter) continue;
-
+        const commenter = Math.random() < 0.5 ? adminUser : owners[0]!;
         const commentTexts = [
           "Vamos investigar este problema.",
           "Já foi atribuído um técnico para esta reparação.",
@@ -615,7 +606,7 @@ async function main() {
           data: {
             ticketId: ticket.id,
             authorId: commenter.id,
-            content: commentTexts[Math.floor(Math.random() * commentTexts.length)] || "Comment",
+            content: commentTexts[Math.floor(Math.random() * commentTexts.length)]!,
           },
         });
       }
