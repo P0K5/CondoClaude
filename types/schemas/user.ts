@@ -13,7 +13,6 @@ export const userCreateSchema = z.object({
     .optional()
     .nullable(),
   role: z.nativeEnum(UserRole, {
-    errorMap: () => ({ message: 'Invalid user role' }),
   }).default('OWNER' as const),
   locale: z.string().default('pt'),
   isActive: z.boolean().default(true),

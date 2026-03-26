@@ -6,7 +6,6 @@ export const unitCreateSchema = z.object({
   condominiumId: z.string().uuid('Condominium ID must be a valid UUID'),
   identifier: z.string().min(1, 'Unit identifier is required'),
   type: z.nativeEnum(UnitType, {
-    errorMap: () => ({ message: 'Invalid unit type' }),
   }),
   floor: z.string().optional().nullable(),
   permilage: z

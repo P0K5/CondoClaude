@@ -10,12 +10,10 @@ export const chargeCreateSchema = z.object({
     .number()
     .positive('Amount must be a positive number')
     .multipleOf(0.01, 'Amount must have at most 2 decimal places'),
-  status: z.nativeEnum(ChargeStatus, {
-    errorMap: () => ({ message: 'Invalid charge status' }),
-  }).default('PENDING' as const),
+  status: z.nativeEnum(ChargeStatus).default('PENDING' as const),
   paidAmount: z
     .number()
-    .nonnegative('Paid amount must be non-negative')
+    .min(0, 'Paid amount must be non-negative')
     .multipleOf(0.01, 'Paid amount must have at most 2 decimal places')
     .default(0),
   paidAt: z.coerce.date().optional().nullable(),

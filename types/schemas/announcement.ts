@@ -6,9 +6,7 @@ export const announcementCreateSchema = z.object({
   condominiumId: z.string().uuid('Condominium ID must be a valid UUID'),
   title: z.string().min(1, 'Title is required'),
   content: z.string().min(1, 'Content is required'),
-  type: z.nativeEnum(AnnouncementType, {
-    errorMap: () => ({ message: 'Invalid announcement type' }),
-  }).default('INFO' as const),
+  type: z.nativeEnum(AnnouncementType).default('INFO' as const),
   publishedAt: z.coerce.date().default(() => new Date()),
   expiresAt: z.coerce.date().optional().nullable(),
   authorId: z.string().uuid('Author ID must be a valid UUID'),

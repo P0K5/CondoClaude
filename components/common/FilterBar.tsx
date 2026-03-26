@@ -105,7 +105,7 @@ export function FilterBar({
         <Select
           key={filter.id}
           value={values[filter.id] || ""}
-          onValueChange={(value) => onFilterChange(filter.id, value)}
+          onValueChange={(value: string) => onFilterChange(filter.id, value)}
         >
           <SelectTrigger className="w-full sm:w-48" aria-label={`Filter by ${filter.label}`}>
             <SelectValue placeholder={filter.label} />

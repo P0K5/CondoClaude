@@ -5,7 +5,6 @@ import { QuotaType, DistributionMethod } from '@prisma/client';
 export const quotaCreateSchema = z.object({
   condominiumId: z.string().uuid('Condominium ID must be a valid UUID'),
   type: z.nativeEnum(QuotaType, {
-    errorMap: () => ({ message: 'Invalid quota type' }),
   }),
   description: z.string().min(1, 'Description is required'),
   totalAmount: z
@@ -13,7 +12,6 @@ export const quotaCreateSchema = z.object({
     .positive('Total amount must be a positive number')
     .multipleOf(0.01, 'Total amount must have at most 2 decimal places'),
   distributionMethod: z.nativeEnum(DistributionMethod, {
-    errorMap: () => ({ message: 'Invalid distribution method' }),
   }),
   periodStart: z.coerce.date(),
   periodEnd: z.coerce.date(),
