@@ -8,10 +8,11 @@ function createPrismaClient() {
     throw new Error('DATABASE_URL environment variable is not set')
   }
   const adapter = new PrismaPg({ connectionString })
-  return new PrismaClient({ adapter })
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return new (PrismaClient as any)({ adapter })
 }
 
-const globalForPrisma = global as unknown as { prisma: PrismaClient }
+const globalForPrisma = global as unknown as { prisma: unknown }
 
 export const prisma = globalForPrisma.prisma || createPrismaClient()
 
