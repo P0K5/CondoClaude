@@ -2,7 +2,6 @@
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { headers } from 'next/headers';
 import { signIn } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from '@/lib/auth/session';

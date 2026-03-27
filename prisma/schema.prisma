@@ -264,7 +264,7 @@ model Expense {
   description    String
   amount         Decimal         @db.Decimal(12, 2)
   date           DateTime        @db.Date
-  supplier       String?         
+  supplier       String?
   invoiceNumber  String?
   attachmentUrl  String?
   registeredById String
