@@ -1,0 +1,181 @@
+'use server';
+
+import { z } from 'zod';
+import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
+import { signIn } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { getServerSession } from '@/lib/auth/session';
+import { userCreateSchema, userUpdateSchema } from '@/types/schemas/user';
+import {
+  inviteUser,
+  updateUser,
+  deactivateUser,
+  changeRole,
+} from '@/services/user.service';
+import type { UserRole } from '@prisma/client';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolve the current session and assert the caller is an ADMIN.
+ * Throws a plain Error (shown as form error) if unauthorised.
+ */
+async function requireAdmin() {
+  const session = await getServerSession();
+  if (!session?.user?.role || session.user.role !== 'ADMIN') {
+    throw new Error('Unauthorised: ADMIN role required.');
+  }
+  return session.user;
+}
+
+// ---------------------------------------------------------------------------
+// Action result type
+// ---------------------------------------------------------------------------
+
+export type ActionResult<T = void> =
+  | { success: true; data: T }
+  | { success: false; error: string };
+
+// ---------------------------------------------------------------------------
+// inviteUserAction
+// ---------------------------------------------------------------------------
+
+const inviteSchema = userCreateSchema
+  .pick({
+    condominiumId: true,
+    email: true,
+    name: true,
+    phone: true,
+    nif: true,
+    role: true,
+    locale: true,
+    tenantUnitId: true,
+  });
+
+export async function inviteUserAction(
+  formData: z.infer<typeof inviteSchema>,
+): Promise<ActionResult<{ userId: string }>> {
+  try {
+    const caller = await requireAdmin();
+
+    const parsed = inviteSchema.safeParse(formData);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+    }
+
+    const newUser = await inviteUser(prisma, {
+      ...parsed.data,
+      invitedBy: caller.id ?? caller.email ?? 'unknown',
+    });
+
+    // Trigger Auth.js magic link invitation email.
+    // We use a try/catch here so that a transient email failure does not roll
+    // back the already-created user record — the admin can resend later.
+    try {
+      // signIn with "email" provider sends the verification/magic-link email.
+      // redirect: false prevents Next.js from actually redirecting inside a
+      // Server Action (we return the result to the client instead).
+      await signIn('email', {
+        email: newUser.email,
+        callbackUrl: '/welcome',
+        redirect: false,
+      });
+    } catch (emailErr) {
+      // Log but do not surface email errors as hard failures.
+      console.error('[inviteUserAction] Failed to send invitation email:', emailErr);
+    }
+
+    revalidatePath('/owners');
+    return { success: true, data: { userId: newUser.id } };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// updateUserAction
+// ---------------------------------------------------------------------------
+
+const updateSchema = userUpdateSchema.pick({
+  name: true,
+  phone: true,
+  nif: true,
+  role: true,
+  locale: true,
+  tenantUnitId: true,
+});
+
+export async function updateUserAction(
+  id: string,
+  formData: z.infer<typeof updateSchema>,
+): Promise<ActionResult<{ userId: string }>> {
+  try {
+    await requireAdmin();
+
+    const parsed = updateSchema.safeParse(formData);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+    }
+
+    const updated = await updateUser(prisma, id, parsed.data);
+
+    revalidatePath('/owners');
+    return { success: true, data: { userId: updated.id } };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// deactivateUserAction
+// ---------------------------------------------------------------------------
+
+export async function deactivateUserAction(
+  id: string,
+): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    await deactivateUser(prisma, id);
+    revalidatePath('/owners');
+    return { success: true, data: undefined };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// changeRoleAction
+// ---------------------------------------------------------------------------
+
+const changeRoleSchema = z.object({
+  userId: z.string().uuid(),
+  role: z.enum(['ADMIN', 'OWNER', 'TENANT', 'VIEWER']),
+});
+
+export async function changeRoleAction(
+  userId: string,
+  role: UserRole,
+): Promise<ActionResult<{ userId: string }>> {
+  try {
+    await requireAdmin();
+
+    const parsed = changeRoleSchema.safeParse({ userId, role });
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+    }
+
+    const updated = await changeRole(prisma, parsed.data.userId, parsed.data.role as UserRole);
+
+    revalidatePath('/owners');
+    return { success: true, data: { userId: updated.id } };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
