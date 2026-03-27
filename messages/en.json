@@ -304,6 +304,62 @@
       "update": "Update Unit",
       "cancel": "Cancel",
       "submitting": "Submitting..."
+    },
+    "detail": {
+      "breadcrumbUnits": "Units",
+      "breadcrumbUnit": "Unit {identifier}",
+      "headerTitle": "Unit {identifier}",
+      "moreActions": "More actions",
+      "deactivate": "Deactivate",
+      "unitDetails": {
+        "title": "Unit Details",
+        "type": "Type",
+        "floor": "Floor",
+        "permilage": "Permilage",
+        "area": "Area",
+        "status": "Status"
+      },
+      "currentOwner": {
+        "title": "Current Owner",
+        "nif": "NIF",
+        "noOwner": "No owner assigned.",
+        "changeOwner": "Change Owner",
+        "assignOwner": "Assign Owner"
+      },
+      "tabs": {
+        "financialSummary": "Financial Summary",
+        "paymentHistory": "Payment History",
+        "ownerHistory": "Owner History"
+      },
+      "financialSummary": {
+        "outstanding": "Outstanding",
+        "paidThisYear": "Paid (This Year)",
+        "nextDue": "Next Due",
+        "notAvailable": "N/A",
+        "placeholder": "Financial data will be available once charges are implemented."
+      },
+      "paymentHistory": {
+        "placeholder": "Payment history will be available once the financial module is implemented."
+      },
+      "ownerHistory": {
+        "empty": "No ownership history recorded.",
+        "changedTo": "Transferred to {name}",
+        "ownerRemoved": "Owner removed",
+        "from": "Previously: {name}",
+        "changedBy": "Changed by: {by}"
+      },
+      "deactivateDialog": {
+        "title": "Deactivate Unit",
+        "description": "Are you sure you want to deactivate unit {identifier}? It will no longer appear as active."
+      },
+      "changeOwnerDialog": {
+        "titleChange": "Change Owner",
+        "titleAssign": "Assign Owner",
+        "selectLabel": "Select new owner",
+        "placeholder": "Search owners...",
+        "submit": "Confirm",
+        "submitting": "Saving..."
+      }
     }
   },
   "announcements": {
