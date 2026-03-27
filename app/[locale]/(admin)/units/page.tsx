@@ -4,6 +4,7 @@ import { getServerSession } from '@/lib/auth/session';
 import { PageHeader } from '@/components/common/PageHeader';
 import { UnitsClient } from './units-client';
 import { getUnits, getPermilageTotal } from '@/services/unit.service';
+import type { UnitFilter } from '@/services/unit.service';
 import { prisma } from '@/lib/prisma';
 import type { UnitType } from '@prisma/client';
 
@@ -34,7 +35,7 @@ export default async function UnitsPage({ params, searchParams }: UnitsPageProps
   const statusFilter = searchParams.status || '';
 
   // Build filters
-  const filters: any = {};
+  const filters: UnitFilter = {};
 
   if (search) {
     filters.search = search;

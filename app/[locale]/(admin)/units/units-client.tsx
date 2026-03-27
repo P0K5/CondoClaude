@@ -74,7 +74,7 @@ export function UnitsClient({
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center py-12 px-4 flex-1">
-        <p className="text-destructive">{t('listing.error')}</p>
+        <p className="text-status-danger">{t('listing.error')}</p>
       </div>
     );
   }
@@ -132,13 +132,6 @@ export function UnitsClient({
     type: searchParams.type || 'all',
     status: searchParams.status || 'all',
   };
-
-  // Build permilage bar units list from breakdown
-  const permilageUnits = permilage?.breakdown.map((b) => ({
-    identifier: b.identifier,
-    type: 'APARTMENT' as UnitType, // type not available in breakdown; fallback
-    permilage: b.permilage,
-  })) ?? [];
 
   // Match type from current page units for accurate coloring when possible
   const unitTypeMap = new Map<string, UnitType>();
@@ -260,7 +253,7 @@ export function UnitsClient({
                           <DropdownMenuItem>
                             {t('actions.edit')}
                           </DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">
+                          <DropdownMenuItem className="text-status-danger">
                             {t('actions.deactivate')}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
