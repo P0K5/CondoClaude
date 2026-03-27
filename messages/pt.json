@@ -304,6 +304,62 @@
       "update": "Atualizar Fração",
       "cancel": "Cancelar",
       "submitting": "Enviando..."
+    },
+    "detail": {
+      "breadcrumbUnits": "Frações",
+      "breadcrumbUnit": "Fração {identifier}",
+      "headerTitle": "Fração {identifier}",
+      "moreActions": "Mais ações",
+      "deactivate": "Desativar",
+      "unitDetails": {
+        "title": "Detalhes da Fração",
+        "type": "Tipo",
+        "floor": "Piso",
+        "permilage": "Permilagem",
+        "area": "Área",
+        "status": "Estado"
+      },
+      "currentOwner": {
+        "title": "Proprietário Atual",
+        "nif": "NIF",
+        "noOwner": "Sem proprietário atribuído.",
+        "changeOwner": "Alterar Proprietário",
+        "assignOwner": "Atribuir Proprietário"
+      },
+      "tabs": {
+        "financialSummary": "Resumo Financeiro",
+        "paymentHistory": "Histórico de Pagamentos",
+        "ownerHistory": "Histórico de Proprietários"
+      },
+      "financialSummary": {
+        "outstanding": "Em Dívida",
+        "paidThisYear": "Pago (Este Ano)",
+        "nextDue": "Próximo Vencimento",
+        "notAvailable": "N/D",
+        "placeholder": "Os dados financeiros estarão disponíveis quando as quotas forem implementadas."
+      },
+      "paymentHistory": {
+        "placeholder": "O histórico de pagamentos estará disponível quando o módulo financeiro for implementado."
+      },
+      "ownerHistory": {
+        "empty": "Nenhum histórico de proprietários registado.",
+        "changedTo": "Transferido para {name}",
+        "ownerRemoved": "Proprietário removido",
+        "from": "Anterior: {name}",
+        "changedBy": "Alterado por: {by}"
+      },
+      "deactivateDialog": {
+        "title": "Desativar Fração",
+        "description": "Tem a certeza que quer desativar a fração {identifier}? Deixará de aparecer como ativa."
+      },
+      "changeOwnerDialog": {
+        "titleChange": "Alterar Proprietário",
+        "titleAssign": "Atribuir Proprietário",
+        "selectLabel": "Selecionar novo proprietário",
+        "placeholder": "Pesquisar proprietários...",
+        "submit": "Confirmar",
+        "submitting": "A guardar..."
+      }
     }
   },
   "announcements": {
