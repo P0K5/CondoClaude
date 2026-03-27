@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useFormStatus } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Mail, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -31,27 +29,6 @@ interface InviteOwnerDialogProps {
   onSuccess?: () => void;
 }
 
-function SubmitButton({ isPending }: { isPending: boolean }) {
-  const t = useTranslations("owners.inviteDialog");
-
-  return (
-    <Button
-      type="submit"
-      disabled={isPending}
-      className="w-full sm:w-auto"
-    >
-      {isPending ? (
-        <>
-          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-          {t("submitting")}
-        </>
-      ) : (
-        t("submitButton")
-      )}
-    </Button>
-  );
-}
-
 export function InviteOwnerDialog({
   open,
   onOpenChange,
@@ -59,17 +36,19 @@ export function InviteOwnerDialog({
   onSuccess,
 }: InviteOwnerDialogProps) {
   const t = useTranslations("owners.inviteDialog");
+  const tRoles = useTranslations("owners.roles");
   const [error, setError] = useState<string | null>(null);
+  const [isPending, setIsPending] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [nif, setNif] = useState("");
   const [role, setRole] = useState<UserRole>("OWNER");
-  const { pending } = useFormStatus();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setIsPending(true);
 
     try {
       const result = await inviteUserAction({
@@ -79,8 +58,7 @@ export function InviteOwnerDialog({
         phone: phone || null,
         nif: nif || null,
         role,
-        locale: "pt", // Default locale
-        isActive: true,
+        locale: "pt",
       });
 
       if (!result.success) {
@@ -101,6 +79,8 @@ export function InviteOwnerDialog({
     } catch (err) {
       const message = err instanceof Error ? err.message : "An error occurred";
       setError(message);
+    } finally {
+      setIsPending(false);
     }
   };
 
@@ -112,139 +92,119 @@ export function InviteOwnerDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Name field */}
           <div className="space-y-2">
-            <label
-              htmlFor="name"
-              className="text-sm font-medium text-foreground"
-            >
+            <label htmlFor="invite-name" className="text-sm font-medium text-foreground">
               {t("fields.name")} *
             </label>
             <Input
-              id="name"
+              id="invite-name"
               name="name"
               type="text"
               required
               placeholder={t("placeholders.name")}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              disabled={pending}
+              disabled={isPending}
             />
           </div>
 
-          {/* Email field */}
           <div className="space-y-2">
-            <label
-              htmlFor="email"
-              className="text-sm font-medium text-foreground"
-            >
+            <label htmlFor="invite-email" className="text-sm font-medium text-foreground">
               {t("fields.email")} *
             </label>
             <Input
-              id="email"
+              id="invite-email"
               name="email"
               type="email"
               required
               placeholder={t("placeholders.email")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              disabled={pending}
+              disabled={isPending}
             />
           </div>
 
-          {/* Phone field */}
           <div className="space-y-2">
-            <label
-              htmlFor="phone"
-              className="text-sm font-medium text-foreground"
-            >
+            <label htmlFor="invite-phone" className="text-sm font-medium text-foreground">
               {t("fields.phone")}
             </label>
             <Input
-              id="phone"
+              id="invite-phone"
               name="phone"
               type="tel"
               placeholder={t("placeholders.phone")}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              disabled={pending}
+              disabled={isPending}
             />
           </div>
 
-          {/* NIF field */}
           <div className="space-y-2">
-            <label
-              htmlFor="nif"
-              className="text-sm font-medium text-foreground"
-            >
+            <label htmlFor="invite-nif" className="text-sm font-medium text-foreground">
               {t("fields.nif")}
             </label>
             <Input
-              id="nif"
+              id="invite-nif"
               name="nif"
               type="text"
               placeholder={t("placeholders.nif")}
               value={nif}
               onChange={(e) => setNif(e.target.value)}
-              disabled={pending}
+              disabled={isPending}
               maxLength={9}
             />
           </div>
 
-          {/* Role select */}
           <div className="space-y-2">
-            <label
-              htmlFor="role"
-              className="text-sm font-medium text-foreground"
-            >
+            <label htmlFor="invite-role" className="text-sm font-medium text-foreground">
               {t("fields.role")}
             </label>
             <Select
               value={role}
               onValueChange={(value) => setRole(value as UserRole)}
-              disabled={pending}
+              disabled={isPending}
             >
-              <SelectTrigger id="role">
+              <SelectTrigger id="invite-role">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="OWNER">
-                  {t("fields.role")} - Owner
-                </SelectItem>
-                <SelectItem value="TENANT">
-                  {t("fields.role")} - Tenant
-                </SelectItem>
-                <SelectItem value="VIEWER">
-                  {t("fields.role")} - Viewer
-                </SelectItem>
+                <SelectItem value="OWNER">{tRoles("OWNER")}</SelectItem>
+                <SelectItem value="TENANT">{tRoles("TENANT")}</SelectItem>
+                <SelectItem value="VIEWER">{tRoles("VIEWER")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          {/* Info banner */}
-          <div className="flex gap-3 p-3 bg-blue-50 rounded-md border border-blue-200">
-            <Mail className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-blue-700">{t("infoBanner")}</p>
+          <div className="flex gap-3 p-3 bg-status-info/10 rounded-md border border-status-info/20">
+            <Mail className="w-4 h-4 text-status-info flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-status-info">{t("infoBanner")}</p>
           </div>
 
-          {/* Error message */}
           {error && (
-            <div className="p-3 rounded-md bg-red-50 border border-red-200">
-              <p className="text-sm text-red-700 font-medium">{error}</p>
+            <div className="p-3 rounded-md bg-status-danger/10 border border-status-danger/20">
+              <p className="text-sm text-status-danger font-medium">{error}</p>
             </div>
           )}
 
-          {/* Footer buttons */}
           <DialogFooter className="gap-2 sm:gap-0">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              disabled={pending}
+              disabled={isPending}
             >
               {t("cancel")}
             </Button>
-            <SubmitButton isPending={pending} />
+            <Button type="submit" disabled={isPending} className="w-full sm:w-auto">
+              {isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  {t("submitting")}
+                </>
+              ) : (
+                t("submitButton")
+              )}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
