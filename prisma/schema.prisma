@@ -159,6 +159,8 @@ model User {
   locale        String    @default("pt")
   isActive      Boolean   @default(true)
   lastLoginAt   DateTime?
+  invitedAt     DateTime?
+  invitedBy     String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
