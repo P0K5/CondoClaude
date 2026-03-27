@@ -212,7 +212,7 @@ export function UnitDetailClient({
               <DropdownMenuContent align="end">
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
+                  className="text-status-danger focus:text-status-danger"
                   onClick={() => setDeactivateOpen(true)}
                   disabled={!unit.isActive}
                 >
@@ -275,11 +275,11 @@ export function UnitDetailClient({
                   <Mail size={14} className="text-muted-foreground" />
                   <span className="text-muted-foreground">{unit.currentOwner.email}</span>
                 </div>
-                {(unit.currentOwner as any).nif && (
+                {unit.currentOwner.nif && (
                   <div className="flex items-center gap-2 text-sm">
                     <BadgeCheck size={14} className="text-muted-foreground" />
                     <span className="text-muted-foreground">
-                      {t('currentOwner.nif')}: {(unit.currentOwner as any).nif}
+                      {t('currentOwner.nif')}: {unit.currentOwner.nif}
                     </span>
                   </div>
                 )}
@@ -438,8 +438,8 @@ export function UnitDetailClient({
 
           <div className="py-4 space-y-4">
             {changeOwnerError && (
-              <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-                <p className="text-sm text-destructive">{changeOwnerError}</p>
+              <div className="p-3 rounded-lg bg-status-danger/10 border border-status-danger/20">
+                <p className="text-sm text-status-danger">{changeOwnerError}</p>
               </div>
             )}
             <div className="space-y-2">
