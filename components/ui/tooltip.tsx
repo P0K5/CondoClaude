@@ -8,23 +8,22 @@ interface TooltipProps {
   content: React.ReactNode;
   className?: string;
   contentClassName?: string;
+  style?: React.CSSProperties;
 }
 
-/**
- * Simple tooltip component using CSS and HTML
- * Shows content on hover
- */
 export function Tooltip({
   children,
   content,
   className,
   contentClassName,
+  style,
 }: TooltipProps) {
   const [isVisible, setIsVisible] = React.useState(false);
 
   return (
     <div
-      className={cn("relative inline-block", className)}
+      className={cn("relative", className)}
+      style={style}
       onMouseEnter={() => setIsVisible(true)}
       onMouseLeave={() => setIsVisible(false)}
       onFocus={() => setIsVisible(true)}

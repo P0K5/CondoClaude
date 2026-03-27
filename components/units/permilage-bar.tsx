@@ -77,29 +77,28 @@ export function PermilageBar({ units, className }: PermilageBarProps) {
 
       {/* Bar Container */}
       <div
-        className="flex items-center gap-1 h-12 bg-muted rounded-md overflow-hidden border border-border"
+        className="flex items-stretch h-12 bg-muted rounded-md overflow-hidden border border-border"
         role="img"
         aria-label={a11yLabel}
       >
         {/* Unit segments */}
         {units.map((unit) => {
           const percentage = (unit.permilage / 1000) * 100;
-          const minWidth = Math.max(20, percentage < 5 ? 20 : 0);
+          const minWidth = percentage < 5 ? 20 : 0;
 
           return (
             <Tooltip
               key={unit.identifier}
               content={`${unit.identifier}: ${unit.permilage}‰`}
-              className="flex-shrink-0"
+              className="h-full"
               contentClassName="whitespace-nowrap"
+              style={{
+                flexBasis: `${percentage}%`,
+                ...(minWidth > 0 ? { minWidth: `${minWidth}px` } : {}),
+              }}
             >
               <div
                 className={cn("h-full transition-opacity hover:opacity-80", getUnitColor(unit.type))}
-                style={{
-                  flexBasis: `${percentage}%`,
-                  minWidth: minWidth > 0 ? `${minWidth}px` : "auto",
-                }}
-                title={`${unit.identifier}: ${unit.permilage}‰`}
               />
             </Tooltip>
           );
@@ -115,7 +114,6 @@ export function PermilageBar({ units, className }: PermilageBarProps) {
                 "repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(128, 128, 128, 0.2) 10px, rgba(128, 128, 128, 0.2) 20px)",
               backgroundColor: "hsl(var(--muted))",
             }}
-            title={`${unassignedPermilage}‰ unassigned`}
           />
         )}
       </div>
