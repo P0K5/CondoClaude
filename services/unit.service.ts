@@ -1,4 +1,5 @@
-import type { PrismaClient, UnitType, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import type { PrismaClient, UnitType } from '@prisma/client';
 
 // ---------------------------------------------------------------------------
 // Types

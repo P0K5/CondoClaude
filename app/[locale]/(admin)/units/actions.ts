@@ -60,7 +60,7 @@ export async function createUnitAction(
 
     const parsed = createSchema.safeParse(formData);
     if (!parsed.success) {
-      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
     }
 
     const unit = await createUnit(prisma, parsed.data);
@@ -95,7 +95,7 @@ export async function updateUnitAction(
 
     const parsed = updateSchema.safeParse(formData);
     if (!parsed.success) {
-      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
     }
 
     const unit = await updateUnit(prisma, id, parsed.data);
@@ -144,7 +144,7 @@ export async function assignOwnerAction(
 
     const parsed = assignOwnerSchema.safeParse({ unitId, ownerId });
     if (!parsed.success) {
-      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
     }
 
     const unit = await assignOwner(
@@ -180,7 +180,7 @@ export async function changeOwnerAction(
 
     const parsed = changeOwnerSchema.safeParse({ unitId, newOwnerId });
     if (!parsed.success) {
-      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
     }
 
     const unit = await changeOwner(

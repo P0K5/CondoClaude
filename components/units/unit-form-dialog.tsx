@@ -52,6 +52,7 @@ export default function UnitFormDialog({
   currentPermilageTotal,
 }: UnitFormDialogProps) {
   const t = useTranslations("units.form");
+  const tTypes = useTranslations("units.types");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -121,10 +122,10 @@ export default function UnitFormDialog({
   };
 
   const unitTypeLabels: Record<UnitType, string> = {
-    APARTMENT: t("types.apartment"),
-    SHOP: t("types.shop"),
-    GARAGE: t("types.garage"),
-    STORAGE: t("types.storage"),
+    APARTMENT: tTypes("apartment"),
+    SHOP: tTypes("shop"),
+    GARAGE: tTypes("garage"),
+    STORAGE: tTypes("storage"),
   };
 
   const permilageWarning =
@@ -143,15 +144,15 @@ export default function UnitFormDialog({
 
         <form id="unitForm" onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200">
-              <p className="text-sm text-red-700 font-medium">{error}</p>
+            <div className="p-3 rounded-lg bg-status-danger/10 border border-status-danger/20">
+              <p className="text-sm text-status-danger font-medium">{error}</p>
             </div>
           )}
 
           {/* Identifier */}
           <div>
             <label htmlFor="identifier" className="block text-sm font-medium mb-1.5">
-              {t("fields.identifier")} <span className="text-red-500">*</span>
+              {t("fields.identifier")} <span className="text-status-danger">*</span>
             </label>
             <Input
               id="identifier"
@@ -166,7 +167,7 @@ export default function UnitFormDialog({
           {/* Type */}
           <div>
             <label htmlFor="type" className="block text-sm font-medium mb-1.5">
-              {t("fields.type")} <span className="text-red-500">*</span>
+              {t("fields.type")} <span className="text-status-danger">*</span>
             </label>
             <Select value={formData.type} onValueChange={(value) => handleChange("type", value)}>
               <SelectTrigger>
@@ -199,7 +200,7 @@ export default function UnitFormDialog({
           {/* Permilage */}
           <div>
             <label htmlFor="permilage" className="block text-sm font-medium mb-1.5">
-              {t("fields.permilage")} <span className="text-red-500">*</span>
+              {t("fields.permilage")} <span className="text-status-danger">*</span>
             </label>
             <div className="flex items-center gap-2">
               <Input
