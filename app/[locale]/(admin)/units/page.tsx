@@ -1,0 +1,92 @@
+import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
+import { getServerSession } from '@/lib/auth/session';
+import { PageHeader } from '@/components/common/PageHeader';
+import { UnitsClient } from './units-client';
+import { getUnits, getPermilageTotal } from '@/services/unit.service';
+import type { UnitFilter } from '@/services/unit.service';
+import { prisma } from '@/lib/prisma';
+import type { UnitType } from '@prisma/client';
+
+interface UnitsPageProps {
+  params: {
+    locale: string;
+  };
+  searchParams: {
+    page?: string;
+    search?: string;
+    type?: string;
+    status?: string;
+  };
+}
+
+export default async function UnitsPage({ params, searchParams }: UnitsPageProps) {
+  const session = await getServerSession();
+  const t = await getTranslations('units');
+
+  if (!session?.user?.condominiumId) {
+    redirect('/auth/signin');
+  }
+
+  const condominiumId = session.user.condominiumId;
+  const page = parseInt(searchParams.page || '1', 10);
+  const search = searchParams.search || '';
+  const typeFilter = searchParams.type || '';
+  const statusFilter = searchParams.status || '';
+
+  // Build filters
+  const filters: UnitFilter = {};
+
+  if (search) {
+    filters.search = search;
+  }
+
+  if (typeFilter && typeFilter !== 'all') {
+    filters.type = typeFilter as UnitType;
+  }
+
+  if (statusFilter && statusFilter !== 'all') {
+    if (statusFilter === 'active') {
+      filters.isActive = true;
+    } else if (statusFilter === 'inactive') {
+      filters.isActive = false;
+    }
+  }
+
+  let data;
+  let permilage;
+
+  try {
+    [data, permilage] = await Promise.all([
+      getUnits(prisma, condominiumId, filters, {
+        page,
+        pageSize: 20,
+      }),
+      getPermilageTotal(prisma, condominiumId),
+    ]);
+  } catch (error) {
+    console.error('Failed to load units:', error);
+    data = null;
+    permilage = null;
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <PageHeader
+        title={t('listing.title')}
+        description={t('listing.description')}
+      />
+      <UnitsClient
+        data={data}
+        permilage={permilage}
+        currentPage={page}
+        condominiumId={condominiumId}
+        searchParams={{
+          search,
+          type: typeFilter,
+          status: statusFilter,
+        }}
+      />
+    </div>
+  );
+}

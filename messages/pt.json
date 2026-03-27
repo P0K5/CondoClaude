@@ -279,6 +279,47 @@
       "shop": "Comércio",
       "garage": "Garagem"
     },
+    "typeLabels": {
+      "APARTMENT": "Apartamento",
+      "SHOP": "Comércio",
+      "GARAGE": "Garagem",
+      "STORAGE": "Arrecadação"
+    },
+    "listing": {
+      "title": "Frações",
+      "description": "Gerir frações do condomínio",
+      "addButton": "+ Adicionar Fração",
+      "error": "Falha ao carregar frações. Tente novamente.",
+      "empty": {
+        "title": "Nenhuma fração ainda",
+        "description": "Adicione a sua primeira fração para começar"
+      }
+    },
+    "table": {
+      "identifier": "Fração",
+      "type": "Tipo",
+      "floor": "Piso",
+      "permilage": "Permilagem (‰)",
+      "owner": "Proprietário",
+      "status": "Estado",
+      "actions": "Ações"
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquisar por fração ou piso...",
+      "typeFilter": "Tipo",
+      "statusFilter": "Estado",
+      "allTypes": "Todos os tipos",
+      "allStatuses": "Todos os estados"
+    },
+    "statusBadges": {
+      "active": "Ativo",
+      "inactive": "Inativo"
+    },
+    "actions": {
+      "view": "Ver",
+      "edit": "Editar",
+      "deactivate": "Desativar"
+    },
     "form": {
       "dialogTitle": {
         "create": "Adicionar Fração",

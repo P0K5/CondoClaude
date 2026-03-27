@@ -279,6 +279,47 @@
       "shop": "Shop",
       "garage": "Garage"
     },
+    "typeLabels": {
+      "APARTMENT": "Apartment",
+      "SHOP": "Shop",
+      "GARAGE": "Garage",
+      "STORAGE": "Storage"
+    },
+    "listing": {
+      "title": "Units",
+      "description": "Manage condominium fractions",
+      "addButton": "+ Add Unit",
+      "error": "Failed to load units. Please try again.",
+      "empty": {
+        "title": "No units yet",
+        "description": "Add your first unit to get started"
+      }
+    },
+    "table": {
+      "identifier": "Unit",
+      "type": "Type",
+      "floor": "Floor",
+      "permilage": "Permilage (‰)",
+      "owner": "Owner",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "filters": {
+      "searchPlaceholder": "Search by unit or floor...",
+      "typeFilter": "Type",
+      "statusFilter": "Status",
+      "allTypes": "All types",
+      "allStatuses": "All statuses"
+    },
+    "statusBadges": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "deactivate": "Deactivate"
+    },
     "form": {
       "dialogTitle": {
         "create": "Add Unit",
