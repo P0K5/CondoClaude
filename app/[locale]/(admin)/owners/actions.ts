@@ -62,7 +62,7 @@ export async function inviteUserAction(
 
     const parsed = inviteSchema.safeParse(formData);
     if (!parsed.success) {
-      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
     }
 
     const newUser = await inviteUser(prisma, {
@@ -117,7 +117,7 @@ export async function updateUserAction(
 
     const parsed = updateSchema.safeParse(formData);
     if (!parsed.success) {
-      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
     }
 
     const updated = await updateUser(prisma, id, parsed.data);
@@ -166,7 +166,7 @@ export async function changeRoleAction(
 
     const parsed = changeRoleSchema.safeParse({ userId, role });
     if (!parsed.success) {
-      return { success: false, error: parsed.error.errors[0]?.message ?? 'Validation error.' };
+      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
     }
 
     const updated = await changeRole(prisma, parsed.data.userId, parsed.data.role as UserRole);

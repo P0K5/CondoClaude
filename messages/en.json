@@ -275,7 +275,35 @@
       "apartment": "Apartment",
       "commercial": "Commercial",
       "parking": "Parking",
-      "storage": "Storage"
+      "storage": "Storage",
+      "shop": "Shop",
+      "garage": "Garage"
+    },
+    "form": {
+      "dialogTitle": {
+        "create": "Add Unit",
+        "edit": "Edit Unit"
+      },
+      "fields": {
+        "identifier": "Unit Identifier",
+        "type": "Type",
+        "floor": "Floor",
+        "permilage": "Permilage (‰)",
+        "area": "Area",
+        "owner": "Owner"
+      },
+      "placeholders": {
+        "identifier": "e.g., A, 1-D, G3",
+        "floor": "e.g., 1st, 2nd, Ground",
+        "owner": "Search or select owner..."
+      },
+      "currentTotal": "Current total",
+      "permilageWarning": "Warning: Total permilage exceeds 1000‰",
+      "ownerNote": "Optional - can be assigned later",
+      "create": "Create Unit",
+      "update": "Update Unit",
+      "cancel": "Cancel",
+      "submitting": "Submitting..."
     }
   },
   "announcements": {
@@ -365,6 +393,70 @@
       "title": "Security",
       "changePassword": "Change Password",
       "twoFactor": "Two-Factor Authentication"
+    }
+  },
+  "owners": {
+    "title": "Owners & Users",
+    "description": "Manage unit owners and system users",
+    "inviteButton": "Invite Owner",
+    "table": {
+      "name": "Name",
+      "email": "Email",
+      "role": "Role",
+      "units": "Units",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "roles": {
+      "ADMIN": "Admin",
+      "OWNER": "Owner",
+      "TENANT": "Tenant",
+      "VIEWER": "Viewer"
+    },
+    "statusBadges": {
+      "invited": "Invited",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "filters": {
+      "searchPlaceholder": "Search by name or email...",
+      "roleFilter": "Role",
+      "statusFilter": "Status",
+      "allRoles": "All roles",
+      "allStatuses": "All statuses"
+    },
+    "empty": {
+      "title": "No owners yet",
+      "description": "Invite your first owner to get started"
+    },
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "changeRole": "Change Role",
+      "deactivate": "Deactivate"
+    },
+    "error": "Failed to load owners. Please try again.",
+    "inviteDialog": {
+      "title": "Invite Owner",
+      "fields": {
+        "name": "Name",
+        "email": "Email",
+        "phone": "Phone",
+        "nif": "Tax ID",
+        "role": "Role"
+      },
+      "placeholders": {
+        "name": "Full name",
+        "email": "name@example.com",
+        "phone": "Optional",
+        "nif": "Optional - 9 digits"
+      },
+      "infoBanner": "An invitation email with a magic link will be sent to this address.",
+      "submitButton": "Send Invitation",
+      "submitting": "Sending Invitation...",
+      "cancel": "Cancel",
+      "successMessage": "Invitation sent to {email}",
+      "successTitle": "Invitation sent"
     }
   }
 }

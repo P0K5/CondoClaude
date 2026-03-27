@@ -275,7 +275,35 @@
       "apartment": "Apartamento",
       "commercial": "Comercial",
       "parking": "Garagem",
-      "storage": "Arrecadação"
+      "storage": "Arrecadação",
+      "shop": "Comércio",
+      "garage": "Garagem"
+    },
+    "form": {
+      "dialogTitle": {
+        "create": "Adicionar Fração",
+        "edit": "Editar Fração"
+      },
+      "fields": {
+        "identifier": "Identificador da Fração",
+        "type": "Tipo",
+        "floor": "Piso",
+        "permilage": "Permilagem (‰)",
+        "area": "Área",
+        "owner": "Proprietário"
+      },
+      "placeholders": {
+        "identifier": "ex.: A, 1-D, G3",
+        "floor": "ex.: 1º, 2º, Térreo",
+        "owner": "Pesquisar ou selecionar proprietário..."
+      },
+      "currentTotal": "Total atual",
+      "permilageWarning": "Aviso: A permilagem total excede 1000‰",
+      "ownerNote": "Opcional - pode ser atribuído mais tarde",
+      "create": "Criar Fração",
+      "update": "Atualizar Fração",
+      "cancel": "Cancelar",
+      "submitting": "Enviando..."
     }
   },
   "announcements": {
@@ -365,6 +393,70 @@
       "title": "Segurança",
       "changePassword": "Alterar Palavra-passe",
       "twoFactor": "Autenticação de Dois Fatores"
+    }
+  },
+  "owners": {
+    "title": "Proprietários e Utilizadores",
+    "description": "Gerir proprietários de frações e utilizadores do sistema",
+    "inviteButton": "Convidar Proprietário",
+    "table": {
+      "name": "Nome",
+      "email": "E-mail",
+      "role": "Função",
+      "units": "Frações",
+      "status": "Estado",
+      "actions": "Ações"
+    },
+    "roles": {
+      "ADMIN": "Administrador",
+      "OWNER": "Proprietário",
+      "TENANT": "Inquilino",
+      "VIEWER": "Visualizador"
+    },
+    "statusBadges": {
+      "invited": "Convidado",
+      "active": "Ativo",
+      "inactive": "Inativo"
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquisar por nome ou e-mail...",
+      "roleFilter": "Função",
+      "statusFilter": "Estado",
+      "allRoles": "Todas as funções",
+      "allStatuses": "Todos os estados"
+    },
+    "empty": {
+      "title": "Nenhum proprietário ainda",
+      "description": "Convide o seu primeiro proprietário para começar"
+    },
+    "actions": {
+      "view": "Ver",
+      "edit": "Editar",
+      "changeRole": "Alterar Função",
+      "deactivate": "Desativar"
+    },
+    "error": "Falha ao carregar proprietários. Tente novamente.",
+    "inviteDialog": {
+      "title": "Convidar Proprietário",
+      "fields": {
+        "name": "Nome",
+        "email": "E-mail",
+        "phone": "Telefone",
+        "nif": "NIF",
+        "role": "Função"
+      },
+      "placeholders": {
+        "name": "Nome completo",
+        "email": "nome@exemplo.com",
+        "phone": "Opcional",
+        "nif": "Opcional - 9 dígitos"
+      },
+      "infoBanner": "Um e-mail de convite com um link mágico será enviado para este endereço.",
+      "submitButton": "Enviar Convite",
+      "submitting": "Enviando Convite...",
+      "cancel": "Cancelar",
+      "successMessage": "Convite enviado para {email}",
+      "successTitle": "Convite enviado"
     }
   }
 }
