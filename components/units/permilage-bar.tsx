@@ -1,0 +1,155 @@
+"use client";
+
+import * as React from "react";
+import { UnitType } from "@prisma/client";
+import { CheckCircle, AlertCircle, XCircle } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
+
+interface Unit {
+  identifier: string;
+  type: UnitType;
+  permilage: number;
+}
+
+interface PermilageBarProps {
+  units: Unit[];
+  className?: string;
+}
+
+/**
+ * Permilage Visualization Bar Component
+ * Displays a stacked horizontal bar where each segment represents a unit's permilage
+ * Shows warnings when total permilage doesn't equal 1000
+ */
+export function PermilageBar({ units, className }: PermilageBarProps) {
+  // Calculate total permilage
+  const totalPermilage = units.reduce((sum, unit) => sum + unit.permilage, 0);
+  const unassignedPermilage = Math.max(0, 1000 - totalPermilage);
+
+  // Determine warning state
+  let warningState: "success" | "warning" | "error" = "success";
+  let warningIcon = <CheckCircle size={16} className="text-status-success" />;
+  let warningLabel = "Permilage totals 1000‰";
+
+  if (totalPermilage < 1000) {
+    warningState = "warning";
+    warningIcon = <AlertCircle size={16} className="text-status-warning" />;
+    warningLabel = `${unassignedPermilage}‰ unassigned`;
+  } else if (totalPermilage > 1000) {
+    warningState = "error";
+    warningIcon = <XCircle size={16} className="text-status-danger" />;
+    warningLabel = `${totalPermilage - 1000}‰ over limit`;
+  }
+
+  // Get color class for unit type
+  const getUnitColor = (type: UnitType): string => {
+    switch (type) {
+      case "APARTMENT":
+        return "bg-primary";
+      case "SHOP":
+        return "bg-status-success";
+      case "GARAGE":
+        return "bg-muted";
+      case "STORAGE":
+        return "bg-status-warning";
+      default:
+        return "bg-primary";
+    }
+  };
+
+  // Create accessibility label describing the distribution
+  const distributionLabel = units
+    .map((u) => `${u.identifier}: ${u.permilage}‰`)
+    .join(", ");
+  const a11yLabel = `Permilage distribution: ${distributionLabel}. Total: ${totalPermilage} / 1000‰.${
+    unassignedPermilage > 0 ? ` ${unassignedPermilage}‰ unassigned.` : ""
+  }`;
+
+  return (
+    <div className={cn("space-y-3", className)}>
+      {/* Title and Total */}
+      <div className="flex items-center justify-between">
+        <h3 className="text-body font-medium text-foreground">
+          Total: {totalPermilage} / 1000 ‰
+        </h3>
+      </div>
+
+      {/* Bar Container */}
+      <div
+        className="flex items-center gap-1 h-12 bg-muted rounded-md overflow-hidden border border-border"
+        role="img"
+        aria-label={a11yLabel}
+      >
+        {/* Unit segments */}
+        {units.map((unit) => {
+          const percentage = (unit.permilage / 1000) * 100;
+          const minWidth = Math.max(20, percentage < 5 ? 20 : 0);
+
+          return (
+            <Tooltip
+              key={unit.identifier}
+              content={`${unit.identifier}: ${unit.permilage}‰`}
+              className="flex-shrink-0"
+              contentClassName="whitespace-nowrap"
+            >
+              <div
+                className={cn("h-full transition-opacity hover:opacity-80", getUnitColor(unit.type))}
+                style={{
+                  flexBasis: `${percentage}%`,
+                  minWidth: minWidth > 0 ? `${minWidth}px` : "auto",
+                }}
+                title={`${unit.identifier}: ${unit.permilage}‰`}
+              />
+            </Tooltip>
+          );
+        })}
+
+        {/* Unassigned segment (hatched pattern) */}
+        {unassignedPermilage > 0 && (
+          <div
+            className="h-full flex-1"
+            style={{
+              flexBasis: `${(unassignedPermilage / 1000) * 100}%`,
+              backgroundImage:
+                "repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(128, 128, 128, 0.2) 10px, rgba(128, 128, 128, 0.2) 20px)",
+              backgroundColor: "hsl(var(--muted))",
+            }}
+            title={`${unassignedPermilage}‰ unassigned`}
+          />
+        )}
+      </div>
+
+      {/* Warning/Status Section */}
+      {warningState !== "success" && (
+        <div
+          className={cn("flex items-center gap-2 p-3 rounded-md border", {
+            "bg-status-warning/10 border-status-warning/20": warningState === "warning",
+            "bg-status-danger/10 border-status-danger/20": warningState === "error",
+          })}
+          role="alert"
+        >
+          {warningIcon}
+          <span
+            className={cn("text-body-sm font-medium", {
+              "text-status-warning": warningState === "warning",
+              "text-status-danger": warningState === "error",
+            })}
+          >
+            {warningLabel}
+          </span>
+        </div>
+      )}
+
+      {/* Success State */}
+      {warningState === "success" && (
+        <div className="flex items-center gap-2 p-3 rounded-md border bg-status-success/10 border-status-success/20">
+          {warningIcon}
+          <span className="text-body-sm font-medium text-status-success">
+            {warningLabel}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
