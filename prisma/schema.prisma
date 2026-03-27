@@ -159,6 +159,8 @@ model User {
   locale        String    @default("pt")
   isActive      Boolean   @default(true)
   lastLoginAt   DateTime?
+  invitedAt     DateTime?
+  invitedBy     String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -262,7 +264,7 @@ model Expense {
   description    String
   amount         Decimal         @db.Decimal(12, 2)
   date           DateTime        @db.Date
-  supplier       String?
+  supplier       String?         
   invoiceNumber  String?
   attachmentUrl  String?
   registeredById String
