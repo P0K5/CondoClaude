@@ -62,10 +62,10 @@ export default async function AuthErrorPage({
 
             <div className="space-y-3">
               <Button
-                onClick={() => (window.location.href = "/auth/signin")}
+                asChild
                 className="w-full h-10 bg-primary hover:bg-primary/90 text-white font-semibold"
               >
-                {t("authError.backToSignIn")}
+                <a href="/auth/signin">{t("authError.backToSignIn")}</a>
               </Button>
             </div>
           </CardContent>
