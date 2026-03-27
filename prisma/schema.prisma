@@ -137,15 +137,34 @@ model Unit {
   updatedAt      DateTime @updatedAt
 
   // Relations
-  condominium   Condominium @relation(fields: [condominiumId], references: [id])
-  currentOwner  User?       @relation("UnitOwner", fields: [currentOwnerId], references: [id])
-  charges       Charge[]
-  payments      Payment[]
-  tenants       User[]      @relation("UnitTenant")
+  condominium        Condominium        @relation(fields: [condominiumId], references: [id])
+  currentOwner       User?              @relation("UnitOwner", fields: [currentOwnerId], references: [id])
+  charges            Charge[]
+  payments           Payment[]
+  tenants            User[]             @relation("UnitTenant")
+  ownerHistory       UnitOwnerHistory[] @relation("UnitOwnerHistoryUnit")
 
   @@index([condominiumId])
   @@index([condominiumId, type])
   @@index([currentOwnerId])
+}
+
+model UnitOwnerHistory {
+  id              String   @id @default(uuid())
+  unitId          String
+  previousOwnerId String?
+  newOwnerId      String?
+  changedAt       DateTime @default(now())
+  changedBy       String
+
+  // Relations
+  unit            Unit  @relation("UnitOwnerHistoryUnit", fields: [unitId], references: [id])
+  previousOwner   User? @relation("UnitOwnerHistoryPrevious", fields: [previousOwnerId], references: [id])
+  newOwner        User? @relation("UnitOwnerHistoryNew", fields: [newOwnerId], references: [id])
+
+  @@index([unitId])
+  @@index([previousOwnerId])
+  @@index([newOwnerId])
 }
 
 model User {
@@ -159,6 +178,8 @@ model User {
   locale        String    @default("pt")
   isActive      Boolean   @default(true)
   lastLoginAt   DateTime?
+  invitedAt     DateTime?
+  invitedBy     String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -166,14 +187,16 @@ model User {
   tenantUnitId  String?
 
   // Relations
-  condominium        Condominium    @relation(fields: [condominiumId], references: [id])
-  ownedUnits         Unit[]         @relation("UnitOwner")
-  tenantUnit         Unit?          @relation("UnitTenant", fields: [tenantUnitId], references: [id])
-  registeredPayments Payment[]      @relation("PaymentRegisteredBy")
-  registeredExpenses Expense[]      @relation("ExpenseRegisteredBy")
-  announcements      Announcement[]
-  tickets            Ticket[]
-  ticketComments     TicketComment[]
+  condominium              Condominium      @relation(fields: [condominiumId], references: [id])
+  ownedUnits               Unit[]           @relation("UnitOwner")
+  tenantUnit               Unit?            @relation("UnitTenant", fields: [tenantUnitId], references: [id])
+  registeredPayments       Payment[]        @relation("PaymentRegisteredBy")
+  registeredExpenses       Expense[]        @relation("ExpenseRegisteredBy")
+  announcements            Announcement[]
+  tickets                  Ticket[]
+  ticketComments           TicketComment[]
+  ownerHistoryAsPrevious   UnitOwnerHistory[] @relation("UnitOwnerHistoryPrevious")
+  ownerHistoryAsNew        UnitOwnerHistory[] @relation("UnitOwnerHistoryNew")
 
   @@index([condominiumId])
   @@index([email])
