@@ -64,6 +64,7 @@ export function PortalTopBar({
   const router = useRouter();
 
   const isActive = (href: string) => {
+    if (href === "/portal") return pathname === href;
     return pathname === href || pathname.startsWith(href + "/");
   };
 
