@@ -127,6 +127,31 @@
       "confirmPassword": "Confirm new password",
       "submit": "Reset password"
     },
+    "magicLink": {
+      "title": "Sign in to CondoGest",
+      "description": "We'll send you a magic link to sign in",
+      "emailLabel": "Email",
+      "emailPlaceholder": "name@example.com",
+      "submitButton": "Send magic link",
+      "sending": "Sending...",
+      "success": "Check your email for a login link",
+      "successDescription": "We've sent a sign-in link to your email address. The link expires in 24 hours.",
+      "errorInvalid": "Please enter a valid email address"
+    },
+    "verify": {
+      "title": "Check your email",
+      "description": "We've sent a sign-in link to your email address",
+      "expiresIn": "The link expires in 24 hours"
+    },
+    "authError": {
+      "title": "Authentication error",
+      "verificationFailed": "The sign-in link has expired or was already used",
+      "accessDenied": "You do not have permission to access this area",
+      "rateLimit": "Too many sign-in attempts. Please wait 15 minutes and try again",
+      "unknownError": "An error occurred. Please try again",
+      "backToSignIn": "Back to sign in",
+      "tryAgain": "Try again"
+    },
     "errors": {
       "invalidCredentials": "Invalid email or password",
       "accountDisabled": "Account disabled. Please contact the administrator.",
