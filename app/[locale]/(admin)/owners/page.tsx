@@ -1,0 +1,84 @@
+import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
+import { getServerSession } from '@/lib/auth/session';
+import { PageHeader } from '@/components/common/PageHeader';
+import { OwnersClient } from './owners-client';
+import { getUsers } from '@/services/user.service';
+import { prisma } from '@/lib/prisma';
+import type { UserRole } from '@prisma/client';
+
+interface OwnersPageProps {
+  params: {
+    locale: string;
+  };
+  searchParams: {
+    page?: string;
+    search?: string;
+    role?: string;
+    status?: string;
+  };
+}
+
+export default async function OwnersPage({ params, searchParams }: OwnersPageProps) {
+  const session = await getServerSession();
+  const t = await getTranslations('owners');
+
+  if (!session?.user?.condominiumId) {
+    redirect('/auth/signin');
+  }
+
+  const condominiumId = session.user.condominiumId;
+  const page = parseInt(searchParams.page || '1', 10);
+  const search = searchParams.search || '';
+  const roleFilter = searchParams.role || '';
+  const statusFilter = searchParams.status || '';
+
+  // Build filters
+  const filters: any = {};
+
+  if (search) {
+    filters.search = search;
+  }
+
+  if (roleFilter && roleFilter !== 'all') {
+    filters.role = roleFilter as UserRole;
+  }
+
+  if (statusFilter && statusFilter !== 'all') {
+    if (statusFilter === 'active') {
+      filters.isActive = true;
+    } else if (statusFilter === 'inactive') {
+      filters.isActive = false;
+    }
+    // For 'invited' status, we don't filter here - we'll handle it client-side
+  }
+
+  let data;
+  try {
+    data = await getUsers(prisma, condominiumId, filters, {
+      page,
+      pageSize: 20,
+    });
+  } catch (error) {
+    console.error('Failed to load owners:', error);
+    data = null;
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+      />
+      <OwnersClient
+        data={data}
+        currentPage={page}
+        searchParams={{
+          search,
+          role: roleFilter,
+          status: statusFilter,
+        }}
+      />
+    </div>
+  );
+}
