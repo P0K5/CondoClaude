@@ -555,5 +555,89 @@
       "successMessage": "Invitation sent to {email}",
       "successTitle": "Invitation sent"
     }
+  },
+  "fees": {
+    "listing": {
+      "title": "Fees",
+      "description": "Manage condominium quotas and charges",
+      "createButton": "+ Create Fee",
+      "empty": {
+        "title": "No fees yet",
+        "description": "Create your first fee to get started"
+      },
+      "error": "Failed to load fees. Please try again."
+    },
+    "table": {
+      "description": "Description",
+      "type": "Type",
+      "total": "Total",
+      "collected": "Collected",
+      "status": "Collection Status",
+      "dueDate": "Due Date",
+      "actions": "Actions"
+    },
+    "types": {
+      "ORDINARY": "Ordinary",
+      "EXTRAORDINARY": "Extraordinary",
+      "RESERVE_FUND": "Reserve Fund"
+    },
+    "filters": {
+      "searchPlaceholder": "Search by description...",
+      "typeFilter": "Type",
+      "statusFilter": "Status",
+      "allTypes": "All types",
+      "allStatuses": "All statuses",
+      "statusOptions": {
+        "active": "Active",
+        "completed": "Completed"
+      }
+    },
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "collectionStatus": {
+      "collected": "{percentage}% collected"
+    },
+    "detail": {
+      "breadcrumbFees": "Fees",
+      "breadcrumbFee": "{description}",
+      "editButton": "Edit",
+      "deleteButton": "Delete",
+      "moreActions": "More actions",
+      "due": "Due",
+      "progress": {
+        "collected": "Collection Progress",
+        "of": "of",
+        "paid": "Paid",
+        "pending": "Pending",
+        "overdue": "Overdue",
+        "percentage": "% Collected"
+      },
+      "charges": {
+        "title": "Charges",
+        "unit": "Unit",
+        "owner": "Owner",
+        "amountDue": "Amount Due (EUR)",
+        "amountPaid": "Amount Paid (EUR)",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "actions": {
+        "registerPayment": "Register Payment",
+        "viewDetails": "View Details"
+      },
+      "deleteDialog": {
+        "title": "Delete Fee",
+        "description": "Are you sure you want to delete this fee? This action cannot be undone."
+      },
+      "empty": "No charges yet",
+      "distributionMethods": {
+        "byPermilage": "By Permilage",
+        "equal": "Equal Distribution",
+        "custom": "Custom Distribution"
+      }
+    }
   }
 }

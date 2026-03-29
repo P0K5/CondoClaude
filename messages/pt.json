@@ -555,5 +555,89 @@
       "successMessage": "Convite enviado para {email}",
       "successTitle": "Convite enviado"
     }
+  },
+  "fees": {
+    "listing": {
+      "title": "Quotas",
+      "description": "Gerencie quotas e encargos de condomínio",
+      "createButton": "+ Criar Quota",
+      "empty": {
+        "title": "Nenhuma quota ainda",
+        "description": "Crie sua primeira quota para começar"
+      },
+      "error": "Falha ao carregar quotas. Tente novamente."
+    },
+    "table": {
+      "description": "Descrição",
+      "type": "Tipo",
+      "total": "Total",
+      "collected": "Coletado",
+      "status": "Estado de Cobrança",
+      "dueDate": "Data de Vencimento",
+      "actions": "Ações"
+    },
+    "types": {
+      "ORDINARY": "Ordinária",
+      "EXTRAORDINARY": "Extraordinária",
+      "RESERVE_FUND": "Fundo de Reserva"
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquisar por descrição...",
+      "typeFilter": "Tipo",
+      "statusFilter": "Estado",
+      "allTypes": "Todos os tipos",
+      "allStatuses": "Todos os estados",
+      "statusOptions": {
+        "active": "Ativa",
+        "completed": "Concluída"
+      }
+    },
+    "actions": {
+      "view": "Ver",
+      "edit": "Editar",
+      "delete": "Excluir"
+    },
+    "collectionStatus": {
+      "collected": "{percentage}% coletado"
+    },
+    "detail": {
+      "breadcrumbFees": "Quotas",
+      "breadcrumbFee": "{description}",
+      "editButton": "Editar",
+      "deleteButton": "Excluir",
+      "moreActions": "Mais ações",
+      "due": "Vencimento",
+      "progress": {
+        "collected": "Progresso de Cobrança",
+        "of": "de",
+        "paid": "Pago",
+        "pending": "Pendente",
+        "overdue": "Vencido",
+        "percentage": "% Coletado"
+      },
+      "charges": {
+        "title": "Encargos",
+        "unit": "Unidade",
+        "owner": "Proprietário",
+        "amountDue": "Valor Devido (EUR)",
+        "amountPaid": "Valor Pago (EUR)",
+        "status": "Estado",
+        "actions": "Ações"
+      },
+      "actions": {
+        "registerPayment": "Registrar Pagamento",
+        "viewDetails": "Ver Detalhes"
+      },
+      "deleteDialog": {
+        "title": "Excluir Quota",
+        "description": "Tem certeza que deseja excluir esta quota? Esta ação não pode ser desfeita."
+      },
+      "empty": "Sem encargos ainda",
+      "distributionMethods": {
+        "byPermilage": "Por Permilagem",
+        "equal": "Distribuição Igualitária",
+        "custom": "Distribuição Personalizada"
+      }
+    }
   }
 }

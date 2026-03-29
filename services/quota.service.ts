@@ -33,7 +33,7 @@ export interface PaginatedQuotas {
 export type QuotaWithCharges = Prisma.QuotaGetPayload<{
   include: {
     charges: {
-      include: { unit: true; payments: true };
+      include: { unit: { include: { currentOwner: true } }, payments: true };
     };
   };
 }>;
@@ -315,7 +315,7 @@ export async function createQuotaWithCharges(
       where: { id: createdQuota.id },
       include: {
         charges: {
-          include: { unit: true, payments: true },
+          include: { unit: { include: { currentOwner: true } }, payments: true },
         },
       },
     });
@@ -415,7 +415,7 @@ export async function getQuotaById(
     where: { id },
     include: {
       charges: {
-        include: { unit: true, payments: true },
+        include: { unit: { include: { currentOwner: true } }, payments: true },
       },
     },
   }) as Promise<QuotaWithCharges | null>;
@@ -451,7 +451,7 @@ export async function updateQuota(
     },
     include: {
       charges: {
-        include: { unit: true, payments: true },
+        include: { unit: { include: { currentOwner: true } }, payments: true },
       },
     },
   });

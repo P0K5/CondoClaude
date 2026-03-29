@@ -1,0 +1,88 @@
+import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
+import { getServerSession } from '@/lib/auth/session';
+import { PageHeader } from '@/components/common/PageHeader';
+import { FeesClient } from './fees-client';
+import { getQuotas } from '@/services/quota.service';
+import type { QuotaFilter } from '@/services/quota.service';
+import { prisma } from '@/lib/prisma';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import type { QuotaType } from '@prisma/client';
+
+interface FeesPageProps {
+  params: {
+    locale: string;
+  };
+  searchParams: {
+    page?: string;
+    search?: string;
+    type?: string;
+    status?: string;
+  };
+}
+
+export default async function FeesPage({ params, searchParams }: FeesPageProps) {
+  const session = await getServerSession();
+  const t = await getTranslations('fees');
+
+  if (!session?.user?.condominiumId) {
+    redirect('/auth/signin');
+  }
+
+  const condominiumId = session.user.condominiumId;
+  const page = parseInt(searchParams.page || '1', 10);
+  const search = searchParams.search || '';
+  const typeFilter = searchParams.type || '';
+  const statusFilter = searchParams.status || '';
+
+  // Build filters
+  const filters: QuotaFilter = {};
+
+  if (search) {
+    filters.search = search;
+  }
+
+  if (typeFilter && typeFilter !== 'all') {
+    filters.type = typeFilter as QuotaType;
+  }
+
+  // Status filter: active/completed based on collection percentage
+  // We'll handle this in the client component since it requires calculation
+
+  let data;
+
+  try {
+    data = await getQuotas(prisma, condominiumId, filters, {
+      page,
+      pageSize: 20,
+    });
+  } catch (error) {
+    console.error('Failed to load fees:', error);
+    data = null;
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <PageHeader
+        title={t('listing.title')}
+        description={t('listing.description')}
+        actions={
+          <Link href="/financial/fees/new">
+            <Button>{t('listing.createButton')}</Button>
+          </Link>
+        }
+      />
+      <FeesClient
+        data={data}
+        currentPage={page}
+        condominiumId={condominiumId}
+        searchParams={{
+          search,
+          type: typeFilter,
+          status: statusFilter,
+        }}
+      />
+    </div>
+  );
+}
