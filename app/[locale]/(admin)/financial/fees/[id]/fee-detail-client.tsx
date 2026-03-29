@@ -53,7 +53,7 @@ interface FeeDetailClientProps {
 // Helper functions
 // ---------------------------------------------------------------------------
 
-function formatCurrency(amount: any): string {
+function formatCurrency(amount: string | number | { toString(): string }): string {
   return Number(amount).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
 }
 
@@ -126,7 +126,7 @@ export function FeeDetailClient({
     .reduce((sum, c) => sum + Number(c.paidAmount), 0);
 
   const pendingCharges = quota.charges.filter((c) => c.status === 'PENDING').length;
-  const overdueSharges = quota.charges.filter((c) => c.status === 'OVERDUE').length;
+  const overdueCharges = quota.charges.filter((c) => c.status === 'OVERDUE').length;
   const paidCharges = quota.charges.filter((c) => c.status === 'PAID').length;
   const partialCharges = quota.charges.filter((c) => c.status === 'PARTIAL').length;
 
@@ -236,10 +236,10 @@ export function FeeDetailClient({
             />
           )}
           {/* Pending + Overdue segment */}
-          {(pendingCharges > 0 || overdueSharges > 0) && (
+          {(pendingCharges > 0 || overdueCharges > 0) && (
             <div
               className="bg-status-danger"
-              style={{ width: `${((pendingCharges + overdueSharges) / quota.charges.length) * 100}%` }}
+              style={{ width: `${((pendingCharges + overdueCharges) / quota.charges.length) * 100}%` }}
             />
           )}
         </div>
@@ -267,7 +267,7 @@ export function FeeDetailClient({
         </Card>
         <Card>
           <CardContent className="pt-6">
-            <div className="text-2xl font-bold">{overdueSharges}</div>
+            <div className="text-2xl font-bold">{overdueCharges}</div>
             <p className="text-sm text-muted-foreground mt-1">{t('progress.overdue')}</p>
           </CardContent>
         </Card>
@@ -314,7 +314,7 @@ export function FeeDetailClient({
                         </TableCell>
                         <TableCell>
                           <StatusBadge
-                            status={charge.status as any}
+                            status={charge.status}
                             size="sm"
                           />
                         </TableCell>
