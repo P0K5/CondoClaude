@@ -17,6 +17,15 @@ function getResend(): Resend {
 interface SendMagicLinkEmailParams { to: string; url: string; from: string; }
 
 export async function sendMagicLinkEmail({ to, url, from }: SendMagicLinkEmailParams): Promise<void> {
+  if (process.env.NODE_ENV === "development") {
+    console.log("\n\n========== MAGIC LINK ==========");
+    console.log(`To: ${to}`);
+    console.log(`URL: ${url}`);
+    console.log("================================\n\n");
+    // In dev, skip actual email sending — use the URL above instead
+    return;
+  }
+
   const { error } = await getResend().emails.send({
     from,
     to,

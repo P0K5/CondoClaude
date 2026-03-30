@@ -6,13 +6,15 @@ import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import SignInForm from "@/components/auth/SignInForm";
 
 interface SignInPageProps {
+  params: Promise<{ locale: string }>;
   searchParams: Promise<{ callbackUrl?: string; error?: string }>;
 }
 
-export default async function SignInPage({ searchParams }: SignInPageProps) {
-  const params = await searchParams;
-  const callbackUrl = params.callbackUrl ?? "/auth/callback";
-  const error = params.error;
+export default async function SignInPage({ params, searchParams }: SignInPageProps) {
+  const { locale } = await params;
+  const searchParamsResolved = await searchParams;
+  const callbackUrl = searchParamsResolved.callbackUrl ?? `/${locale}/auth/callback`;
+  const error = searchParamsResolved.error;
 
   const t = await getTranslations("auth");
 

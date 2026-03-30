@@ -10,9 +10,9 @@ const authConfig: NextAuthConfig = {
   adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" },
   pages: {
-    signIn: "/auth/signin",
-    error: "/auth/error",
-    verifyRequest: "/auth/verify",
+    signIn: "/pt/auth/signin",
+    error: "/pt/auth/error",
+    verifyRequest: "/pt/auth/verify",
   },
   providers: [
     {

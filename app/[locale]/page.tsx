@@ -1,7 +1,10 @@
-export default function LocaleHome() {
-  return (
-    <div className="flex flex-1 items-center justify-center">
-      <h1 className="text-2xl font-semibold">CondoGest</h1>
-    </div>
-  );
+import { redirect } from "next/navigation";
+
+export default async function LocaleHome({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  redirect(`/${locale}/auth/signin`);
 }

@@ -168,20 +168,21 @@ model UnitOwnerHistory {
 }
 
 model User {
-  id            String    @id @default(uuid())
-  condominiumId String
-  email         String    @unique
-  name          String
-  phone         String?
-  nif           String?
-  role          UserRole  @default(OWNER)
-  locale        String    @default("pt")
-  isActive      Boolean   @default(true)
-  lastLoginAt   DateTime?
-  invitedAt     DateTime?
-  invitedBy     String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id             String    @id @default(uuid())
+  condominiumId  String
+  email          String    @unique
+  emailVerified  DateTime?
+  name           String
+  phone          String?
+  nif            String?
+  role           UserRole  @default(OWNER)
+  locale         String    @default("pt")
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  invitedAt      DateTime?
+  invitedBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   // Multi-tenant: tenantUnitId links tenant users to their rented unit
   tenantUnitId  String?
@@ -197,9 +198,42 @@ model User {
   ticketComments           TicketComment[]
   ownerHistoryAsPrevious   UnitOwnerHistory[] @relation("UnitOwnerHistoryPrevious")
   ownerHistoryAsNew        UnitOwnerHistory[] @relation("UnitOwnerHistoryNew")
+  accounts                 Account[]
 
   @@index([condominiumId])
   @@index([email])
+}
+
+// ---------------------------------------------------------------------------
+// NextAuth / Auth.js required models
+// ---------------------------------------------------------------------------
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
 }
 
 model Quota {
