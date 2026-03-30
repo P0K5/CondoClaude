@@ -660,6 +660,7 @@
         "recurring": "Recorrente",
         "recurringYes": "Sim (mensal)",
         "recurringNo": "Não",
+        "unitsLabel": "Frações",
         "units": "{count} frações ativas",
         "warning": "Isto irá gerar {count} encargos. Esta ação não pode ser desfeita para encargos que já tenham sido pagos.",
         "createFee": "Criar Quota",

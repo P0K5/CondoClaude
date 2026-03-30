@@ -18,8 +18,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import { calculateDistributionAction } from '../actions';
-import { createQuotaAction } from '../actions';
+import { calculateDistributionAction, createQuotaAction } from '../actions';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -649,7 +648,7 @@ function StepReview({
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">Units</dt>
+            <dt className="text-sm text-muted-foreground">{t('review.unitsLabel')}</dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
               {t('review.units', { count: distribution.length })}
             </dd>

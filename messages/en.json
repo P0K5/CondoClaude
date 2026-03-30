@@ -660,6 +660,7 @@
         "recurring": "Recurring",
         "recurringYes": "Yes (monthly)",
         "recurringNo": "No",
+        "unitsLabel": "Units",
         "units": "{count} active units",
         "warning": "This will generate {count} charges. This action cannot be undone for charges that have been paid.",
         "createFee": "Create Fee",
