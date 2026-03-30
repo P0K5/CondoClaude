@@ -13,6 +13,7 @@ import {
   getQuotaById,
   getReserveFundBalance,
   getSuggestedReserveFundContribution,
+  calculateDistribution,
 } from '@/services/quota.service';
 import type {
   QuotaFilter,
@@ -91,6 +92,95 @@ export async function createQuotaAction(
 
     revalidatePath('/financial/fees');
     return { success: true, data: { quotaId: quota.id } };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// calculateDistributionAction
+// ---------------------------------------------------------------------------
+
+export async function calculateDistributionAction(
+  condominiumId: string,
+  totalAmount: number,
+  method: 'BY_PERMILAGE' | 'EQUAL' | 'CUSTOM',
+  customDistribution?: CustomDistributionEntry[],
+): Promise<
+  ActionResult<{
+    distribution: Array<{
+      unitId: string;
+      identifier: string;
+      ownerName: string;
+      permilage: string;
+      amount: string;
+      roundingAdjustment: string;
+    }>;
+    inactiveCount: number;
+  }>
+> {
+  try {
+    await requireAdmin();
+
+    // Fetch all units (active + inactive) to compute inactive count
+    const activeUnits = await prisma.unit.findMany({
+      where: { condominiumId, isActive: true },
+      select: {
+        id: true,
+        identifier: true,
+        permilage: true,
+        currentOwner: { select: { name: true } },
+      },
+      orderBy: { identifier: 'asc' },
+    });
+    const totalUnits = await prisma.unit.count({ where: { condominiumId } });
+
+    if (activeUnits.length === 0) {
+      return { success: false, error: 'No active units found in this condominium.' };
+    }
+
+    const inactiveCount = totalUnits - activeUnits.length;
+    const totalAmountDecimal = new Prisma.Decimal(totalAmount);
+
+    const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> = activeUnits.map(
+      (u: { id: string; permilage: Prisma.Decimal }) => ({
+        id: u.id,
+        permilage: u.permilage,
+      }),
+    );
+
+    const result = calculateDistribution(
+      totalAmountDecimal,
+      method,
+      unitInputs,
+      customDistribution,
+    );
+
+    // Build a lookup map for unit info
+    const unitMap = new Map<string, { identifier: string; ownerName: string; permilage: Prisma.Decimal }>();
+    for (const u of activeUnits) {
+      unitMap.set(u.id, {
+        identifier: u.identifier,
+        ownerName: u.currentOwner?.name ?? '—',
+        permilage: u.permilage,
+      });
+    }
+
+    // Map results back with unit info
+    const distribution = result.map((d) => {
+      const unit = unitMap.get(d.unitId)!;
+      return {
+        unitId: d.unitId,
+        identifier: unit.identifier,
+        ownerName: unit.ownerName,
+        permilage: unit.permilage.toString(),
+        amount: d.amount.toFixed(2),
+        roundingAdjustment: d.roundingAdjustment.toFixed(2),
+      };
+    });
+
+    return { success: true, data: { distribution, inactiveCount } };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error.';
     return { success: false, error: message };

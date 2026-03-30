@@ -555,5 +555,170 @@
       "successMessage": "Convite enviado para {email}",
       "successTitle": "Convite enviado"
     }
+  },
+  "fees": {
+    "listing": {
+      "title": "Quotas",
+      "description": "Gerencie quotas e encargos de condomínio",
+      "createButton": "+ Criar Quota",
+      "empty": {
+        "title": "Nenhuma quota ainda",
+        "description": "Crie sua primeira quota para começar"
+      },
+      "error": "Falha ao carregar quotas. Tente novamente."
+    },
+    "table": {
+      "description": "Descrição",
+      "type": "Tipo",
+      "total": "Total",
+      "collected": "Coletado",
+      "status": "Estado de Cobrança",
+      "dueDate": "Data de Vencimento",
+      "actions": "Ações"
+    },
+    "types": {
+      "ORDINARY": "Ordinária",
+      "EXTRAORDINARY": "Extraordinária",
+      "RESERVE_FUND": "Fundo de Reserva"
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquisar por descrição...",
+      "typeFilter": "Tipo",
+      "statusFilter": "Estado",
+      "allTypes": "Todos os tipos",
+      "allStatuses": "Todos os estados",
+      "statusOptions": {
+        "active": "Ativa",
+        "completed": "Concluída"
+      }
+    },
+    "actions": {
+      "view": "Ver",
+      "edit": "Editar",
+      "delete": "Excluir"
+    },
+    "collectionStatus": {
+      "collected": "{percentage}% coletado"
+    },
+    "wizard": {
+      "title": "Criar Quota",
+      "stepIndicator": "Passo {current} de {total}: {label}",
+      "steps": {
+        "details": "Detalhes da Quota",
+        "distribution": "Distribuição",
+        "review": "Revisão"
+      },
+      "feeType": "Tipo de Quota",
+      "types": {
+        "ORDINARY": "Ordinária",
+        "ORDINARY_description": "Quota mensal regular do condomínio",
+        "EXTRAORDINARY": "Extraordinária",
+        "EXTRAORDINARY_description": "Avaliação especial única",
+        "RESERVE_FUND": "Fundo de Reserva",
+        "RESERVE_FUND_description": "Contribuição para o fundo de reserva"
+      },
+      "description": "Descrição",
+      "descriptionPlaceholder": "ex.: Quota mensal — Abril 2026",
+      "totalAmount": "Valor Total",
+      "totalAmountPlaceholder": "0,00",
+      "periodStart": "Início do Período",
+      "periodEnd": "Fim do Período",
+      "dueDate": "Data de Vencimento",
+      "recurring": "Quota mensal recorrente",
+      "recurringHelp": "Uma nova quota será gerada automaticamente a cada mês",
+      "next": "Seguinte",
+      "back": "Voltar",
+      "cancel": "Cancelar",
+      "distributionMethod": "Método de Distribuição",
+      "methods": {
+        "BY_PERMILAGE": "Por Permilagem",
+        "BY_PERMILAGE_description": "Proporcional à fração de propriedade",
+        "EQUAL": "Igualitária",
+        "EQUAL_description": "Mesmo valor por fração",
+        "CUSTOM": "Personalizada",
+        "CUSTOM_description": "Introdução manual por fração"
+      },
+      "preview": {
+        "unit": "Fração",
+        "owner": "Proprietário",
+        "permilage": "Permilagem (‰)",
+        "amount": "Valor",
+        "total": "Total",
+        "amountFor": "Valor para {unit}"
+      },
+      "roundingNote": "Valores calculados a partir de {method}. Arredondamento aplicado para corresponder ao total.",
+      "totalMismatchWarning": "O total da distribuição ({actual}) não corresponde ao total da quota ({expected}).",
+      "inactiveNote": "{count} frações inativas excluídas.",
+      "review": {
+        "title": "Rever Quota",
+        "type": "Tipo",
+        "description": "Descrição",
+        "total": "Total",
+        "distribution": "Distribuição",
+        "period": "Período",
+        "dueDate": "Data de Vencimento",
+        "recurring": "Recorrente",
+        "recurringYes": "Sim (mensal)",
+        "recurringNo": "Não",
+        "units": "{count} frações ativas",
+        "warning": "Isto irá gerar {count} encargos. Esta ação não pode ser desfeita para encargos que já tenham sido pagos.",
+        "createFee": "Criar Quota",
+        "creating": "A criar..."
+      },
+      "errors": {
+        "fetchDistribution": "Falha ao calcular a distribuição. Tente novamente.",
+        "createFee": "Falha ao criar a quota. Tente novamente."
+      },
+      "validation": {
+        "typeRequired": "O tipo de quota é obrigatório",
+        "descriptionRequired": "A descrição é obrigatória",
+        "amountRequired": "O valor total é obrigatório",
+        "amountPositive": "O valor total deve ser um número positivo",
+        "periodStartRequired": "O início do período é obrigatório",
+        "periodEndRequired": "O fim do período é obrigatório",
+        "dueDateRequired": "A data de vencimento é obrigatória",
+        "periodEndAfterStart": "O fim do período deve ser posterior ao início",
+        "distributionMethodRequired": "O método de distribuição é obrigatório"
+      }
+    },
+    "detail": {
+      "breadcrumbFees": "Quotas",
+      "breadcrumbFee": "{description}",
+      "editButton": "Editar",
+      "deleteButton": "Excluir",
+      "moreActions": "Mais ações",
+      "due": "Vencimento",
+      "progress": {
+        "collected": "Progresso de Cobrança",
+        "of": "de",
+        "paid": "Pago",
+        "pending": "Pendente",
+        "overdue": "Vencido",
+        "percentage": "% Coletado"
+      },
+      "charges": {
+        "title": "Encargos",
+        "unit": "Unidade",
+        "owner": "Proprietário",
+        "amountDue": "Valor Devido (EUR)",
+        "amountPaid": "Valor Pago (EUR)",
+        "status": "Estado",
+        "actions": "Ações"
+      },
+      "actions": {
+        "registerPayment": "Registrar Pagamento",
+        "viewDetails": "Ver Detalhes"
+      },
+      "deleteDialog": {
+        "title": "Excluir Quota",
+        "description": "Tem certeza que deseja excluir esta quota? Esta ação não pode ser desfeita."
+      },
+      "empty": "Sem encargos ainda",
+      "distributionMethods": {
+        "byPermilage": "Por Permilagem",
+        "equal": "Distribuição Igualitária",
+        "custom": "Distribuição Personalizada"
+      }
+    }
   }
 }

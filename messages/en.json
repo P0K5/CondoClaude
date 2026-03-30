@@ -555,5 +555,170 @@
       "successMessage": "Invitation sent to {email}",
       "successTitle": "Invitation sent"
     }
+  },
+  "fees": {
+    "listing": {
+      "title": "Fees",
+      "description": "Manage condominium quotas and charges",
+      "createButton": "+ Create Fee",
+      "empty": {
+        "title": "No fees yet",
+        "description": "Create your first fee to get started"
+      },
+      "error": "Failed to load fees. Please try again."
+    },
+    "table": {
+      "description": "Description",
+      "type": "Type",
+      "total": "Total",
+      "collected": "Collected",
+      "status": "Collection Status",
+      "dueDate": "Due Date",
+      "actions": "Actions"
+    },
+    "types": {
+      "ORDINARY": "Ordinary",
+      "EXTRAORDINARY": "Extraordinary",
+      "RESERVE_FUND": "Reserve Fund"
+    },
+    "filters": {
+      "searchPlaceholder": "Search by description...",
+      "typeFilter": "Type",
+      "statusFilter": "Status",
+      "allTypes": "All types",
+      "allStatuses": "All statuses",
+      "statusOptions": {
+        "active": "Active",
+        "completed": "Completed"
+      }
+    },
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "collectionStatus": {
+      "collected": "{percentage}% collected"
+    },
+    "wizard": {
+      "title": "Create Fee",
+      "stepIndicator": "Step {current} of {total}: {label}",
+      "steps": {
+        "details": "Fee Details",
+        "distribution": "Distribution",
+        "review": "Review"
+      },
+      "feeType": "Fee Type",
+      "types": {
+        "ORDINARY": "Ordinary",
+        "ORDINARY_description": "Regular monthly condominium fee",
+        "EXTRAORDINARY": "Extraordinary",
+        "EXTRAORDINARY_description": "One-time special assessment",
+        "RESERVE_FUND": "Reserve Fund",
+        "RESERVE_FUND_description": "Contribution to the reserve fund"
+      },
+      "description": "Description",
+      "descriptionPlaceholder": "e.g., Monthly fee — April 2026",
+      "totalAmount": "Total Amount",
+      "totalAmountPlaceholder": "0.00",
+      "periodStart": "Period Start",
+      "periodEnd": "Period End",
+      "dueDate": "Due Date",
+      "recurring": "Recurring monthly fee",
+      "recurringHelp": "A new fee will be auto-generated each month",
+      "next": "Next",
+      "back": "Back",
+      "cancel": "Cancel",
+      "distributionMethod": "Distribution Method",
+      "methods": {
+        "BY_PERMILAGE": "By Permilage",
+        "BY_PERMILAGE_description": "Proportional to ownership share",
+        "EQUAL": "Equal",
+        "EQUAL_description": "Same amount per unit",
+        "CUSTOM": "Custom",
+        "CUSTOM_description": "Manual entry per unit"
+      },
+      "preview": {
+        "unit": "Unit",
+        "owner": "Owner",
+        "permilage": "Permilage (‰)",
+        "amount": "Amount",
+        "total": "Total",
+        "amountFor": "Amount for {unit}"
+      },
+      "roundingNote": "Amounts calculated from {method}. Rounding applied to match total.",
+      "totalMismatchWarning": "Distribution total ({actual}) does not match fee total ({expected}).",
+      "inactiveNote": "{count} inactive units excluded.",
+      "review": {
+        "title": "Review Fee",
+        "type": "Type",
+        "description": "Description",
+        "total": "Total",
+        "distribution": "Distribution",
+        "period": "Period",
+        "dueDate": "Due Date",
+        "recurring": "Recurring",
+        "recurringYes": "Yes (monthly)",
+        "recurringNo": "No",
+        "units": "{count} active units",
+        "warning": "This will generate {count} charges. This action cannot be undone for charges that have been paid.",
+        "createFee": "Create Fee",
+        "creating": "Creating..."
+      },
+      "errors": {
+        "fetchDistribution": "Failed to calculate distribution. Please try again.",
+        "createFee": "Failed to create fee. Please try again."
+      },
+      "validation": {
+        "typeRequired": "Fee type is required",
+        "descriptionRequired": "Description is required",
+        "amountRequired": "Total amount is required",
+        "amountPositive": "Total amount must be a positive number",
+        "periodStartRequired": "Period start is required",
+        "periodEndRequired": "Period end is required",
+        "dueDateRequired": "Due date is required",
+        "periodEndAfterStart": "Period end must be after period start",
+        "distributionMethodRequired": "Distribution method is required"
+      }
+    },
+    "detail": {
+      "breadcrumbFees": "Fees",
+      "breadcrumbFee": "{description}",
+      "editButton": "Edit",
+      "deleteButton": "Delete",
+      "moreActions": "More actions",
+      "due": "Due",
+      "progress": {
+        "collected": "Collection Progress",
+        "of": "of",
+        "paid": "Paid",
+        "pending": "Pending",
+        "overdue": "Overdue",
+        "percentage": "% Collected"
+      },
+      "charges": {
+        "title": "Charges",
+        "unit": "Unit",
+        "owner": "Owner",
+        "amountDue": "Amount Due (EUR)",
+        "amountPaid": "Amount Paid (EUR)",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "actions": {
+        "registerPayment": "Register Payment",
+        "viewDetails": "View Details"
+      },
+      "deleteDialog": {
+        "title": "Delete Fee",
+        "description": "Are you sure you want to delete this fee? This action cannot be undone."
+      },
+      "empty": "No charges yet",
+      "distributionMethods": {
+        "byPermilage": "By Permilage",
+        "equal": "Equal Distribution",
+        "custom": "Custom Distribution"
+      }
+    }
   }
 }
