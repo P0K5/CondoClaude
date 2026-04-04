@@ -118,6 +118,20 @@ export function PermilageBar({ units, className }: PermilageBarProps) {
         )}
       </div>
 
+      {/* Legend */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-primary" />Apartment</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-status-success" />Shop</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-muted border border-border" />Garage</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-status-warning" />Storage</span>
+        {unassignedPermilage > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 w-3 rounded-sm border border-border" style={{ backgroundImage: "repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(128,128,128,0.3) 3px, rgba(128,128,128,0.3) 6px)" }} />
+            Unassigned
+          </span>
+        )}
+      </div>
+
       {/* Warning/Status Section */}
       {warningState !== "success" && (
         <div

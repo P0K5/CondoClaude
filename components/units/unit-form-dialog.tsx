@@ -23,6 +23,12 @@ import { Input } from "@/components/ui/input";
 import { createUnitAction, updateUnitAction } from "@/app/[locale]/(admin)/units/actions";
 import type { ActionResult } from "@/app/[locale]/(admin)/units/actions";
 
+interface AvailableUser {
+  id: string;
+  name: string | null;
+  email: string;
+}
+
 interface Unit {
   id: string;
   identifier: string;
@@ -40,6 +46,7 @@ interface UnitFormDialogProps {
   mode: "create" | "edit";
   unit?: Unit;
   condominiumId: string;
+  availableUsers: AvailableUser[];
   currentPermilageTotal: number;
 }
 
@@ -49,6 +56,7 @@ export default function UnitFormDialog({
   mode,
   unit,
   condominiumId,
+  availableUsers,
   currentPermilageTotal,
 }: UnitFormDialogProps) {
   const t = useTranslations("units.form");
@@ -59,17 +67,22 @@ export default function UnitFormDialog({
     identifier: unit?.identifier || "",
     type: unit?.type || "APARTMENT",
     floor: unit?.floor || "",
-    permilage: unit?.permilage || 0,
-    area: unit?.area || "",
+    permilage: unit?.permilage != null ? String(unit.permilage) : "",
+    area: unit?.area != null ? String(unit.area) : "",
     currentOwnerId: unit?.currentOwnerId || "",
   });
 
-  const handleChange = (field: string, value: string | number) => {
-    setFormData((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
+  const handleChange = (field: string, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
     setError(null);
+  };
+
+  const handleNumericInput = (field: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    // Allow empty, digits, and a single decimal point
+    if (raw === "" || /^\d*\.?\d*$/.test(raw)) {
+      handleChange(field, raw);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -82,8 +95,8 @@ export default function UnitFormDialog({
         identifier: formData.identifier,
         type: formData.type as UnitType,
         floor: formData.floor || null,
-        permilage: Number(formData.permilage),
-        area: formData.area ? Number(formData.area) : null,
+        permilage: parseFloat(formData.permilage) || 0,
+        area: formData.area ? parseFloat(formData.area) : null,
         currentOwnerId: formData.currentOwnerId || null,
         isActive: true,
       };
@@ -106,7 +119,7 @@ export default function UnitFormDialog({
           identifier: "",
           type: "APARTMENT",
           floor: "",
-          permilage: 0,
+          permilage: "",
           area: "",
           currentOwnerId: "",
         });
@@ -129,7 +142,7 @@ export default function UnitFormDialog({
   };
 
   const permilageWarning =
-    currentPermilageTotal + Number(formData.permilage) > 1000
+    currentPermilageTotal + (parseFloat(formData.permilage) || 0) > 1000
       ? t("permilageWarning")
       : null;
 
@@ -207,11 +220,11 @@ export default function UnitFormDialog({
                 id="permilage"
                 name="permilage"
                 type="number"
-                step="0.001"
+                step="1"
                 min="0"
                 max="1000"
                 value={formData.permilage}
-                onChange={(e) => handleChange("permilage", Number(e.target.value))}
+                onChange={(e) => handleChange("permilage", e.target.value)}
                 placeholder="0"
                 required
                 className="flex-1"
@@ -219,7 +232,7 @@ export default function UnitFormDialog({
               <span className="text-sm text-muted-foreground">/ 1000</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {t("currentTotal")}: {currentPermilageTotal + Number(formData.permilage)}‰
+              {t("currentTotal")}: {currentPermilageTotal + (parseFloat(formData.permilage) || 0)}‰
             </p>
             {permilageWarning && (
               <p className="text-xs text-amber-600 mt-1">{permilageWarning}</p>
@@ -247,22 +260,27 @@ export default function UnitFormDialog({
             </div>
           </div>
 
-          {/* Owner (optional for now) */}
+          {/* Owner */}
           <div>
-            <label htmlFor="owner" className="block text-sm font-medium mb-1.5">
+            <label className="block text-sm font-medium mb-1.5">
               {t("fields.owner")}
             </label>
-            <Input
-              id="owner"
-              name="owner"
-              value={formData.currentOwnerId}
-              onChange={(e) => handleChange("currentOwnerId", e.target.value)}
-              placeholder={t("placeholders.owner")}
-              type="text"
-            />
-            <p className="text-xs text-muted-foreground mt-1">
-              {t("ownerNote")}
-            </p>
+            <Select
+              value={formData.currentOwnerId || "none"}
+              onValueChange={(v) => handleChange("currentOwnerId", v === "none" ? "" : v)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder={t("placeholders.owner")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">— {t("placeholders.owner")} —</SelectItem>
+                {availableUsers.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name || u.email}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </form>
 

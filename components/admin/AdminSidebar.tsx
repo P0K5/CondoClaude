@@ -47,7 +47,7 @@ const NAV_SECTIONS: NavSection[] = [
     sectionKey: "financial",
     labelKey: "financial",
     items: [
-      { key: "fees", href: "/admin/fees", icon: Receipt, labelKey: "fees" },
+      { key: "fees", href: "/financial/fees", icon: Receipt, labelKey: "fees" },
       {
         key: "payments",
         href: "/admin/payments",
@@ -74,13 +74,13 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       {
         key: "units",
-        href: "/admin/units",
+        href: "/units",
         icon: Building2,
         labelKey: "units",
       },
       {
         key: "owners",
-        href: "/admin/owners",
+        href: "/owners",
         icon: Users,
         labelKey: "owners",
       },

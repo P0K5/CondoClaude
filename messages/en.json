@@ -318,7 +318,10 @@
     "actions": {
       "view": "View",
       "edit": "Edit",
-      "deactivate": "Deactivate"
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "deactivateConfirm": "Are you sure you want to deactivate this unit? It will no longer appear as active.",
+      "activateConfirm": "Are you sure you want to reactivate this unit?"
     },
     "form": {
       "dialogTitle": {

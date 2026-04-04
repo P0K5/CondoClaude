@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,11 +20,21 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FilterBar, type FilterDefinition } from '@/components/common/FilterBar';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PermilageBar } from '@/components/units/permilage-bar';
 import UnitFormDialog from '@/components/units/unit-form-dialog';
 import { Building2, Home, Store, Car, Package, MoreVertical } from 'lucide-react';
 import type { PaginatedUnits, UnitWithOwner, PermilageTotal } from '@/services/unit.service';
+import type { UserWithUnits } from '@/services/user.service';
+import { toggleUnitActiveAction } from './actions';
 import type { UnitType } from '@prisma/client';
 
 interface UnitsClientProps {
@@ -32,6 +42,7 @@ interface UnitsClientProps {
   permilage: PermilageTotal | null;
   currentPage: number;
   condominiumId: string;
+  availableUsers: UserWithUnits[];
   searchParams: {
     search: string;
     type: string;
@@ -63,13 +74,17 @@ export function UnitsClient({
   permilage,
   currentPage,
   condominiumId,
+  availableUsers,
   searchParams,
 }: UnitsClientProps) {
   const t = useTranslations('units');
   const tCommon = useTranslations('common');
   const router = useRouter();
+  const locale = useLocale();
   const params = useSearchParams();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [editUnit, setEditUnit] = useState<UnitWithOwner | null>(null);
+  const [confirmToggleUnit, setConfirmToggleUnit] = useState<UnitWithOwner | null>(null);
 
   if (!data) {
     return (
@@ -168,8 +183,64 @@ export function UnitsClient({
         onOpenChange={setAddDialogOpen}
         mode="create"
         condominiumId={condominiumId}
+        availableUsers={availableUsers}
         currentPermilageTotal={permilage?.total ?? 0}
       />
+
+      {/* Edit Unit Dialog */}
+      {editUnit && (
+        <UnitFormDialog
+          open={!!editUnit}
+          onOpenChange={(open) => { if (!open) setEditUnit(null); }}
+          mode="edit"
+          unit={{
+            id: editUnit.id,
+            identifier: editUnit.identifier,
+            type: editUnit.type,
+            floor: editUnit.floor,
+            permilage: Number(editUnit.permilage),
+            area: editUnit.area ? Number(editUnit.area) : null,
+            currentOwnerId: editUnit.currentOwnerId,
+            condominiumId,
+          }}
+          condominiumId={condominiumId}
+          availableUsers={availableUsers}
+          currentPermilageTotal={(permilage?.total ?? 0) - Number(editUnit.permilage)}
+        />
+      )}
+
+      {/* Deactivate/Activate confirmation dialog */}
+      {confirmToggleUnit && (
+        <Dialog open onOpenChange={(open) => { if (!open) setConfirmToggleUnit(null); }}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>
+                {confirmToggleUnit.isActive ? t('actions.deactivate') : t('actions.activate')} {confirmToggleUnit.identifier}
+              </DialogTitle>
+              <DialogDescription>
+                {confirmToggleUnit.isActive
+                  ? t('actions.deactivateConfirm')
+                  : t('actions.activateConfirm')}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirmToggleUnit(null)}>
+                {t('form.cancel')}
+              </Button>
+              <Button
+                variant={confirmToggleUnit.isActive ? "destructive" : "default"}
+                onClick={async () => {
+                  await toggleUnitActiveAction(confirmToggleUnit.id, confirmToggleUnit.isActive);
+                  setConfirmToggleUnit(null);
+                  router.refresh();
+                }}
+              >
+                {confirmToggleUnit.isActive ? t('actions.deactivate') : t('actions.activate')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Content */}
       {data.units.length === 0 ? (
@@ -212,7 +283,7 @@ export function UnitsClient({
                   <TableRow
                     key={unit.id}
                     className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => router.push(`/units/${unit.id}`)}
+                    onClick={() => router.push(`/${locale}/units/${unit.id}`)}
                   >
                     <TableCell className="font-medium">{unit.identifier}</TableCell>
                     <TableCell>
@@ -246,15 +317,20 @@ export function UnitsClient({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
-                            onClick={() => router.push(`/units/${unit.id}`)}
+                            onClick={() => router.push(`/${locale}/units/${unit.id}`)}
                           >
                             {t('actions.view')}
                           </DropdownMenuItem>
-                          <DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => setEditUnit(unit)}
+                          >
                             {t('actions.edit')}
                           </DropdownMenuItem>
-                          <DropdownMenuItem className="text-status-danger">
-                            {t('actions.deactivate')}
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => setConfirmToggleUnit(unit)}
+                          >
+                            {unit.isActive ? t('actions.deactivate') : t('actions.activate')}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

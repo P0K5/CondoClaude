@@ -46,37 +46,49 @@ export default auth(function middleware(req) {
   const { pathname } = req.nextUrl;
   const token = req.auth;
 
-  if (isPublicPath(pathname)) {
-    if (!pathname.startsWith("/api/")) {
+  // NextAuth redirects to /auth/... without locale prefix (e.g. /auth/verify after email submit).
+  // Explicitly redirect to the localized path so Next.js can find the page.
+  if (pathname.startsWith("/auth/") && !pathname.match(/^\/[a-z]{2}\/auth/)) {
+    const localeCookie = req.cookies.get("NEXT_LOCALE")?.value;
+    const locale =
+      localeCookie && (routing.locales as readonly string[]).includes(localeCookie)
+        ? localeCookie
+        : routing.defaultLocale;
+    const target = new URL(`/${locale}${pathname}${req.nextUrl.search}`, req.url);
+    return NextResponse.redirect(target);
+  }
+
+  // Always run intlMiddleware for non-API paths to handle locale extraction and translation loading
+  if (!isApiPath(pathname)) {
+    // Check auth AFTER intlMiddleware sets up i18n
+    if (isPublicPath(pathname)) {
       return intlMiddleware(req as unknown as NextRequest);
     }
-    return NextResponse.next();
-  }
 
-  if (isApiPath(pathname)) {
+    const locale = extractLocale(pathname);
+
     if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.redirect(getLocalizedSignInUrl(req as unknown as NextRequest, locale));
     }
-    return NextResponse.next();
+
+    const role = (token.user as { role?: UserRole } | undefined)?.role;
+
+    if (isAdminPath(pathname) && role !== "ADMIN") {
+      return NextResponse.redirect(new URL(`/${locale}/auth/error?error=AccessDenied`, req.url));
+    }
+
+    if (isPortalPath(pathname) && role !== "OWNER" && role !== "TENANT" && role !== "ADMIN") {
+      return NextResponse.redirect(new URL(`/${locale}/auth/error?error=AccessDenied`, req.url));
+    }
+
+    return intlMiddleware(req as unknown as NextRequest);
   }
 
-  const locale = extractLocale(pathname);
-
+  // API path handling
   if (!token) {
-    return NextResponse.redirect(getLocalizedSignInUrl(req as unknown as NextRequest, locale));
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
-  const role = (token.user as { role?: UserRole } | undefined)?.role;
-
-  if (isAdminPath(pathname) && role !== "ADMIN") {
-    return NextResponse.redirect(new URL(`/${locale}/auth/error?error=AccessDenied`, req.url));
-  }
-
-  if (isPortalPath(pathname) && role !== "OWNER" && role !== "TENANT" && role !== "ADMIN") {
-    return NextResponse.redirect(new URL(`/${locale}/auth/error?error=AccessDenied`, req.url));
-  }
-
-  return intlMiddleware(req as unknown as NextRequest);
+  return NextResponse.next();
 }) as (req: NextRequest) => Response | Promise<Response>;
 
 export const config = {

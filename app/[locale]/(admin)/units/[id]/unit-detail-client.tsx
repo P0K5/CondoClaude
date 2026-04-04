@@ -411,6 +411,7 @@ export function UnitDetailClient({
           condominiumId: unit.condominiumId,
         }}
         condominiumId={unit.condominiumId}
+        availableUsers={availableUsers}
         currentPermilageTotal={Number(unit.permilage)}
       />
 

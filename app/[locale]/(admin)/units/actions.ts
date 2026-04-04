@@ -126,6 +126,21 @@ export async function deactivateUnitAction(
   }
 }
 
+export async function toggleUnitActiveAction(
+  id: string,
+  currentlyActive: boolean,
+): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    await prisma.unit.update({ where: { id }, data: { isActive: !currentlyActive } });
+    revalidatePath('/units');
+    return { success: true, data: undefined };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
 // ---------------------------------------------------------------------------
 // assignOwnerAction
 // ---------------------------------------------------------------------------

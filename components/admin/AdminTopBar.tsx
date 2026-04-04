@@ -120,16 +120,12 @@ export function AdminTopBar({
               {t("common.profile")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <form action={signOutAction}>
-                <button
-                  type="submit"
-                  className="flex w-full items-center text-destructive focus:text-destructive"
-                >
-                  <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
-                  {t("common.logout")}
-                </button>
-              </form>
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive cursor-pointer"
+              onSelect={() => signOutAction()}
+            >
+              <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t("common.logout")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -318,7 +318,10 @@
     "actions": {
       "view": "Ver",
       "edit": "Editar",
-      "deactivate": "Desativar"
+      "deactivate": "Desativar",
+      "activate": "Ativar",
+      "deactivateConfirm": "Tem a certeza que pretende desativar esta fração? Deixará de aparecer como ativa.",
+      "activateConfirm": "Tem a certeza que pretende reativar esta fração?"
     },
     "form": {
       "dialogTitle": {

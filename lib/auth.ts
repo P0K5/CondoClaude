@@ -10,9 +10,9 @@ const authConfig: NextAuthConfig = {
   adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" },
   pages: {
-    signIn: "/pt/auth/signin",
-    error: "/pt/auth/error",
-    verifyRequest: "/pt/auth/verify",
+    signIn: "/auth/signin",
+    error: "/auth/error",
+    verifyRequest: "/auth/verify",
   },
   providers: [
     {
@@ -47,7 +47,13 @@ const authConfig: NextAuthConfig = {
           token.condominiumId = dbUser.condominiumId ?? undefined;
           if (dbUser.name) token.name = dbUser.name;
           if (trigger === "signIn") {
-            await prisma.user.update({ where: { id: dbUser.id }, data: { lastLoginAt: new Date() } });
+            await prisma.user.update({
+              where: { id: dbUser.id },
+              data: {
+                lastLoginAt: new Date(),
+                ...(dbUser.isActive === false ? { isActive: true } : {}),
+              },
+            });
           }
         }
       }

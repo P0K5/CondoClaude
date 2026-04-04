@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { UnitsClient } from './units-client';
 import { getUnits, getPermilageTotal } from '@/services/unit.service';
 import type { UnitFilter } from '@/services/unit.service';
+import { getUsers } from '@/services/user.service';
 import { prisma } from '@/lib/prisma';
 import type { UnitType } from '@prisma/client';
 
@@ -55,19 +56,19 @@ export default async function UnitsPage({ params, searchParams }: UnitsPageProps
 
   let data;
   let permilage;
+  let usersData;
 
   try {
-    [data, permilage] = await Promise.all([
-      getUnits(prisma, condominiumId, filters, {
-        page,
-        pageSize: 20,
-      }),
+    [data, permilage, usersData] = await Promise.all([
+      getUnits(prisma, condominiumId, filters, { page, pageSize: 20 }),
       getPermilageTotal(prisma, condominiumId),
+      getUsers(prisma, condominiumId, {}, { page: 1, pageSize: 100 }),
     ]);
   } catch (error) {
     console.error('Failed to load units:', error);
     data = null;
     permilage = null;
+    usersData = null;
   }
 
   return (
@@ -81,6 +82,7 @@ export default async function UnitsPage({ params, searchParams }: UnitsPageProps
         permilage={permilage}
         currentPage={page}
         condominiumId={condominiumId}
+        availableUsers={usersData?.users ?? []}
         searchParams={{
           search,
           type: typeFilter,
