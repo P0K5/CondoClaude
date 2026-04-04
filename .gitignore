@@ -28,6 +28,11 @@ prisma/*.db-journal
 # Testing
 coverage/
 
+# Playwright
+/playwright-report/
+/test-results/
+/e2e/fixtures/.auth/
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
