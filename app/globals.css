@@ -57,6 +57,10 @@
   --color-ring: hsl(var(--ring));
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));

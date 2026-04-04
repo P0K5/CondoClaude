@@ -3,6 +3,7 @@
 import * as React from "react";
 import { UnitType } from "@prisma/client";
 import { CheckCircle, AlertCircle, XCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
 
@@ -23,6 +24,8 @@ interface PermilageBarProps {
  * Shows warnings when total permilage doesn't equal 1000
  */
 export function PermilageBar({ units, className }: PermilageBarProps) {
+  const t = useTranslations("units.typeLabels");
+
   // Calculate total permilage
   const totalPermilage = units.reduce((sum, unit) => sum + unit.permilage, 0);
   const unassignedPermilage = Math.max(0, 1000 - totalPermilage);
@@ -120,14 +123,14 @@ export function PermilageBar({ units, className }: PermilageBarProps) {
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-primary" />Apartment</span>
-        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-status-success" />Shop</span>
-        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-muted border border-border" />Garage</span>
-        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-status-warning" />Storage</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-primary" />{t("APARTMENT")}</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-status-success" />{t("SHOP")}</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-muted border border-border" />{t("GARAGE")}</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm bg-status-warning" />{t("STORAGE")}</span>
         {unassignedPermilage > 0 && (
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 rounded-sm border border-border" style={{ backgroundImage: "repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(128,128,128,0.3) 3px, rgba(128,128,128,0.3) 6px)" }} />
-            Unassigned
+            {t("UNASSIGNED")}
           </span>
         )}
       </div>

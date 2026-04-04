@@ -101,6 +101,7 @@ export async function inviteUserAction(
 
 const updateSchema = userUpdateSchema.pick({
   name: true,
+  email: true,
   phone: true,
   nif: true,
   role: true,
@@ -140,6 +141,24 @@ export async function deactivateUserAction(
   try {
     await requireAdmin();
     await deactivateUser(prisma, id);
+    revalidatePath('/owners');
+    return { success: true, data: undefined };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// activateUserAction
+// ---------------------------------------------------------------------------
+
+export async function activateUserAction(
+  id: string,
+): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    await prisma.user.update({ where: { id }, data: { isActive: true } });
     revalidatePath('/owners');
     return { success: true, data: undefined };
   } catch (err) {

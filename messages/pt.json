@@ -283,7 +283,8 @@
       "APARTMENT": "Apartamento",
       "SHOP": "Comércio",
       "GARAGE": "Garagem",
-      "STORAGE": "Arrecadação"
+      "STORAGE": "Arrecadação",
+      "UNASSIGNED": "Por atribuir"
     },
     "listing": {
       "title": "Frações",
@@ -533,7 +534,31 @@
       "view": "Ver",
       "edit": "Editar",
       "changeRole": "Alterar Função",
-      "deactivate": "Desativar"
+      "deactivate": "Desativar",
+      "activate": "Ativar"
+    },
+    "editDialog": {
+      "title": "Editar Utilizador",
+      "submitButton": "Guardar Alterações",
+      "submitting": "A guardar..."
+    },
+    "changeRoleDialog": {
+      "title": "Alterar Função",
+      "description": "Selecione uma nova função para {name}.",
+      "submitButton": "Alterar Função",
+      "submitting": "A alterar..."
+    },
+    "deactivateConfirm": {
+      "title": "Desativar Utilizador",
+      "description": "{name} perderá o acesso ao sistema.",
+      "confirm": "Desativar",
+      "cancel": "Cancelar"
+    },
+    "activateConfirm": {
+      "title": "Ativar Utilizador",
+      "description": "{name} recuperará o acesso ao sistema.",
+      "confirm": "Ativar",
+      "cancel": "Cancelar"
     },
     "error": "Falha ao carregar proprietários. Tente novamente.",
     "inviteDialog": {

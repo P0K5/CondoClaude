@@ -283,7 +283,8 @@
       "APARTMENT": "Apartment",
       "SHOP": "Shop",
       "GARAGE": "Garage",
-      "STORAGE": "Storage"
+      "STORAGE": "Storage",
+      "UNASSIGNED": "Unassigned"
     },
     "listing": {
       "title": "Units",
@@ -533,7 +534,31 @@
       "view": "View",
       "edit": "Edit",
       "changeRole": "Change Role",
-      "deactivate": "Deactivate"
+      "deactivate": "Deactivate",
+      "activate": "Activate"
+    },
+    "editDialog": {
+      "title": "Edit User",
+      "submitButton": "Save Changes",
+      "submitting": "Saving..."
+    },
+    "changeRoleDialog": {
+      "title": "Change Role",
+      "description": "Select a new role for {name}.",
+      "submitButton": "Change Role",
+      "submitting": "Changing..."
+    },
+    "deactivateConfirm": {
+      "title": "Deactivate User",
+      "description": "{name} will lose access to the system.",
+      "confirm": "Deactivate",
+      "cancel": "Cancel"
+    },
+    "activateConfirm": {
+      "title": "Activate User",
+      "description": "{name} will regain access to the system.",
+      "confirm": "Activate",
+      "cancel": "Cancel"
     },
     "error": "Failed to load owners. Please try again.",
     "inviteDialog": {

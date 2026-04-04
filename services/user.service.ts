@@ -41,6 +41,7 @@ export interface InviteUserData {
 
 export interface UpdateUserData {
   name?: string;
+  email?: string;
   phone?: string | null;
   nif?: string | null;
   role?: UserRole;
@@ -194,6 +195,7 @@ export async function updateUser(
     where: { id },
     data: {
       ...(data.name !== undefined && { name: data.name }),
+      ...(data.email !== undefined && { email: data.email }),
       ...(data.phone !== undefined && { phone: data.phone }),
       ...(data.nif !== undefined && { nif: data.nif }),
       ...(data.role !== undefined && { role: data.role }),

@@ -1,18 +1,22 @@
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Building2, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 
 interface AuthErrorPageProps {
+  params: Promise<{ locale: string }>;
   searchParams: Promise<{ error?: string }>;
 }
 
 export default async function AuthErrorPage({
+  params,
   searchParams,
 }: AuthErrorPageProps) {
-  const params = await searchParams;
-  const error = params.error ?? "Default";
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const resolvedSearch = await searchParams;
+  const error = resolvedSearch.error ?? "Default";
 
   const t = await getTranslations("auth");
 

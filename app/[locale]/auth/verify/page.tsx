@@ -1,9 +1,15 @@
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Building2, Mail } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 
-export default async function VerifyPage() {
+interface VerifyPageProps {
+  params: Promise<{ locale: string }>;
+}
+
+export default async function VerifyPage({ params }: VerifyPageProps) {
+  const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations("auth");
 
   return (
