@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -82,6 +82,8 @@ export function UnitsClient({
   const router = useRouter();
   const locale = useLocale();
   const params = useSearchParams();
+  const [searchInput, setSearchInput] = useState(searchParams.search || '');
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editUnit, setEditUnit] = useState<UnitWithOwner | null>(null);
   const [confirmToggleUnit, setConfirmToggleUnit] = useState<UnitWithOwner | null>(null);
@@ -95,29 +97,26 @@ export function UnitsClient({
   }
 
   const handleSearchChange = (value: string) => {
-    const newParams = new URLSearchParams(params);
-    if (value) {
-      newParams.set('search', value);
-    } else {
-      newParams.delete('search');
-    }
-    newParams.set('page', '1');
-    router.push(`/units?${newParams.toString()}`);
+    setSearchInput(value);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      const newParams = new URLSearchParams(params);
+      if (value) newParams.set('search', value); else newParams.delete('search');
+      newParams.set('page', '1');
+      router.push(`/${locale}/units?${newParams.toString()}`);
+    }, 350);
   };
 
   const handleFilterChange = (filterId: string, value: string) => {
     const newParams = new URLSearchParams(params);
-    if (value && value !== 'all') {
-      newParams.set(filterId, value);
-    } else {
-      newParams.delete(filterId);
-    }
+    if (value && value !== 'all') newParams.set(filterId, value); else newParams.delete(filterId);
     newParams.set('page', '1');
-    router.push(`/units?${newParams.toString()}`);
+    router.push(`/${locale}/units?${newParams.toString()}`);
   };
 
   const handleReset = () => {
-    router.push('/units');
+    setSearchInput('');
+    router.push(`/${locale}/units`);
   };
 
   const filters: FilterDefinition[] = [
@@ -171,7 +170,7 @@ export function UnitsClient({
         filters={filters}
         values={filterValues}
         onFilterChange={handleFilterChange}
-        searchValue={searchParams.search}
+        searchValue={searchInput}
         onSearchChange={handleSearchChange}
         onReset={handleReset}
         searchPlaceholder={t('filters.searchPlaceholder')}

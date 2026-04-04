@@ -10,19 +10,21 @@ import { prisma } from '@/lib/prisma';
 import type { UnitType } from '@prisma/client';
 
 interface UnitsPageProps {
-  params: {
-    locale: string;
-  };
-  searchParams: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{
     page?: string;
     search?: string;
     type?: string;
     status?: string;
-  };
+  }>;
 }
 
 export default async function UnitsPage({ params, searchParams }: UnitsPageProps) {
-  const session = await getServerSession();
+  const [{ locale }, resolvedSearch, session] = await Promise.all([
+    params,
+    searchParams,
+    getServerSession(),
+  ]);
   const t = await getTranslations('units');
 
   if (!session?.user?.condominiumId) {
@@ -30,10 +32,10 @@ export default async function UnitsPage({ params, searchParams }: UnitsPageProps
   }
 
   const condominiumId = session.user.condominiumId;
-  const page = parseInt(searchParams.page || '1', 10);
-  const search = searchParams.search || '';
-  const typeFilter = searchParams.type || '';
-  const statusFilter = searchParams.status || '';
+  const page = parseInt(resolvedSearch.page || '1', 10);
+  const search = resolvedSearch.search || '';
+  const typeFilter = resolvedSearch.type || '';
+  const statusFilter = resolvedSearch.status || '';
 
   // Build filters
   const filters: UnitFilter = {};

@@ -9,19 +9,21 @@ import { prisma } from '@/lib/prisma';
 import type { UserRole } from '@prisma/client';
 
 interface OwnersPageProps {
-  params: {
-    locale: string;
-  };
-  searchParams: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{
     page?: string;
     search?: string;
     role?: string;
     status?: string;
-  };
+  }>;
 }
 
 export default async function OwnersPage({ params, searchParams }: OwnersPageProps) {
-  const session = await getServerSession();
+  const [{ locale }, resolvedSearch, session] = await Promise.all([
+    params,
+    searchParams,
+    getServerSession(),
+  ]);
   const t = await getTranslations('owners');
 
   if (!session?.user?.condominiumId) {
@@ -29,10 +31,10 @@ export default async function OwnersPage({ params, searchParams }: OwnersPagePro
   }
 
   const condominiumId = session.user.condominiumId;
-  const page = parseInt(searchParams.page || '1', 10);
-  const search = searchParams.search || '';
-  const roleFilter = searchParams.role || '';
-  const statusFilter = searchParams.status || '';
+  const page = parseInt(resolvedSearch.page || '1', 10);
+  const search = resolvedSearch.search || '';
+  const roleFilter = resolvedSearch.role || '';
+  const statusFilter = resolvedSearch.status || '';
 
   // Build filters
   const filters: any = {};

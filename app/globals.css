@@ -58,7 +58,18 @@
 }
 
 html {
+  /* Reserve scrollbar gutter so its appearance/disappearance never shifts layout */
   scrollbar-gutter: stable;
+}
+
+/* Radix injects `body[data-scroll-locked] { margin-right: Xpx !important }` to compensate
+   for the removed scrollbar. Since scrollbar-gutter: stable already reserves that space,
+   the compensation is wrong and causes content to shift left.
+   `html body[...]` has higher specificity (0,1,2) than Radix's `body[...]` (0,1,1),
+   so this wins even against !important rules of equal or lower specificity. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
 }
 
 body {

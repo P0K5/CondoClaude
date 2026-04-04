@@ -530,6 +530,10 @@
       "title": "Nenhum proprietário ainda",
       "description": "Convide o seu primeiro proprietário para começar"
     },
+    "noResults": {
+      "title": "Sem resultados",
+      "description": "Nenhum proprietário corresponde à sua pesquisa ou filtros."
+    },
     "actions": {
       "view": "Ver",
       "edit": "Editar",

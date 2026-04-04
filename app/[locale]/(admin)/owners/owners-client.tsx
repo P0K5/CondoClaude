@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -95,6 +95,10 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
   const router = useRouter();
   const params = useSearchParams();
 
+  // Local search state — input is controlled locally, navigation is debounced
+  const [searchInput, setSearchInput] = useState(searchParams.search || '');
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Dialog state
   const [editUser, setEditUser] = useState<UserWithUnits | null>(null);
   const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', nif: '' });
@@ -120,10 +124,14 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
 
   // --- Navigation handlers ---
   const handleSearchChange = (value: string) => {
-    const newParams = new URLSearchParams(params);
-    if (value) newParams.set('search', value); else newParams.delete('search');
-    newParams.set('page', '1');
-    router.push(`/${locale}/owners?${newParams.toString()}`);
+    setSearchInput(value);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      const newParams = new URLSearchParams(params);
+      if (value) newParams.set('search', value); else newParams.delete('search');
+      newParams.set('page', '1');
+      router.push(`/${locale}/owners?${newParams.toString()}`);
+    }, 350);
   };
 
   const handleFilterChange = (filterId: string, value: string) => {
@@ -133,7 +141,10 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
     router.push(`/${locale}/owners?${newParams.toString()}`);
   };
 
-  const handleReset = () => router.push(`/${locale}/owners`);
+  const handleReset = () => {
+    setSearchInput('');
+    router.push(`/${locale}/owners`);
+  };
 
   // --- Edit dialog ---
   function openEdit(user: UserWithUnits) {
@@ -243,7 +254,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
         filters={filters}
         values={filterValues}
         onFilterChange={handleFilterChange}
-        searchValue={searchParams.search}
+        searchValue={searchInput}
         onSearchChange={handleSearchChange}
         onReset={handleReset}
         searchPlaceholder={t('filters.searchPlaceholder')}
@@ -252,12 +263,20 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
       {/* Content */}
       {data.users.length === 0 ? (
         <div className="flex-1 flex items-center justify-center">
-          <EmptyState
-            icon={<Users size={48} />}
-            title={t('empty.title')}
-            description={t('empty.description')}
-            action={{ label: t('inviteButton'), onClick: () => {} }}
-          />
+          {searchInput || searchParams.role || searchParams.status ? (
+            <EmptyState
+              icon={<Users size={48} />}
+              title={t('noResults.title')}
+              description={t('noResults.description')}
+            />
+          ) : (
+            <EmptyState
+              icon={<Users size={48} />}
+              title={t('empty.title')}
+              description={t('empty.description')}
+              action={{ label: t('inviteButton'), onClick: () => {} }}
+            />
+          )}
         </div>
       ) : (
         <>
@@ -301,7 +320,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
                       </TableCell>
                       <TableCell>
                         <Badge variant={getStatusBadgeVariant(userStatus)}>
-                          {t(`statusBadges.${userStatus.toLowerCase()}`)}
+                          {t(`statusBadges.${userStatus === 'Deactivated' ? 'inactive' : userStatus.toLowerCase()}`)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">

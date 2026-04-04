@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useState, useRef } from 'react';
+import { useTranslations, useLocale } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -75,8 +75,11 @@ export function FeesClient({
 }: FeesClientProps) {
   const t = useTranslations('fees');
   const tCommon = useTranslations('common');
+  const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
+  const [searchInput, setSearchInput] = useState(searchParams.search || '');
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   if (!data) {
     return (
@@ -87,29 +90,26 @@ export function FeesClient({
   }
 
   const handleSearchChange = (value: string) => {
-    const newParams = new URLSearchParams(params);
-    if (value) {
-      newParams.set('search', value);
-    } else {
-      newParams.delete('search');
-    }
-    newParams.set('page', '1');
-    router.push(`/financial/fees?${newParams.toString()}`);
+    setSearchInput(value);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      const newParams = new URLSearchParams(params);
+      if (value) newParams.set('search', value); else newParams.delete('search');
+      newParams.set('page', '1');
+      router.push(`/${locale}/financial/fees?${newParams.toString()}`);
+    }, 350);
   };
 
   const handleFilterChange = (filterId: string, value: string) => {
     const newParams = new URLSearchParams(params);
-    if (value && value !== 'all') {
-      newParams.set(filterId, value);
-    } else {
-      newParams.delete(filterId);
-    }
+    if (value && value !== 'all') newParams.set(filterId, value); else newParams.delete(filterId);
     newParams.set('page', '1');
-    router.push(`/financial/fees?${newParams.toString()}`);
+    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
   };
 
   const handleReset = () => {
-    router.push('/financial/fees');
+    setSearchInput('');
+    router.push(`/${locale}/financial/fees`);
   };
 
   const filters: FilterDefinition[] = [
@@ -160,7 +160,7 @@ export function FeesClient({
         filters={filters}
         values={filterValues}
         onFilterChange={handleFilterChange}
-        searchValue={searchParams.search}
+        searchValue={searchInput}
         onSearchChange={handleSearchChange}
         onReset={handleReset}
         searchPlaceholder={t('filters.searchPlaceholder')}
@@ -175,7 +175,7 @@ export function FeesClient({
             description={t('listing.empty.description')}
             action={{
               label: t('listing.createButton'),
-              onClick: () => router.push('/financial/fees/new'),
+              onClick: () => router.push(`/${locale}/financial/fees/new`),
             }}
           />
         </div>
@@ -200,7 +200,7 @@ export function FeesClient({
                   <TableRow
                     key={quota.id}
                     className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => router.push(`/financial/fees/${quota.id}`)}
+                    onClick={() => router.push(`/${locale}/financial/fees/${quota.id}`)}
                   >
                     <TableCell className="font-medium">{quota.description}</TableCell>
                     <TableCell>
@@ -239,7 +239,7 @@ export function FeesClient({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
-                            onClick={() => router.push(`/financial/fees/${quota.id}`)}
+                            onClick={() => router.push(`/${locale}/financial/fees/${quota.id}`)}
                           >
                             {t('actions.view')}
                           </DropdownMenuItem>
@@ -273,7 +273,7 @@ export function FeesClient({
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
                     newParams.set('page', String(data.page - 1));
-                    router.push(`/financial/fees?${newParams.toString()}`);
+                    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
                   }}
                 >
                   {tCommon('pagination.previous')}
@@ -285,7 +285,7 @@ export function FeesClient({
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
                     newParams.set('page', String(data.page + 1));
-                    router.push(`/financial/fees?${newParams.toString()}`);
+                    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
                   }}
                 >
                   {tCommon('pagination.next')}

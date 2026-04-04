@@ -530,6 +530,10 @@
       "title": "No owners yet",
       "description": "Invite your first owner to get started"
     },
+    "noResults": {
+      "title": "No results found",
+      "description": "No owners match your current search or filters."
+    },
     "actions": {
       "view": "View",
       "edit": "Edit",
