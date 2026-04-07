@@ -47,6 +47,7 @@ export function AdminBreadcrumb() {
   }
 
   return (
+    <div className="border-b border-border bg-background px-6 py-3">
     <Breadcrumb>
       <BreadcrumbList>
         {segments.map((segment, index) => {
@@ -73,5 +74,6 @@ export function AdminBreadcrumb() {
         })}
       </BreadcrumbList>
     </Breadcrumb>
+    </div>
   );
 }

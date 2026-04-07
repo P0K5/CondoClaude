@@ -9,6 +9,7 @@ import {
   createUnit,
   updateUnit,
   deactivateUnit,
+  deleteUnit,
   assignOwner,
   changeOwner,
 } from '@/services/unit.service';
@@ -142,6 +143,24 @@ export async function toggleUnitActiveAction(
 }
 
 // ---------------------------------------------------------------------------
+// deleteUnitAction
+// ---------------------------------------------------------------------------
+
+export async function deleteUnitAction(
+  id: string,
+): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    await deleteUnit(prisma, id);
+    revalidatePath('/units');
+    return { success: true, data: undefined };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // assignOwnerAction
 // ---------------------------------------------------------------------------
 
@@ -166,7 +185,7 @@ export async function assignOwnerAction(
       prisma,
       parsed.data.unitId,
       parsed.data.ownerId,
-      caller.id ?? caller.email ?? 'unknown',
+      caller.name ?? caller.email ?? 'unknown',
     );
 
     revalidatePath('/units');
@@ -202,7 +221,7 @@ export async function changeOwnerAction(
       prisma,
       parsed.data.unitId,
       parsed.data.newOwnerId,
-      caller.id ?? caller.email ?? 'unknown',
+      caller.name ?? caller.email ?? 'unknown',
     );
 
     revalidatePath('/units');

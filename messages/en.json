@@ -294,6 +294,10 @@
       "empty": {
         "title": "No units yet",
         "description": "Add your first unit to get started"
+      },
+      "noResults": {
+        "title": "No results found",
+        "description": "No units match your current search or filters."
       }
     },
     "table": {
@@ -320,9 +324,11 @@
       "view": "View",
       "edit": "Edit",
       "deactivate": "Deactivate",
-      "activate": "Activate",
+      "activate": "Reactivate",
+      "delete": "Delete",
       "deactivateConfirm": "Are you sure you want to deactivate this unit? It will no longer appear as active.",
-      "activateConfirm": "Are you sure you want to reactivate this unit?"
+      "activateConfirm": "Are you sure you want to reactivate this unit?",
+      "deleteConfirm": "Are you sure you want to permanently delete unit {identifier}? This action cannot be undone."
     },
     "form": {
       "dialogTitle": {
@@ -539,7 +545,8 @@
       "edit": "Edit",
       "changeRole": "Change Role",
       "deactivate": "Deactivate",
-      "activate": "Activate"
+      "activate": "Reactivate",
+      "delete": "Delete"
     },
     "editDialog": {
       "title": "Edit User",
@@ -559,9 +566,15 @@
       "cancel": "Cancel"
     },
     "activateConfirm": {
-      "title": "Activate User",
+      "title": "Reactivate User",
       "description": "{name} will regain access to the system.",
-      "confirm": "Activate",
+      "confirm": "Reactivate",
+      "cancel": "Cancel"
+    },
+    "deleteConfirm": {
+      "title": "Delete User",
+      "description": "Are you sure you want to permanently delete {name}? This action cannot be undone.",
+      "confirm": "Delete",
       "cancel": "Cancel"
     },
     "error": "Failed to load owners. Please try again.",

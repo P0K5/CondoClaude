@@ -17,6 +17,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FilterBar, type FilterDefinition } from '@/components/common/FilterBar';
@@ -34,7 +35,7 @@ import UnitFormDialog from '@/components/units/unit-form-dialog';
 import { Building2, Home, Store, Car, Package, MoreVertical } from 'lucide-react';
 import type { PaginatedUnits, UnitWithOwner, PermilageTotal } from '@/services/unit.service';
 import type { UserWithUnits } from '@/services/user.service';
-import { toggleUnitActiveAction } from './actions';
+import { toggleUnitActiveAction, deleteUnitAction } from './actions';
 import type { UnitType } from '@prisma/client';
 
 interface UnitsClientProps {
@@ -87,6 +88,9 @@ export function UnitsClient({
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editUnit, setEditUnit] = useState<UnitWithOwner | null>(null);
   const [confirmToggleUnit, setConfirmToggleUnit] = useState<UnitWithOwner | null>(null);
+  const [confirmDeleteUnit, setConfirmDeleteUnit] = useState<UnitWithOwner | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   if (!data) {
     return (
@@ -147,21 +151,19 @@ export function UnitsClient({
     status: searchParams.status || 'all',
   };
 
-  // Match type from current page units for accurate coloring when possible
-  const unitTypeMap = new Map<string, UnitType>();
-  data.units.forEach((u) => unitTypeMap.set(u.id, u.type));
-  const permilageBarUnits = permilage?.breakdown.map((b) => ({
-    identifier: b.identifier,
-    type: unitTypeMap.get(b.unitId) ?? ('APARTMENT' as UnitType),
-    permilage: b.permilage,
-  })) ?? [];
+  const TYPE_ORDER: Record<string, number> = { APARTMENT: 0, SHOP: 1, GARAGE: 2, STORAGE: 3 };
+  const permilageBarUnits = permilage?.breakdown
+    .map((b) => ({ identifier: b.identifier, type: b.type, permilage: b.permilage }))
+    .sort((a, b) => (TYPE_ORDER[a.type] ?? 99) - (TYPE_ORDER[b.type] ?? 99)) ?? [];
+
+  const isFiltered = !!(searchInput || searchParams.type || searchParams.status);
 
   return (
     <div className="flex flex-col flex-1 gap-0">
       {/* Permilage Bar */}
       {permilage && permilageBarUnits.length > 0 && (
         <div className="py-4 border-b border-border">
-          <PermilageBar units={permilageBarUnits} />
+          <PermilageBar units={permilageBarUnits} isFiltered={isFiltered} />
         </div>
       )}
 
@@ -241,18 +243,63 @@ export function UnitsClient({
         </Dialog>
       )}
 
+      {/* Delete confirmation dialog */}
+      <Dialog open={!!confirmDeleteUnit} onOpenChange={(open) => { if (!open) setConfirmDeleteUnit(null); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('actions.delete')} {confirmDeleteUnit?.identifier}</DialogTitle>
+            <DialogDescription>
+              {confirmDeleteUnit && t('actions.deleteConfirm', { identifier: confirmDeleteUnit.identifier })}
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDeleteUnit(null)}>
+              {t('form.cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deletePending}
+              onClick={async () => {
+                if (!confirmDeleteUnit) return;
+                setDeletePending(true);
+                setDeleteError(null);
+                const result = await deleteUnitAction(confirmDeleteUnit.id);
+                setDeletePending(false);
+                if (result.success) {
+                  setConfirmDeleteUnit(null);
+                  router.refresh();
+                } else {
+                  setDeleteError(result.error);
+                }
+              }}
+            >
+              {t('actions.delete')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Content */}
       {data.units.length === 0 ? (
         <div className="flex-1 flex items-center justify-center">
-          <EmptyState
-            icon={<Building2 size={48} />}
-            title={t('listing.empty.title')}
-            description={t('listing.empty.description')}
-            action={{
-              label: t('listing.addButton'),
-              onClick: () => setAddDialogOpen(true),
-            }}
-          />
+          {searchInput || searchParams.type || searchParams.status ? (
+            <EmptyState
+              icon={<Building2 size={48} />}
+              title={t('listing.noResults.title')}
+              description={t('listing.noResults.description')}
+            />
+          ) : (
+            <EmptyState
+              icon={<Building2 size={48} />}
+              title={t('listing.empty.title')}
+              description={t('listing.empty.description')}
+              action={{
+                label: t('listing.addButton'),
+                onClick: () => setAddDialogOpen(true),
+              }}
+            />
+          )}
         </div>
       ) : (
         <>
@@ -320,17 +367,30 @@ export function UnitsClient({
                           >
                             {t('actions.view')}
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => setEditUnit(unit)}
-                          >
+                          <DropdownMenuItem onClick={() => setEditUnit(unit)}>
                             {t('actions.edit')}
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={() => setConfirmToggleUnit(unit)}
-                          >
-                            {unit.isActive ? t('actions.deactivate') : t('actions.activate')}
-                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {unit.isActive ? (
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => setConfirmToggleUnit(unit)}
+                            >
+                              {t('actions.deactivate')}
+                            </DropdownMenuItem>
+                          ) : (
+                            <>
+                              <DropdownMenuItem onClick={() => setConfirmToggleUnit(unit)}>
+                                {t('actions.activate')}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => { setDeleteError(null); setConfirmDeleteUnit(unit); }}
+                              >
+                                {t('actions.delete')}
+                              </DropdownMenuItem>
+                            </>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

@@ -294,6 +294,10 @@
       "empty": {
         "title": "Nenhuma fração ainda",
         "description": "Adicione a sua primeira fração para começar"
+      },
+      "noResults": {
+        "title": "Sem resultados",
+        "description": "Nenhuma fração corresponde à sua pesquisa ou filtros."
       }
     },
     "table": {
@@ -320,9 +324,11 @@
       "view": "Ver",
       "edit": "Editar",
       "deactivate": "Desativar",
-      "activate": "Ativar",
+      "activate": "Reativar",
+      "delete": "Eliminar",
       "deactivateConfirm": "Tem a certeza que pretende desativar esta fração? Deixará de aparecer como ativa.",
-      "activateConfirm": "Tem a certeza que pretende reativar esta fração?"
+      "activateConfirm": "Tem a certeza que pretende reativar esta fração?",
+      "deleteConfirm": "Tem a certeza que pretende eliminar permanentemente a fração {identifier}? Esta ação não pode ser desfeita."
     },
     "form": {
       "dialogTitle": {
@@ -539,7 +545,8 @@
       "edit": "Editar",
       "changeRole": "Alterar Função",
       "deactivate": "Desativar",
-      "activate": "Ativar"
+      "activate": "Reativar",
+      "delete": "Eliminar"
     },
     "editDialog": {
       "title": "Editar Utilizador",
@@ -559,9 +566,15 @@
       "cancel": "Cancelar"
     },
     "activateConfirm": {
-      "title": "Ativar Utilizador",
+      "title": "Reativar Utilizador",
       "description": "{name} recuperará o acesso ao sistema.",
-      "confirm": "Ativar",
+      "confirm": "Reativar",
+      "cancel": "Cancelar"
+    },
+    "deleteConfirm": {
+      "title": "Eliminar Utilizador",
+      "description": "Tem a certeza que pretende eliminar permanentemente {name}? Esta ação não pode ser desfeita.",
+      "confirm": "Eliminar",
       "cancel": "Cancelar"
     },
     "error": "Falha ao carregar proprietários. Tente novamente.",

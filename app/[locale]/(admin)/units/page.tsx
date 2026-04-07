@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { UnitsClient } from './units-client';
 import { getUnits, getPermilageTotal } from '@/services/unit.service';
 import type { UnitFilter } from '@/services/unit.service';
-import { getUsers } from '@/services/user.service';
+import { getUsers, serializeUserWithUnits } from '@/services/user.service';
 import { prisma } from '@/lib/prisma';
 import type { UnitType } from '@prisma/client';
 
@@ -63,7 +63,7 @@ export default async function UnitsPage({ params, searchParams }: UnitsPageProps
   try {
     [data, permilage, usersData] = await Promise.all([
       getUnits(prisma, condominiumId, filters, { page, pageSize: 20 }),
-      getPermilageTotal(prisma, condominiumId),
+      getPermilageTotal(prisma, condominiumId, filters),
       getUsers(prisma, condominiumId, {}, { page: 1, pageSize: 100 }),
     ]);
   } catch (error) {
@@ -73,6 +73,20 @@ export default async function UnitsPage({ params, searchParams }: UnitsPageProps
     usersData = null;
   }
 
+  // Prisma Decimal fields can't cross the server→client boundary — convert to numbers.
+  const serializeUnit = (unit: { permilage: unknown; area: unknown; [key: string]: unknown }) => ({
+    ...unit,
+    permilage: Number(unit.permilage),
+    area: unit.area != null ? Number(unit.area) : null,
+  });
+
+  const serializedData = data ? {
+    ...data,
+    units: data.units.map(serializeUnit),
+  } : null;
+
+  const serializedUsers = usersData?.users.map(serializeUserWithUnits) ?? [];
+
   return (
     <div className="flex flex-col h-full">
       <PageHeader
@@ -80,11 +94,11 @@ export default async function UnitsPage({ params, searchParams }: UnitsPageProps
         description={t('listing.description')}
       />
       <UnitsClient
-        data={data}
+        data={serializedData as typeof data}
         permilage={permilage}
         currentPage={page}
         condominiumId={condominiumId}
-        availableUsers={usersData?.users ?? []}
+        availableUsers={serializedUsers as NonNullable<typeof usersData>['users']}
         searchParams={{
           search,
           type: typeFilter,

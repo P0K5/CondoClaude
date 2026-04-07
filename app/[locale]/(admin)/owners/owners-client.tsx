@@ -47,6 +47,7 @@ import {
   updateUserAction,
   deactivateUserAction,
   activateUserAction,
+  deleteUserAction,
   changeRoleAction,
 } from './actions';
 
@@ -113,6 +114,10 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
   const [confirmToggleUser, setConfirmToggleUser] = useState<UserWithUnits | null>(null);
   const [togglePending, setTogglePending] = useState(false);
   const [toggleError, setToggleError] = useState<string | null>(null);
+
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState<UserWithUnits | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   if (!data) {
     return (
@@ -218,6 +223,21 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
     }
   }
 
+  // --- Delete dialog ---
+  async function handleDelete() {
+    if (!confirmDeleteUser) return;
+    setDeletePending(true);
+    setDeleteError(null);
+    const result = await deleteUserAction(confirmDeleteUser.id);
+    setDeletePending(false);
+    if (result.success) {
+      setConfirmDeleteUser(null);
+      router.refresh();
+    } else {
+      setDeleteError(result.error);
+    }
+  }
+
   const filters: FilterDefinition[] = [
     {
       id: 'role',
@@ -308,12 +328,9 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
                         {user.email}
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Badge variant={getRoleBadgeVariant(user.role)}>
-                            {t(`roles.${user.role}`)}
-                          </Badge>
-                          {isPending && <Badge variant="info">{t('statusBadges.invited')}</Badge>}
-                        </div>
+                        <Badge variant={getRoleBadgeVariant(user.role)}>
+                          {t(`roles.${user.role}`)}
+                        </Badge>
                       </TableCell>
                       <TableCell className={isPending ? 'text-muted-foreground' : ''}>
                         {unitIds || '—'}
@@ -335,16 +352,39 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
                             <DropdownMenuItem onSelect={() => openEdit(user)}>
                               {t('actions.edit')}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => openChangeRole(user)}>
-                              {t('actions.changeRole')}
-                            </DropdownMenuItem>
+                            {!isPending && (
+                              <DropdownMenuItem onSelect={() => openChangeRole(user)}>
+                                {t('actions.changeRole')}
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className={isActive ? 'text-destructive' : ''}
-                              onSelect={() => openToggle(user)}
-                            >
-                              {isActive ? t('actions.deactivate') : t('actions.activate')}
-                            </DropdownMenuItem>
+                            {isPending ? (
+                              <DropdownMenuItem
+                                className="text-destructive"
+                                onSelect={() => { setDeleteError(null); setConfirmDeleteUser(user); }}
+                              >
+                                {t('actions.delete')}
+                              </DropdownMenuItem>
+                            ) : isActive ? (
+                              <DropdownMenuItem
+                                className="text-destructive"
+                                onSelect={() => openToggle(user)}
+                              >
+                                {t('actions.deactivate')}
+                              </DropdownMenuItem>
+                            ) : (
+                              <>
+                                <DropdownMenuItem onSelect={() => openToggle(user)}>
+                                  {t('actions.activate')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="text-destructive"
+                                  onSelect={() => { setDeleteError(null); setConfirmDeleteUser(user); }}
+                                >
+                                  {t('actions.delete')}
+                                </DropdownMenuItem>
+                              </>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -393,7 +433,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
 
       {/* Edit Dialog */}
       <Dialog open={!!editUser} onOpenChange={(open) => { if (!open) setEditUser(null); }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{t('editDialog.title')}</DialogTitle>
           </DialogHeader>
@@ -449,11 +489,9 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t('changeRoleDialog.title')}</DialogTitle>
-            {changeRoleUser && (
-              <DialogDescription>
-                {t('changeRoleDialog.description', { name: changeRoleUser.name ?? changeRoleUser.email })}
-              </DialogDescription>
-            )}
+            <DialogDescription>
+              {changeRoleUser && t('changeRoleDialog.description', { name: changeRoleUser.name ?? changeRoleUser.email })}
+            </DialogDescription>
           </DialogHeader>
           <div className="py-2">
             <Select value={newRole} onValueChange={(v) => setNewRole(v as UserRole)}>
@@ -481,6 +519,27 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
       </Dialog>
 
       {/* Deactivate / Activate Confirmation Dialog */}
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!confirmDeleteUser} onOpenChange={(open) => { if (!open) setConfirmDeleteUser(null); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('deleteConfirm.title')}</DialogTitle>
+            <DialogDescription>
+              {confirmDeleteUser && t('deleteConfirm.description', { name: confirmDeleteUser.name ?? confirmDeleteUser.email })}
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDeleteUser(null)}>
+              {t('deleteConfirm.cancel')}
+            </Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deletePending}>
+              {t('deleteConfirm.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {confirmToggleUser && (() => {
         const status = getUserStatus(confirmToggleUser);
         const isActive = status === 'Active';

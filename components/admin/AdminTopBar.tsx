@@ -35,9 +35,6 @@ export function AdminTopBar({
   return (
     <header
       className={cn(
-        // right-scroll-bar-position: react-remove-scroll-bar's class that adjusts right
-        // offset by the scrollbar width when a modal locks scroll — prevents layout shift
-        "right-scroll-bar-position",
         "fixed top-0 right-0 z-20 flex h-14 items-center border-b border-border bg-background px-4 gap-4",
         // Account for sidebar width on different breakpoints
         "left-0 md:left-16 lg:left-16 transition-all duration-300",

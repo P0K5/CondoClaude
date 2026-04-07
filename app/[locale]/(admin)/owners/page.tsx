@@ -4,7 +4,7 @@ import { getServerSession } from '@/lib/auth/session';
 import { PageHeader } from '@/components/common/PageHeader';
 import { OwnersClient } from './owners-client';
 import { InviteUserDialog } from './invite-user-dialog';
-import { getUsers } from '@/services/user.service';
+import { getUsers, serializeUserWithUnits } from '@/services/user.service';
 import { prisma } from '@/lib/prisma';
 import type { UserRole } from '@prisma/client';
 
@@ -50,10 +50,13 @@ export default async function OwnersPage({ params, searchParams }: OwnersPagePro
   if (statusFilter && statusFilter !== 'all') {
     if (statusFilter === 'active') {
       filters.isActive = true;
+    } else if (statusFilter === 'invited') {
+      filters.isActive = false;
+      filters.invitedAtNotNull = true;
     } else if (statusFilter === 'inactive') {
       filters.isActive = false;
+      filters.invitedAtNotNull = false;
     }
-    // For 'invited' status, we don't filter here - we'll handle it client-side
   }
 
   let data;
@@ -75,7 +78,7 @@ export default async function OwnersPage({ params, searchParams }: OwnersPagePro
         actions={<InviteUserDialog condominiumId={condominiumId} />}
       />
       <OwnersClient
-        data={data}
+        data={data ? { ...data, users: data.users.map(serializeUserWithUnits) } : null}
         currentPage={page}
         searchParams={{
           search,

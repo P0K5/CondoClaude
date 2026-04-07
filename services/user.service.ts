@@ -8,6 +8,7 @@ export interface UserFilter {
   search?: string;
   role?: UserRole;
   isActive?: boolean;
+  invitedAtNotNull?: boolean;
 }
 
 export interface PaginationParams {
@@ -57,6 +58,23 @@ export function getUserStatus(user: { isActive: boolean; invitedAt: Date | null 
   return 'Deactivated';
 }
 
+/**
+ * Serialize a UserWithUnits for the server→client boundary.
+ * Converts Decimal fields on nested unit relations to plain numbers.
+ */
+export function serializeUserWithUnits(user: UserWithUnits): UserWithUnits {
+  const serializeUnit = (u: { permilage: unknown; area: unknown; [key: string]: unknown }) => ({
+    ...u,
+    permilage: Number(u.permilage),
+    area: u.area != null ? Number(u.area) : null,
+  });
+  return {
+    ...user,
+    ownedUnits: user.ownedUnits.map(serializeUnit),
+    tenantUnit: user.tenantUnit ? serializeUnit(user.tenantUnit) : null,
+  } as UserWithUnits;
+}
+
 // ---------------------------------------------------------------------------
 // Validation helpers
 // ---------------------------------------------------------------------------
@@ -93,6 +111,10 @@ export async function getUsers(
 
   if (filters.isActive !== undefined) {
     where.isActive = filters.isActive;
+  }
+
+  if (filters.invitedAtNotNull !== undefined) {
+    where.invitedAt = filters.invitedAtNotNull ? { not: null } : null;
   }
 
   if (filters.search) {
@@ -191,6 +213,15 @@ export async function updateUser(
     throw new Error('NIF must be exactly 9 digits.');
   }
 
+  if (data.email) {
+    const conflict = await prisma.user.findFirst({
+      where: { email: { equals: data.email, mode: 'insensitive' }, NOT: { id } },
+    });
+    if (conflict) {
+      throw new Error(`A user with email "${data.email}" already exists.`);
+    }
+  }
+
   const user = await prisma.user.update({
     where: { id },
     data: {
@@ -234,6 +265,28 @@ export async function deactivateUser(
   });
 
   return user as UserWithUnits;
+}
+
+/**
+ * Hard-delete a user record.
+ * Refuses to delete the last active ADMIN in the condominium.
+ */
+export async function deleteUser(
+  prisma: PrismaClient,
+  id: string,
+): Promise<void> {
+  const target = await prisma.user.findUniqueOrThrow({ where: { id } });
+
+  if (target.role === 'ADMIN' && target.isActive) {
+    const adminCount = await prisma.user.count({
+      where: { condominiumId: target.condominiumId, role: 'ADMIN', isActive: true },
+    });
+    if (adminCount <= 1) {
+      throw new Error('Cannot delete the last active administrator.');
+    }
+  }
+
+  await prisma.user.delete({ where: { id } });
 }
 
 /**
