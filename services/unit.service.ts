@@ -336,6 +336,38 @@ export async function assignOwner(
 }
 
 /**
+ * Remove the current owner from a unit, leaving it unassigned.
+ * Records the change in UnitOwnerHistory.
+ * Throws if the unit has no current owner.
+ */
+export async function removeOwner(
+  prisma: PrismaClient,
+  unitId: string,
+  changedBy: string,
+): Promise<UnitWithOwner> {
+  const unit = await prisma.unit.findUniqueOrThrow({ where: { id: unitId } });
+
+  if (unit.currentOwnerId === null) {
+    throw new Error('Unit has no current owner to remove.');
+  }
+
+  const previousOwnerId = unit.currentOwnerId;
+
+  const [updated] = await prisma.$transaction([
+    prisma.unit.update({
+      where: { id: unitId },
+      data: { currentOwnerId: null },
+      include: { currentOwner: true, tenants: true },
+    }),
+    prisma.unitOwnerHistory.create({
+      data: { unitId, previousOwnerId, newOwnerId: null, changedBy },
+    }),
+  ]);
+
+  return updated as UnitWithOwner;
+}
+
+/**
  * Transfer ownership of a unit from its current owner to a new owner.
  * Unlinks the previous owner and records the change in UnitOwnerHistory.
  * Throws if the unit has no current owner — use assignOwner instead.

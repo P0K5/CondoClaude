@@ -139,6 +139,11 @@ export function FeesClient({
     status: searchParams.status || 'all',
   };
 
+  const isFiltered =
+    !!searchParams.search ||
+    (!!searchParams.type && searchParams.type !== 'all') ||
+    (!!searchParams.status && searchParams.status !== 'all');
+
   // Filter quotas by collection status if needed
   let quotasToDisplay = data.quotas;
   if (searchParams.status === 'active') {
@@ -169,15 +174,23 @@ export function FeesClient({
       {/* Content */}
       {quotasToDisplay.length === 0 ? (
         <div className="flex-1 flex items-center justify-center">
-          <EmptyState
-            icon={<DollarSign size={48} />}
-            title={t('listing.empty.title')}
-            description={t('listing.empty.description')}
-            action={{
-              label: t('listing.createButton'),
-              onClick: () => router.push(`/${locale}/financial/fees/new`),
-            }}
-          />
+          {isFiltered ? (
+            <EmptyState
+              icon={<DollarSign size={48} />}
+              title={t('listing.noResults.title')}
+              description={t('listing.noResults.description')}
+            />
+          ) : (
+            <EmptyState
+              icon={<DollarSign size={48} />}
+              title={t('listing.empty.title')}
+              description={t('listing.empty.description')}
+              action={{
+                label: t('listing.createButton'),
+                onClick: () => router.push(`/${locale}/financial/fees/new`),
+              }}
+            />
+          )}
         </div>
       ) : (
         <>

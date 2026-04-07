@@ -375,7 +375,10 @@
         "nif": "NIF",
         "noOwner": "Sem proprietário atribuído.",
         "changeOwner": "Alterar Proprietário",
-        "assignOwner": "Atribuir Proprietário"
+        "assignOwner": "Atribuir Proprietário",
+        "removeOwner": "Remover Proprietário",
+        "removeOwnerConfirmTitle": "Remover Proprietário",
+        "removeOwnerConfirmDescription": "Tem a certeza que pretende remover {name} como proprietário desta fração? A fração ficará sem proprietário atribuído."
       },
       "tabs": {
         "financialSummary": "Resumo Financeiro",
@@ -609,6 +612,10 @@
       "empty": {
         "title": "Nenhuma quota ainda",
         "description": "Crie sua primeira quota para começar"
+      },
+      "noResults": {
+        "title": "Nenhum resultado encontrado",
+        "description": "Nenhuma quota corresponde à sua pesquisa ou filtros."
       },
       "error": "Falha ao carregar quotas. Tente novamente."
     },

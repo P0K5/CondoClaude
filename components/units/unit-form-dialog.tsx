@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import { UnitType } from "@prisma/client";
@@ -71,6 +71,21 @@ export default function UnitFormDialog({
     area: unit?.area != null ? String(unit.area) : "",
     currentOwnerId: unit?.currentOwnerId || "",
   });
+
+  // Re-sync form data whenever the dialog opens or the unit changes
+  useEffect(() => {
+    if (open) {
+      setFormData({
+        identifier: unit?.identifier || "",
+        type: unit?.type || "APARTMENT",
+        floor: unit?.floor || "",
+        permilage: unit?.permilage != null ? String(unit.permilage) : "",
+        area: unit?.area != null ? String(unit.area) : "",
+        currentOwnerId: unit?.currentOwnerId || "",
+      });
+      setError(null);
+    }
+  }, [open, unit]);
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -266,14 +281,13 @@ export default function UnitFormDialog({
               {t("fields.owner")}
             </label>
             <Select
-              value={formData.currentOwnerId || "none"}
-              onValueChange={(v) => handleChange("currentOwnerId", v === "none" ? "" : v)}
+              value={formData.currentOwnerId || ""}
+              onValueChange={(v) => handleChange("currentOwnerId", v)}
             >
               <SelectTrigger>
                 <SelectValue placeholder={t("placeholders.owner")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">— {t("placeholders.owner")} —</SelectItem>
                 {availableUsers.map((u) => (
                   <SelectItem key={u.id} value={u.id}>
                     {u.name || u.email}

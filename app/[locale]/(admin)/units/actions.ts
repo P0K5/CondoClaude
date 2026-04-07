@@ -11,6 +11,7 @@ import {
   deactivateUnit,
   deleteUnit,
   assignOwner,
+  removeOwner,
   changeOwner,
 } from '@/services/unit.service';
 
@@ -84,6 +85,7 @@ const updateSchema = unitUpdateSchema.pick({
   floor: true,
   permilage: true,
   area: true,
+  currentOwnerId: true,
   isActive: true,
 });
 
@@ -92,17 +94,34 @@ export async function updateUnitAction(
   formData: z.infer<typeof updateSchema>,
 ): Promise<ActionResult<{ unitId: string }>> {
   try {
-    await requireAdmin();
+    const caller = await requireAdmin();
 
     const parsed = updateSchema.safeParse(formData);
     if (!parsed.success) {
       return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
     }
 
-    const unit = await updateUnit(prisma, id, parsed.data);
+    const { currentOwnerId, ...unitFields } = parsed.data;
+
+    // Update non-owner fields first
+    await updateUnit(prisma, id, unitFields);
+
+    // Handle ownership change via dedicated functions to preserve history
+    if (currentOwnerId !== undefined) {
+      const current = await prisma.unit.findUniqueOrThrow({ where: { id } });
+      const changedBy = caller.name ?? caller.email ?? 'unknown';
+
+      if (currentOwnerId === null && current.currentOwnerId !== null) {
+        await removeOwner(prisma, id, changedBy);
+      } else if (currentOwnerId !== null && current.currentOwnerId === null) {
+        await assignOwner(prisma, id, currentOwnerId, changedBy);
+      } else if (currentOwnerId !== null && currentOwnerId !== current.currentOwnerId) {
+        await changeOwner(prisma, id, currentOwnerId, changedBy);
+      }
+    }
 
     revalidatePath('/units');
-    return { success: true, data: { unitId: unit.id } };
+    return { success: true, data: { unitId: id } };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error.';
     return { success: false, error: message };
@@ -188,6 +207,24 @@ export async function assignOwnerAction(
       caller.name ?? caller.email ?? 'unknown',
     );
 
+    revalidatePath('/units');
+    return { success: true, data: { unitId: unit.id } };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// removeOwnerAction
+// ---------------------------------------------------------------------------
+
+export async function removeOwnerAction(
+  unitId: string,
+): Promise<ActionResult<{ unitId: string }>> {
+  try {
+    const caller = await requireAdmin();
+    const unit = await removeOwner(prisma, unitId, caller.name ?? caller.email ?? 'unknown');
     revalidatePath('/units');
     return { success: true, data: { unitId: unit.id } };
   } catch (err) {

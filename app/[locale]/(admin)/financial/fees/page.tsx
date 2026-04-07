@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getServerSession } from '@/lib/auth/session';
 import { PageHeader } from '@/components/common/PageHeader';
 import { FeesClient } from './fees-client';
@@ -26,6 +26,7 @@ export default async function FeesPage({ params, searchParams }: FeesPageProps) 
     searchParams,
     getServerSession(),
   ]);
+  setRequestLocale(locale);
   const t = await getTranslations('fees');
 
   if (!session?.user?.condominiumId) {

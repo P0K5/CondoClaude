@@ -375,7 +375,10 @@
         "nif": "NIF",
         "noOwner": "No owner assigned.",
         "changeOwner": "Change Owner",
-        "assignOwner": "Assign Owner"
+        "assignOwner": "Assign Owner",
+        "removeOwner": "Remove Owner",
+        "removeOwnerConfirmTitle": "Remove Owner",
+        "removeOwnerConfirmDescription": "Are you sure you want to remove {name} as the owner of this unit? The unit will be left unassigned."
       },
       "tabs": {
         "financialSummary": "Financial Summary",
@@ -609,6 +612,10 @@
       "empty": {
         "title": "No fees yet",
         "description": "Create your first fee to get started"
+      },
+      "noResults": {
+        "title": "No results found",
+        "description": "No fees match your current search or filters."
       },
       "error": "Failed to load fees. Please try again."
     },
