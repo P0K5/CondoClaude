@@ -283,7 +283,8 @@
       "APARTMENT": "Apartment",
       "SHOP": "Shop",
       "GARAGE": "Garage",
-      "STORAGE": "Storage"
+      "STORAGE": "Storage",
+      "UNASSIGNED": "Unassigned"
     },
     "listing": {
       "title": "Units",
@@ -293,6 +294,10 @@
       "empty": {
         "title": "No units yet",
         "description": "Add your first unit to get started"
+      },
+      "noResults": {
+        "title": "No results found",
+        "description": "No units match your current search or filters."
       }
     },
     "table": {
@@ -318,7 +323,12 @@
     "actions": {
       "view": "View",
       "edit": "Edit",
-      "deactivate": "Deactivate"
+      "deactivate": "Deactivate",
+      "activate": "Reactivate",
+      "delete": "Delete",
+      "deactivateConfirm": "Are you sure you want to deactivate this unit? It will no longer appear as active.",
+      "activateConfirm": "Are you sure you want to reactivate this unit?",
+      "deleteConfirm": "Are you sure you want to permanently delete unit {identifier}? This action cannot be undone."
     },
     "form": {
       "dialogTitle": {
@@ -365,7 +375,10 @@
         "nif": "NIF",
         "noOwner": "No owner assigned.",
         "changeOwner": "Change Owner",
-        "assignOwner": "Assign Owner"
+        "assignOwner": "Assign Owner",
+        "removeOwner": "Remove Owner",
+        "removeOwnerConfirmTitle": "Remove Owner",
+        "removeOwnerConfirmDescription": "Are you sure you want to remove {name} as the owner of this unit? The unit will be left unassigned."
       },
       "tabs": {
         "financialSummary": "Financial Summary",
@@ -526,11 +539,46 @@
       "title": "No owners yet",
       "description": "Invite your first owner to get started"
     },
+    "noResults": {
+      "title": "No results found",
+      "description": "No owners match your current search or filters."
+    },
     "actions": {
       "view": "View",
       "edit": "Edit",
       "changeRole": "Change Role",
-      "deactivate": "Deactivate"
+      "deactivate": "Deactivate",
+      "activate": "Reactivate",
+      "delete": "Delete"
+    },
+    "editDialog": {
+      "title": "Edit User",
+      "submitButton": "Save Changes",
+      "submitting": "Saving..."
+    },
+    "changeRoleDialog": {
+      "title": "Change Role",
+      "description": "Select a new role for {name}.",
+      "submitButton": "Change Role",
+      "submitting": "Changing..."
+    },
+    "deactivateConfirm": {
+      "title": "Deactivate User",
+      "description": "{name} will lose access to the system.",
+      "confirm": "Deactivate",
+      "cancel": "Cancel"
+    },
+    "activateConfirm": {
+      "title": "Reactivate User",
+      "description": "{name} will regain access to the system.",
+      "confirm": "Reactivate",
+      "cancel": "Cancel"
+    },
+    "deleteConfirm": {
+      "title": "Delete User",
+      "description": "Are you sure you want to permanently delete {name}? This action cannot be undone.",
+      "confirm": "Delete",
+      "cancel": "Cancel"
     },
     "error": "Failed to load owners. Please try again.",
     "inviteDialog": {
@@ -564,6 +612,10 @@
       "empty": {
         "title": "No fees yet",
         "description": "Create your first fee to get started"
+      },
+      "noResults": {
+        "title": "No results found",
+        "description": "No fees match your current search or filters."
       },
       "error": "Failed to load fees. Please try again."
     },

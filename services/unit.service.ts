@@ -51,7 +51,7 @@ export interface UpdateUnitData {
 
 export interface PermilageTotal {
   total: number;
-  breakdown: Array<{ unitId: string; identifier: string; permilage: number }>;
+  breakdown: Array<{ unitId: string; identifier: string; type: UnitType; permilage: number }>;
 }
 
 // ---------------------------------------------------------------------------
@@ -227,22 +227,68 @@ export async function deactivateUnit(
 }
 
 /**
+ * Hard-delete a unit record and all its dependent data.
+ * Only allowed when the unit is inactive (isActive = false).
+ */
+export async function deleteUnit(
+  prisma: PrismaClient,
+  id: string,
+): Promise<void> {
+  const unit = await prisma.unit.findUniqueOrThrow({ where: { id } });
+  if (unit.isActive) {
+    throw new Error('Cannot delete an active unit. Deactivate it first.');
+  }
+
+  await prisma.$transaction([
+    // Detach any tenants that reference this unit
+    prisma.user.updateMany({ where: { tenantUnitId: id }, data: { tenantUnitId: null } }),
+    // Delete payments linked to this unit
+    prisma.payment.deleteMany({ where: { unitId: id } }),
+    // Delete charges linked to this unit
+    prisma.charge.deleteMany({ where: { unitId: id } }),
+    // Delete ownership history for this unit
+    prisma.unitOwnerHistory.deleteMany({ where: { unitId: id } }),
+    // Delete the unit itself
+    prisma.unit.delete({ where: { id } }),
+  ]);
+}
+
+/**
  * Return the total permilage and per-unit breakdown for a condominium.
  * Only considers active units.
  */
 export async function getPermilageTotal(
   prisma: PrismaClient,
   condominiumId: string,
+  filters: UnitFilter = {},
 ): Promise<PermilageTotal> {
+  const where: Prisma.UnitWhereInput = {
+    condominiumId,
+    isActive: filters.isActive !== undefined ? filters.isActive : true,
+  };
+
+  if (filters.type) {
+    where.type = filters.type;
+  }
+
+  if (filters.search) {
+    const term = filters.search.trim();
+    where.OR = [
+      { identifier: { contains: term, mode: 'insensitive' } },
+      { floor: { contains: term, mode: 'insensitive' } },
+    ];
+  }
+
   const units = await prisma.unit.findMany({
-    where: { condominiumId, isActive: true },
-    select: { id: true, identifier: true, permilage: true },
+    where,
+    select: { id: true, identifier: true, type: true, permilage: true },
     orderBy: { identifier: 'asc' },
   });
 
   const breakdown = units.map((u) => ({
     unitId: u.id,
     identifier: u.identifier,
+    type: u.type,
     permilage: Number(u.permilage),
   }));
 
@@ -283,6 +329,38 @@ export async function assignOwner(
         newOwnerId: ownerId,
         changedBy,
       },
+    }),
+  ]);
+
+  return updated as UnitWithOwner;
+}
+
+/**
+ * Remove the current owner from a unit, leaving it unassigned.
+ * Records the change in UnitOwnerHistory.
+ * Throws if the unit has no current owner.
+ */
+export async function removeOwner(
+  prisma: PrismaClient,
+  unitId: string,
+  changedBy: string,
+): Promise<UnitWithOwner> {
+  const unit = await prisma.unit.findUniqueOrThrow({ where: { id: unitId } });
+
+  if (unit.currentOwnerId === null) {
+    throw new Error('Unit has no current owner to remove.');
+  }
+
+  const previousOwnerId = unit.currentOwnerId;
+
+  const [updated] = await prisma.$transaction([
+    prisma.unit.update({
+      where: { id: unitId },
+      data: { currentOwnerId: null },
+      include: { currentOwner: true, tenants: true },
+    }),
+    prisma.unitOwnerHistory.create({
+      data: { unitId, previousOwnerId, newOwnerId: null, changedBy },
     }),
   ]);
 

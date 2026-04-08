@@ -1,25 +1,22 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "@/src/navigation";
+import { usePathname } from "next/navigation";
 import { useTransition } from "react";
 
 export default function LanguageSwitcher() {
   const locale = useLocale();
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname(); // e.g. /pt/admin/dashboard
   const t = useTranslations("settings.language");
   const [isPending, startTransition] = useTransition();
 
   function switchLocale(nextLocale: string) {
-    // The pathname includes the current locale prefix (e.g. /pt/dashboard).
-    // Replace it with the next locale to build the new path.
-    const segments = pathname.split("/");
-    segments[1] = nextLocale;
-    const nextPath = segments.join("/");
-
+    // Strip the locale segment (/pt/... → /...) before handing to next-intl router
+    const pathWithoutLocale = "/" + pathname.split("/").slice(2).join("/");
     startTransition(() => {
-      router.push(nextPath);
+      router.replace(pathWithoutLocale || "/", { locale: nextLocale });
     });
   }
 

@@ -6,13 +6,14 @@ import { getUsers } from '@/services/user.service';
 import { UnitDetailClient } from './unit-detail-client';
 
 interface UnitDetailPageProps {
-  params: {
+  params: Promise<{
     locale: string;
     id: string;
-  };
+  }>;
 }
 
 export default async function UnitDetailPage({ params }: UnitDetailPageProps) {
+  const { locale, id } = await params;
   const session = await getServerSession();
 
   if (!session?.user?.condominiumId) {
@@ -22,9 +23,9 @@ export default async function UnitDetailPage({ params }: UnitDetailPageProps) {
   const condominiumId = session.user.condominiumId;
 
   const [unit, ownerHistory, usersData] = await Promise.all([
-    getUnitById(prisma, params.id),
+    getUnitById(prisma, id),
     prisma.unitOwnerHistory.findMany({
-      where: { unitId: params.id },
+      where: { unitId: id },
       include: {
         previousOwner: true,
         newOwner: true,
@@ -43,7 +44,7 @@ export default async function UnitDetailPage({ params }: UnitDetailPageProps) {
       unit={unit}
       ownerHistory={ownerHistory}
       availableUsers={usersData.users}
-      locale={params.locale}
+      locale={locale}
     />
   );
 }

@@ -16,6 +16,8 @@
     --muted-foreground: 215 16% 47%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
     --ring: 222 47% 31%;
@@ -44,9 +46,63 @@
   --color-muted-foreground: hsl(var(--muted-foreground));
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
   --color-border: hsl(var(--border));
+  --color-status-success: hsl(var(--status-success));
+  --color-status-warning: hsl(var(--status-warning));
+  --color-status-danger: hsl(var(--status-danger));
+  --color-status-info: hsl(var(--status-info));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+}
+
+html {
+  /* Reserve scrollbar gutter so its appearance/disappearance never shifts layout */
+  scrollbar-gutter: stable;
+}
+
+/* scrollbar-gutter: stable already reserves scrollbar space permanently, so Radix's
+   scroll-lock compensation (margin-right on body, right offset on fixed elements) is
+   wrong — it measures the always-present gutter as a "gap" and shifts everything.
+   Override all three compensation rules to zero.
+   Higher-specificity selectors beat Radix's injected !important rules of the same
+   origin when our specificity is also higher. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* .right-scroll-bar-position is Radix's class for right-anchored fixed elements
+   (e.g. the top bar). Without this override it gets right: 17px, exposing a white
+   strip on the right edge when a dialog opens. */
+html .right-scroll-bar-position {
+  right: 0 !important;
+}
+
+/* Scrollbar styling */
+html {
+  scrollbar-color: #cbd5e1 white;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: white;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+  border: 2px solid white;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 body {

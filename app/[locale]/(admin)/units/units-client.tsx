@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useState, useRef } from 'react';
+import { useTranslations, useLocale } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,14 +17,25 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FilterBar, type FilterDefinition } from '@/components/common/FilterBar';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PermilageBar } from '@/components/units/permilage-bar';
 import UnitFormDialog from '@/components/units/unit-form-dialog';
 import { Building2, Home, Store, Car, Package, MoreVertical } from 'lucide-react';
 import type { PaginatedUnits, UnitWithOwner, PermilageTotal } from '@/services/unit.service';
+import type { UserWithUnits } from '@/services/user.service';
+import { toggleUnitActiveAction, deleteUnitAction } from './actions';
 import type { UnitType } from '@prisma/client';
 
 interface UnitsClientProps {
@@ -32,6 +43,7 @@ interface UnitsClientProps {
   permilage: PermilageTotal | null;
   currentPage: number;
   condominiumId: string;
+  availableUsers: UserWithUnits[];
   searchParams: {
     search: string;
     type: string;
@@ -63,13 +75,22 @@ export function UnitsClient({
   permilage,
   currentPage,
   condominiumId,
+  availableUsers,
   searchParams,
 }: UnitsClientProps) {
   const t = useTranslations('units');
   const tCommon = useTranslations('common');
   const router = useRouter();
+  const locale = useLocale();
   const params = useSearchParams();
+  const [searchInput, setSearchInput] = useState(searchParams.search || '');
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [editUnit, setEditUnit] = useState<UnitWithOwner | null>(null);
+  const [confirmToggleUnit, setConfirmToggleUnit] = useState<UnitWithOwner | null>(null);
+  const [confirmDeleteUnit, setConfirmDeleteUnit] = useState<UnitWithOwner | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   if (!data) {
     return (
@@ -80,29 +101,26 @@ export function UnitsClient({
   }
 
   const handleSearchChange = (value: string) => {
-    const newParams = new URLSearchParams(params);
-    if (value) {
-      newParams.set('search', value);
-    } else {
-      newParams.delete('search');
-    }
-    newParams.set('page', '1');
-    router.push(`/units?${newParams.toString()}`);
+    setSearchInput(value);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      const newParams = new URLSearchParams(params);
+      if (value) newParams.set('search', value); else newParams.delete('search');
+      newParams.set('page', '1');
+      router.push(`/${locale}/units?${newParams.toString()}`);
+    }, 350);
   };
 
   const handleFilterChange = (filterId: string, value: string) => {
     const newParams = new URLSearchParams(params);
-    if (value && value !== 'all') {
-      newParams.set(filterId, value);
-    } else {
-      newParams.delete(filterId);
-    }
+    if (value && value !== 'all') newParams.set(filterId, value); else newParams.delete(filterId);
     newParams.set('page', '1');
-    router.push(`/units?${newParams.toString()}`);
+    router.push(`/${locale}/units?${newParams.toString()}`);
   };
 
   const handleReset = () => {
-    router.push('/units');
+    setSearchInput('');
+    router.push(`/${locale}/units`);
   };
 
   const filters: FilterDefinition[] = [
@@ -133,21 +151,19 @@ export function UnitsClient({
     status: searchParams.status || 'all',
   };
 
-  // Match type from current page units for accurate coloring when possible
-  const unitTypeMap = new Map<string, UnitType>();
-  data.units.forEach((u) => unitTypeMap.set(u.id, u.type));
-  const permilageBarUnits = permilage?.breakdown.map((b) => ({
-    identifier: b.identifier,
-    type: unitTypeMap.get(b.unitId) ?? ('APARTMENT' as UnitType),
-    permilage: b.permilage,
-  })) ?? [];
+  const TYPE_ORDER: Record<string, number> = { APARTMENT: 0, SHOP: 1, GARAGE: 2, STORAGE: 3 };
+  const permilageBarUnits = permilage?.breakdown
+    .map((b) => ({ identifier: b.identifier, type: b.type, permilage: b.permilage }))
+    .sort((a, b) => (TYPE_ORDER[a.type] ?? 99) - (TYPE_ORDER[b.type] ?? 99)) ?? [];
+
+  const isFiltered = !!(searchInput || searchParams.type || searchParams.status);
 
   return (
     <div className="flex flex-col flex-1 gap-0">
       {/* Permilage Bar */}
       {permilage && permilageBarUnits.length > 0 && (
         <div className="py-4 border-b border-border">
-          <PermilageBar units={permilageBarUnits} />
+          <PermilageBar units={permilageBarUnits} isFiltered={isFiltered} />
         </div>
       )}
 
@@ -156,7 +172,7 @@ export function UnitsClient({
         filters={filters}
         values={filterValues}
         onFilterChange={handleFilterChange}
-        searchValue={searchParams.search}
+        searchValue={searchInput}
         onSearchChange={handleSearchChange}
         onReset={handleReset}
         searchPlaceholder={t('filters.searchPlaceholder')}
@@ -168,21 +184,122 @@ export function UnitsClient({
         onOpenChange={setAddDialogOpen}
         mode="create"
         condominiumId={condominiumId}
+        availableUsers={availableUsers}
         currentPermilageTotal={permilage?.total ?? 0}
       />
+
+      {/* Edit Unit Dialog */}
+      {editUnit && (
+        <UnitFormDialog
+          open={!!editUnit}
+          onOpenChange={(open) => { if (!open) setEditUnit(null); }}
+          mode="edit"
+          unit={{
+            id: editUnit.id,
+            identifier: editUnit.identifier,
+            type: editUnit.type,
+            floor: editUnit.floor,
+            permilage: Number(editUnit.permilage),
+            area: editUnit.area ? Number(editUnit.area) : null,
+            currentOwnerId: editUnit.currentOwnerId,
+            condominiumId,
+          }}
+          condominiumId={condominiumId}
+          availableUsers={availableUsers}
+          currentPermilageTotal={(permilage?.total ?? 0) - Number(editUnit.permilage)}
+        />
+      )}
+
+      {/* Deactivate/Activate confirmation dialog */}
+      {confirmToggleUnit && (
+        <Dialog open onOpenChange={(open) => { if (!open) setConfirmToggleUnit(null); }}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>
+                {confirmToggleUnit.isActive ? t('actions.deactivate') : t('actions.activate')} {confirmToggleUnit.identifier}
+              </DialogTitle>
+              <DialogDescription>
+                {confirmToggleUnit.isActive
+                  ? t('actions.deactivateConfirm')
+                  : t('actions.activateConfirm')}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirmToggleUnit(null)}>
+                {t('form.cancel')}
+              </Button>
+              <Button
+                variant={confirmToggleUnit.isActive ? "destructive" : "default"}
+                onClick={async () => {
+                  await toggleUnitActiveAction(confirmToggleUnit.id, confirmToggleUnit.isActive);
+                  setConfirmToggleUnit(null);
+                  router.refresh();
+                }}
+              >
+                {confirmToggleUnit.isActive ? t('actions.deactivate') : t('actions.activate')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Delete confirmation dialog */}
+      <Dialog open={!!confirmDeleteUnit} onOpenChange={(open) => { if (!open) setConfirmDeleteUnit(null); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('actions.delete')} {confirmDeleteUnit?.identifier}</DialogTitle>
+            <DialogDescription>
+              {confirmDeleteUnit && t('actions.deleteConfirm', { identifier: confirmDeleteUnit.identifier })}
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDeleteUnit(null)}>
+              {t('form.cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deletePending}
+              onClick={async () => {
+                if (!confirmDeleteUnit) return;
+                setDeletePending(true);
+                setDeleteError(null);
+                const result = await deleteUnitAction(confirmDeleteUnit.id);
+                setDeletePending(false);
+                if (result.success) {
+                  setConfirmDeleteUnit(null);
+                  router.refresh();
+                } else {
+                  setDeleteError(result.error);
+                }
+              }}
+            >
+              {t('actions.delete')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Content */}
       {data.units.length === 0 ? (
         <div className="flex-1 flex items-center justify-center">
-          <EmptyState
-            icon={<Building2 size={48} />}
-            title={t('listing.empty.title')}
-            description={t('listing.empty.description')}
-            action={{
-              label: t('listing.addButton'),
-              onClick: () => setAddDialogOpen(true),
-            }}
-          />
+          {searchInput || searchParams.type || searchParams.status ? (
+            <EmptyState
+              icon={<Building2 size={48} />}
+              title={t('listing.noResults.title')}
+              description={t('listing.noResults.description')}
+            />
+          ) : (
+            <EmptyState
+              icon={<Building2 size={48} />}
+              title={t('listing.empty.title')}
+              description={t('listing.empty.description')}
+              action={{
+                label: t('listing.addButton'),
+                onClick: () => setAddDialogOpen(true),
+              }}
+            />
+          )}
         </div>
       ) : (
         <>
@@ -212,7 +329,7 @@ export function UnitsClient({
                   <TableRow
                     key={unit.id}
                     className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => router.push(`/units/${unit.id}`)}
+                    onClick={() => router.push(`/${locale}/units/${unit.id}`)}
                   >
                     <TableCell className="font-medium">{unit.identifier}</TableCell>
                     <TableCell>
@@ -246,16 +363,34 @@ export function UnitsClient({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
-                            onClick={() => router.push(`/units/${unit.id}`)}
+                            onClick={() => router.push(`/${locale}/units/${unit.id}`)}
                           >
                             {t('actions.view')}
                           </DropdownMenuItem>
-                          <DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setEditUnit(unit)}>
                             {t('actions.edit')}
                           </DropdownMenuItem>
-                          <DropdownMenuItem className="text-status-danger">
-                            {t('actions.deactivate')}
-                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {unit.isActive ? (
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => setConfirmToggleUnit(unit)}
+                            >
+                              {t('actions.deactivate')}
+                            </DropdownMenuItem>
+                          ) : (
+                            <>
+                              <DropdownMenuItem onClick={() => setConfirmToggleUnit(unit)}>
+                                {t('actions.activate')}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => { setDeleteError(null); setConfirmDeleteUnit(unit); }}
+                              >
+                                {t('actions.delete')}
+                              </DropdownMenuItem>
+                            </>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

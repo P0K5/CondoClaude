@@ -3,24 +3,27 @@ import { getTranslations } from 'next-intl/server';
 import { getServerSession } from '@/lib/auth/session';
 import { PageHeader } from '@/components/common/PageHeader';
 import { OwnersClient } from './owners-client';
-import { getUsers } from '@/services/user.service';
+import { InviteUserDialog } from './invite-user-dialog';
+import { getUsers, serializeUserWithUnits } from '@/services/user.service';
 import { prisma } from '@/lib/prisma';
 import type { UserRole } from '@prisma/client';
 
 interface OwnersPageProps {
-  params: {
-    locale: string;
-  };
-  searchParams: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{
     page?: string;
     search?: string;
     role?: string;
     status?: string;
-  };
+  }>;
 }
 
 export default async function OwnersPage({ params, searchParams }: OwnersPageProps) {
-  const session = await getServerSession();
+  const [{ locale }, resolvedSearch, session] = await Promise.all([
+    params,
+    searchParams,
+    getServerSession(),
+  ]);
   const t = await getTranslations('owners');
 
   if (!session?.user?.condominiumId) {
@@ -28,10 +31,10 @@ export default async function OwnersPage({ params, searchParams }: OwnersPagePro
   }
 
   const condominiumId = session.user.condominiumId;
-  const page = parseInt(searchParams.page || '1', 10);
-  const search = searchParams.search || '';
-  const roleFilter = searchParams.role || '';
-  const statusFilter = searchParams.status || '';
+  const page = parseInt(resolvedSearch.page || '1', 10);
+  const search = resolvedSearch.search || '';
+  const roleFilter = resolvedSearch.role || '';
+  const statusFilter = resolvedSearch.status || '';
 
   // Build filters
   const filters: any = {};
@@ -47,10 +50,13 @@ export default async function OwnersPage({ params, searchParams }: OwnersPagePro
   if (statusFilter && statusFilter !== 'all') {
     if (statusFilter === 'active') {
       filters.isActive = true;
+    } else if (statusFilter === 'invited') {
+      filters.isActive = false;
+      filters.invitedAtNotNull = true;
     } else if (statusFilter === 'inactive') {
       filters.isActive = false;
+      filters.invitedAtNotNull = false;
     }
-    // For 'invited' status, we don't filter here - we'll handle it client-side
   }
 
   let data;
@@ -69,9 +75,10 @@ export default async function OwnersPage({ params, searchParams }: OwnersPagePro
       <PageHeader
         title={t('title')}
         description={t('description')}
+        actions={<InviteUserDialog condominiumId={condominiumId} />}
       />
       <OwnersClient
-        data={data}
+        data={data ? { ...data, users: data.users.map(serializeUserWithUnits) } : null}
         currentPage={page}
         searchParams={{
           search,

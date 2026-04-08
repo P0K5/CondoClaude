@@ -58,7 +58,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { deactivateUnitAction, changeOwnerAction, assignOwnerAction } from '@/app/[locale]/(admin)/units/actions';
+import { deactivateUnitAction, changeOwnerAction, assignOwnerAction, removeOwnerAction } from '@/app/[locale]/(admin)/units/actions';
 import UnitFormDialog from '@/components/units/unit-form-dialog';
 
 // ---------------------------------------------------------------------------
@@ -117,6 +117,8 @@ export function UnitDetailClient({
   const [changeOwnerLoading, setChangeOwnerLoading] = useState(false);
   const [changeOwnerError, setChangeOwnerError] = useState<string | null>(null);
   const [deactivateLoading, setDeactivateLoading] = useState(false);
+  const [removeOwnerOpen, setRemoveOwnerOpen] = useState(false);
+  const [removeOwnerLoading, setRemoveOwnerLoading] = useState(false);
 
   // ---------------------------------------------------------------------------
   // Handlers
@@ -131,6 +133,19 @@ export function UnitDetailClient({
       }
     } finally {
       setDeactivateLoading(false);
+    }
+  };
+
+  const handleRemoveOwner = async () => {
+    setRemoveOwnerLoading(true);
+    try {
+      const result = await removeOwnerAction(unit.id);
+      if (result.success) {
+        setRemoveOwnerOpen(false);
+        router.refresh();
+      }
+    } finally {
+      setRemoveOwnerLoading(false);
     }
   };
 
@@ -283,14 +298,23 @@ export function UnitDetailClient({
                     </span>
                   </div>
                 )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="mt-2"
-                  onClick={() => setChangeOwnerOpen(true)}
-                >
-                  {t('currentOwner.changeOwner')}
-                </Button>
+                <div className="flex gap-2 mt-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setChangeOwnerOpen(true)}
+                  >
+                    {t('currentOwner.changeOwner')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setRemoveOwnerOpen(true)}
+                  >
+                    {t('currentOwner.removeOwner')}
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="space-y-3">
@@ -411,6 +435,7 @@ export function UnitDetailClient({
           condominiumId: unit.condominiumId,
         }}
         condominiumId={unit.condominiumId}
+        availableUsers={availableUsers}
         currentPermilageTotal={Number(unit.permilage)}
       />
 
@@ -425,9 +450,20 @@ export function UnitDetailClient({
         isLoading={deactivateLoading}
       />
 
+      {/* Remove Owner Confirm Dialog */}
+      <ConfirmDialog
+        open={removeOwnerOpen}
+        onOpenChange={setRemoveOwnerOpen}
+        title={t('currentOwner.removeOwnerConfirmTitle')}
+        description={t('currentOwner.removeOwnerConfirmDescription', { name: unit.currentOwner?.name ?? '' })}
+        confirmLabel={t('currentOwner.removeOwner')}
+        onConfirm={handleRemoveOwner}
+        isLoading={removeOwnerLoading}
+      />
+
       {/* Change Owner Dialog */}
       <Dialog open={changeOwnerOpen} onOpenChange={setChangeOwnerOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>
               {unit.currentOwner

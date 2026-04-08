@@ -283,7 +283,8 @@
       "APARTMENT": "Apartamento",
       "SHOP": "Comércio",
       "GARAGE": "Garagem",
-      "STORAGE": "Arrecadação"
+      "STORAGE": "Arrecadação",
+      "UNASSIGNED": "Por atribuir"
     },
     "listing": {
       "title": "Frações",
@@ -293,6 +294,10 @@
       "empty": {
         "title": "Nenhuma fração ainda",
         "description": "Adicione a sua primeira fração para começar"
+      },
+      "noResults": {
+        "title": "Sem resultados",
+        "description": "Nenhuma fração corresponde à sua pesquisa ou filtros."
       }
     },
     "table": {
@@ -318,7 +323,12 @@
     "actions": {
       "view": "Ver",
       "edit": "Editar",
-      "deactivate": "Desativar"
+      "deactivate": "Desativar",
+      "activate": "Reativar",
+      "delete": "Eliminar",
+      "deactivateConfirm": "Tem a certeza que pretende desativar esta fração? Deixará de aparecer como ativa.",
+      "activateConfirm": "Tem a certeza que pretende reativar esta fração?",
+      "deleteConfirm": "Tem a certeza que pretende eliminar permanentemente a fração {identifier}? Esta ação não pode ser desfeita."
     },
     "form": {
       "dialogTitle": {
@@ -365,7 +375,10 @@
         "nif": "NIF",
         "noOwner": "Sem proprietário atribuído.",
         "changeOwner": "Alterar Proprietário",
-        "assignOwner": "Atribuir Proprietário"
+        "assignOwner": "Atribuir Proprietário",
+        "removeOwner": "Remover Proprietário",
+        "removeOwnerConfirmTitle": "Remover Proprietário",
+        "removeOwnerConfirmDescription": "Tem a certeza que pretende remover {name} como proprietário desta fração? A fração ficará sem proprietário atribuído."
       },
       "tabs": {
         "financialSummary": "Resumo Financeiro",
@@ -526,11 +539,46 @@
       "title": "Nenhum proprietário ainda",
       "description": "Convide o seu primeiro proprietário para começar"
     },
+    "noResults": {
+      "title": "Sem resultados",
+      "description": "Nenhum proprietário corresponde à sua pesquisa ou filtros."
+    },
     "actions": {
       "view": "Ver",
       "edit": "Editar",
       "changeRole": "Alterar Função",
-      "deactivate": "Desativar"
+      "deactivate": "Desativar",
+      "activate": "Reativar",
+      "delete": "Eliminar"
+    },
+    "editDialog": {
+      "title": "Editar Utilizador",
+      "submitButton": "Guardar Alterações",
+      "submitting": "A guardar..."
+    },
+    "changeRoleDialog": {
+      "title": "Alterar Função",
+      "description": "Selecione uma nova função para {name}.",
+      "submitButton": "Alterar Função",
+      "submitting": "A alterar..."
+    },
+    "deactivateConfirm": {
+      "title": "Desativar Utilizador",
+      "description": "{name} perderá o acesso ao sistema.",
+      "confirm": "Desativar",
+      "cancel": "Cancelar"
+    },
+    "activateConfirm": {
+      "title": "Reativar Utilizador",
+      "description": "{name} recuperará o acesso ao sistema.",
+      "confirm": "Reativar",
+      "cancel": "Cancelar"
+    },
+    "deleteConfirm": {
+      "title": "Eliminar Utilizador",
+      "description": "Tem a certeza que pretende eliminar permanentemente {name}? Esta ação não pode ser desfeita.",
+      "confirm": "Eliminar",
+      "cancel": "Cancelar"
     },
     "error": "Falha ao carregar proprietários. Tente novamente.",
     "inviteDialog": {
@@ -564,6 +612,10 @@
       "empty": {
         "title": "Nenhuma quota ainda",
         "description": "Crie sua primeira quota para começar"
+      },
+      "noResults": {
+        "title": "Nenhum resultado encontrado",
+        "description": "Nenhuma quota corresponde à sua pesquisa ou filtros."
       },
       "error": "Falha ao carregar quotas. Tente novamente."
     },

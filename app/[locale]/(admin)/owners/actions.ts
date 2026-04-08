@@ -10,6 +10,7 @@ import {
   inviteUser,
   updateUser,
   deactivateUser,
+  deleteUser,
   changeRole,
 } from '@/services/user.service';
 import type { UserRole } from '@prisma/client';
@@ -101,6 +102,7 @@ export async function inviteUserAction(
 
 const updateSchema = userUpdateSchema.pick({
   name: true,
+  email: true,
   phone: true,
   nif: true,
   role: true,
@@ -120,7 +122,23 @@ export async function updateUserAction(
       return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
     }
 
+    const before = await prisma.user.findUniqueOrThrow({ where: { id } });
     const updated = await updateUser(prisma, id, parsed.data);
+
+    const isInvited = !before.isActive && before.invitedAt !== null;
+    const emailChanged = parsed.data.email && parsed.data.email !== before.email;
+
+    if (isInvited && emailChanged) {
+      try {
+        await signIn('email', {
+          email: updated.email,
+          callbackUrl: '/welcome',
+          redirect: false,
+        });
+      } catch (emailErr) {
+        console.error('[updateUserAction] Failed to resend invitation email:', emailErr);
+      }
+    }
 
     revalidatePath('/owners');
     return { success: true, data: { userId: updated.id } };
@@ -140,6 +158,42 @@ export async function deactivateUserAction(
   try {
     await requireAdmin();
     await deactivateUser(prisma, id);
+    revalidatePath('/owners');
+    return { success: true, data: undefined };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// activateUserAction
+// ---------------------------------------------------------------------------
+
+export async function activateUserAction(
+  id: string,
+): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    await prisma.user.update({ where: { id }, data: { isActive: true } });
+    revalidatePath('/owners');
+    return { success: true, data: undefined };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// deleteUserAction
+// ---------------------------------------------------------------------------
+
+export async function deleteUserAction(
+  id: string,
+): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    await deleteUser(prisma, id);
     revalidatePath('/owners');
     return { success: true, data: undefined };
   } catch (err) {

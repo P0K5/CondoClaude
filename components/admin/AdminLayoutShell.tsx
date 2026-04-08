@@ -43,10 +43,8 @@ export function AdminLayoutShell({ children }: AdminLayoutShellProps) {
           isExpanded ? "lg:ml-64" : "lg:ml-16"
         )}
       >
-        {/* Breadcrumb bar */}
-        <div className="border-b border-border bg-background px-6 py-3">
-          <AdminBreadcrumb />
-        </div>
+        {/* Breadcrumb bar — only rendered when breadcrumb has content */}
+        <AdminBreadcrumb />
 
         {/* Page content */}
         <div className="px-4 py-6 sm:px-6 lg:px-8">
