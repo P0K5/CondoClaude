@@ -37,12 +37,12 @@ test.describe('Authentication', () => {
   })
 
   test('unauthenticated access to admin redirects to sign-in', async ({ page }) => {
-    await page.goto('/pt/admin/units')
+    await page.goto('/pt/units')
     await expect(page).toHaveURL(/\/pt\/auth\/signin/)
   })
 
   test('unauthenticated access to fees redirects to sign-in', async ({ page }) => {
-    await page.goto('/pt/admin/financial/fees')
+    await page.goto('/pt/financial/fees')
     await expect(page).toHaveURL(/\/pt\/auth\/signin/)
   })
 
@@ -58,6 +58,6 @@ test.describe('Authentication', () => {
 
   test('error page renders access denied message', async ({ page }) => {
     await page.goto('/pt/auth/error?error=AccessDenied')
-    await expect(page.getByText(/Não tem permissão|Erro de autenticação/)).toBeVisible()
+    await expect(page.getByText(/Erro de autenticação/).first()).toBeVisible()
   })
 })

@@ -51,6 +51,14 @@ export default async function SignInPage({ params, searchParams }: SignInPagePro
                 </CardTitle>
               </div>
             </div>
+            <div className="text-center space-y-1">
+              <h2 className="text-lg font-semibold text-slate-800">
+                {t("magicLink.title")}
+              </h2>
+              <p className="text-sm text-slate-500">
+                {t("magicLink.description")}
+              </p>
+            </div>
           </CardHeader>
 
           <CardContent className="space-y-6">

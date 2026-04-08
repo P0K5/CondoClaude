@@ -41,15 +41,16 @@ test.describe('Admin Layout — Desktop (≥1024px)', () => {
   test('sidebar collapses when toggle is clicked', async ({ page }) => {
     const toggle = page.getByRole('button', { name: 'Alternar barra lateral' })
     await toggle.click()
-    // After collapse, app name text should not be visible (icon-only mode)
-    await expect(page.getByText('CondoGest')).toBeHidden()
-    // Toggle again to expand
+    // After collapse, the sidebar header app name (text-primary-foreground) disappears.
+    // The TopBar also shows "CondoGest" with text-foreground, so target the sidebar specifically.
+    await expect(page.locator('.text-primary-foreground').getByText('CondoGest')).toBeHidden()
+    // Toggle again to expand — sidebar header reappears
     await toggle.click()
-    await expect(page.getByText('CondoGest').first()).toBeVisible()
+    await expect(page.locator('.text-primary-foreground').getByText('CondoGest')).toBeVisible()
   })
 
   test('active nav link has aria-current="page"', async ({ page }) => {
-    await page.goto('/pt/admin/units')
+    await page.goto('/pt/units')
     // The Frações link should be aria-current=page
     const fracLink = page.getByRole('link', { name: 'Frações' })
     await expect(fracLink).toHaveAttribute('aria-current', 'page')
@@ -57,7 +58,7 @@ test.describe('Admin Layout — Desktop (≥1024px)', () => {
 
   test('navigating via sidebar updates the page', async ({ page }) => {
     await page.getByRole('link', { name: 'Frações' }).click()
-    await expect(page).toHaveURL(/\/pt\/admin\/units/)
+    await expect(page).toHaveURL(/\/pt\/units/)
   })
 })
 
@@ -93,34 +94,33 @@ test.describe('Admin Layout — Mobile (<768px)', () => {
     const hamburger = page.getByRole('button', { name: 'Abrir menu' })
     await hamburger.click()
 
-    // Mobile drawer should show the app name
-    await expect(page.getByText('CondoGest').first()).toBeVisible()
+    // Mobile drawer opens — nav links become visible
     await expect(page.getByRole('link', { name: 'Frações' })).toBeVisible()
   })
 
   test('sidebar drawer closes when close button is clicked', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir menu' }).click()
-    await expect(page.getByText('CondoGest').first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Frações' })).toBeVisible()
 
     const closeBtn = page.getByRole('button', { name: 'Fechar menu' })
     await closeBtn.click()
 
-    await expect(page.getByText('CondoGest')).toBeHidden()
+    await expect(page.getByRole('link', { name: 'Frações' })).toBeHidden()
   })
 
   test('sidebar drawer closes when backdrop is clicked', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir menu' }).click()
-    await expect(page.getByText('CondoGest').first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Frações' })).toBeVisible()
 
-    // Click the backdrop (div with aria-hidden covering the screen)
-    await page.locator('[aria-hidden="true"].fixed.inset-0').click()
-    await expect(page.getByText('CondoGest')).toBeHidden()
+    // Click the backdrop at a position outside the 256px-wide drawer (viewport is 390px)
+    await page.locator('[aria-hidden="true"].fixed.inset-0').click({ position: { x: 330, y: 400 } })
+    await expect(page.getByRole('link', { name: 'Frações' })).toBeHidden()
   })
 })
 
 test.describe('Breadcrumb Navigation', () => {
   test('units list page shows correct breadcrumb', async ({ page }) => {
-    await page.goto('/pt/admin/units')
+    await page.goto('/pt/units')
     // Should have a breadcrumb indicating current section
     // The breadcrumb component renders navigation path
     const main = page.locator('main, [role="main"]').first()

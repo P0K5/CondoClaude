@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test'
  * The serial lifecycle block at the end deactivates and deletes Bruno Costa.
  */
 
-const OWNERS_URL = '/pt/admin/owners'
+const OWNERS_URL = '/pt/owners'
 
 // ─── Owners List ──────────────────────────────────────────────────────────────
 

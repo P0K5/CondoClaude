@@ -10,7 +10,7 @@ import { test, expect } from '@playwright/test'
 
 test.describe('Fees List', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/pt/admin/financial/fees')
+    await page.goto('/pt/financial/fees')
   })
 
   test('page loads with fees table', async ({ page }) => {
@@ -58,29 +58,24 @@ test.describe('Fees List', () => {
   })
 
   test('create fee button is visible', async ({ page }) => {
-    // Button renders inside a <Link href="/financial/fees/new"> — see routing-bug test below
     await expect(page.getByRole('button', { name: /Criar Quota/ })).toBeVisible()
   })
 
-  test('[routing-bug] create fee button href is missing /admin/ prefix', async ({ page }) => {
-    // BUG: fees/page.tsx uses <Link href="/financial/fees/new"> instead of
-    // <Link href="/admin/financial/fees/new">. Clicking navigates to the wrong path.
-    // This test documents the bug — it should be FIXED and this test removed.
-    const createLink = page.locator('a[href="/financial/fees/new"]')
-    await expect(createLink).toBeVisible({ timeout: 5_000 }).catch(() => {
-      // If not found, the bug was fixed — this test can be removed
-    })
+  test('create fee button navigates to new fee page', async ({ page }) => {
+    // The (admin) route group is transparent — /financial/fees/new is the correct href
+    await page.getByRole('button', { name: /Criar Quota/ }).click()
+    await expect(page).toHaveURL(/\/pt\/financial\/fees\/new/)
   })
 
   test('clicking a fee row navigates to detail', async ({ page }) => {
     await page.getByRole('row', { name: /E2E - Quota Ordinária/ }).click()
-    await expect(page).toHaveURL(/\/pt\/admin\/financial\/fees\/[a-f0-9-]+/)
+    await expect(page).toHaveURL(/\/pt\/financial\/fees\/[a-f0-9-]+/)
   })
 })
 
 test.describe('Fees — Search & Filter', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/pt/admin/financial/fees')
+    await page.goto('/pt/financial/fees')
   })
 
   test('search by description filters results', async ({ page }) => {
@@ -120,21 +115,18 @@ test.describe('Fees — Search & Filter', () => {
   })
 
   test('reset button clears all filters', async ({ page }) => {
-    await page.goto('/pt/admin/financial/fees?type=ORDINARY')
+    await page.goto('/pt/financial/fees?type=ORDINARY')
     const resetBtn = page.getByRole('button', { name: /Repor/ })
     await resetBtn.click()
-    await expect(page).toHaveURL('/pt/admin/financial/fees')
+    await expect(page).toHaveURL('/pt/financial/fees')
     await expect(page.getByText('E2E - Quota Extraordinária')).toBeVisible()
   })
 })
 
 test.describe('Fee Creation Wizard', () => {
-  // NOTE: The "Criar Quota" button in fees/page.tsx uses href="/financial/fees/new"
-  // (missing "/admin/" prefix), which is a routing bug — see test below.
-  // Wizard tests navigate directly to avoid dependence on the broken button.
   test.beforeEach(async ({ page }) => {
-    await page.goto('/pt/admin/financial/fees/new')
-    await expect(page).toHaveURL(/\/pt\/admin\/financial\/fees\/new/)
+    await page.goto('/pt/financial/fees/new')
+    await expect(page).toHaveURL(/\/pt\/financial\/fees\/new/)
   })
 
   // ─── Step Indicator ────────────────────────────────────────────────────────
@@ -170,7 +162,7 @@ test.describe('Fee Creation Wizard', () => {
 
   test('cancel button returns to fees list', async ({ page }) => {
     await page.getByRole('button', { name: 'Cancelar' }).click()
-    await expect(page).toHaveURL(/\/pt\/admin\/financial\/fees$/)
+    await expect(page).toHaveURL(/\/pt\/financial\/fees$/)
   })
 
   test('clicking Next without filling step 1 shows validation errors', async ({ page }) => {
@@ -301,16 +293,16 @@ test.describe('Fee Creation Wizard', () => {
     await page.getByRole('button', { name: 'Criar Quota' }).click()
 
     // Should redirect to the new fee's detail page
-    await expect(page).toHaveURL(/\/pt\/admin\/financial\/fees\/[a-f0-9-]+/, { timeout: 20_000 })
+    await expect(page).toHaveURL(/\/pt\/financial\/fees\/[a-f0-9-]+/, { timeout: 20_000 })
   })
 })
 
 test.describe('Fee Detail Page', () => {
   test('detail page loads for ordinary fee', async ({ page }) => {
-    await page.goto('/pt/admin/financial/fees')
+    await page.goto('/pt/financial/fees')
 
     await page.getByRole('row', { name: /E2E - Quota Ordinária/ }).click()
-    await expect(page).toHaveURL(/\/pt\/admin\/financial\/fees\/[a-f0-9-]+/)
+    await expect(page).toHaveURL(/\/pt\/financial\/fees\/[a-f0-9-]+/)
 
     // Description should be visible
     await expect(page.getByText('E2E - Quota Ordinária Janeiro')).toBeVisible()
@@ -341,7 +333,7 @@ async function fillStep1(page: import('@playwright/test').Page, data: Step1Data)
 }
 
 async function goToStep2(page: import('@playwright/test').Page) {
-  await page.goto('/pt/admin/financial/fees/new')
+  await page.goto('/pt/financial/fees/new')
 
   await fillStep1(page, {
     type: 'Ordinária',

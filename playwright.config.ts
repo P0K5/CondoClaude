@@ -1,10 +1,13 @@
 import { defineConfig, devices } from '@playwright/test'
 import path from 'path'
 
-/**
- * Read environment variables from .env.test.local first, then fall back to .env.local.
- * These are NOT loaded automatically by Playwright — use dotenv or set them in CI.
- */
+// Load .env.local into process.env so env vars are available to all Playwright
+// processes (config evaluation, globalSetup, and test workers).
+try {
+  process.loadEnvFile(path.resolve(__dirname, '.env.local'))
+} catch {
+  // File may not exist in CI where env vars are injected directly
+}
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000'
 
@@ -33,6 +36,7 @@ export default defineConfig({
     // 1. Auth setup — runs once before everything else, saves session to disk
     {
       name: 'setup',
+      testDir: './e2e/fixtures',
       testMatch: /auth\.setup\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },

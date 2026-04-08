@@ -332,11 +332,9 @@ export function AdminSidebar({
   onToggleExpanded,
   onCloseMobile,
 }: AdminSidebarProps) {
-  const pathname = usePathname();
-
-  // Strip locale prefix (/pt/admin/fees → /admin/fees)
-  const currentPath =
-    "/" + pathname.split("/").slice(2).join("/") || "/admin";
+  // next-intl's usePathname already strips the locale prefix
+  // e.g., on /pt/units it returns "/units", not "/pt/units"
+  const currentPath = usePathname() || "/admin";
 
   return (
     <>

@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test'
  * Serial lifecycle blocks depend on preceding tests.
  */
 
-const UNITS_URL = '/pt/admin/units'
+const UNITS_URL = '/pt/units'
 
 // ─── Units List ───────────────────────────────────────────────────────────────
 
@@ -31,13 +31,13 @@ test.describe('Units List', () => {
 
   test('table has correct column headers', async ({ page }) => {
     const table = page.getByRole('table')
-    await expect(table.getByText('Fração')).toBeVisible()
-    await expect(table.getByText('Tipo')).toBeVisible()
-    await expect(table.getByText('Piso')).toBeVisible()
-    await expect(table.getByText('Permilagem (‰)')).toBeVisible()
-    await expect(table.getByText('Proprietário')).toBeVisible()
-    await expect(table.getByText('Estado')).toBeVisible()
-    await expect(table.getByText('Ações')).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Fração' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Tipo' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Piso' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Permilagem (‰)' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Proprietário' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Estado' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Ações' })).toBeVisible()
   })
 
   test('all seeded units are listed', async ({ page }) => {
@@ -56,9 +56,9 @@ test.describe('Units List', () => {
 
   test('unit type badges are displayed', async ({ page }) => {
     await expect(page.getByText('Apartamento').first()).toBeVisible()
-    await expect(page.getByText('Comércio')).toBeVisible()
-    await expect(page.getByText('Garagem')).toBeVisible()
-    await expect(page.getByText('Arrecadação')).toBeVisible()
+    await expect(page.getByText('Comércio').first()).toBeVisible()
+    await expect(page.getByText('Garagem').first()).toBeVisible()
+    await expect(page.getByText('Arrecadação').first()).toBeVisible()
   })
 
   test('active status badges are displayed', async ({ page }) => {
@@ -73,7 +73,7 @@ test.describe('Units List', () => {
 
   test('clicking a row navigates to unit detail', async ({ page }) => {
     await page.getByRole('row', { name: /E2E-101/ }).click()
-    await expect(page).toHaveURL(/\/pt\/admin\/units\/[a-f0-9-]+/)
+    await expect(page).toHaveURL(/\/pt\/units\/[a-f0-9-]+/)
   })
 
   test('row actions dropdown has Ver, Editar and Desativar for active unit', async ({ page }) => {
@@ -205,7 +205,7 @@ test.describe('Units — Search & Filter', () => {
     const row = page.getByRole('row', { name: /E2E-201/ })
     await row.getByRole('button').click()
     await page.getByRole('menuitem', { name: 'Ver' }).click()
-    await expect(page).toHaveURL(/\/pt\/admin\/units\/[a-f0-9-]+/)
+    await expect(page).toHaveURL(/\/pt\/units\/[a-f0-9-]+/)
   })
 })
 
@@ -215,7 +215,7 @@ test.describe('Unit Detail Page', () => {
   test('navigates to detail page on row click', async ({ page }) => {
     await page.goto(UNITS_URL)
     await page.getByRole('row', { name: /E2E-101/ }).click()
-    await expect(page).toHaveURL(/\/pt\/admin\/units\/[a-f0-9-]+/)
+    await expect(page).toHaveURL(/\/pt\/units\/[a-f0-9-]+/)
   })
 
   test('breadcrumb shows unit identifier', async ({ page }) => {
@@ -689,7 +689,7 @@ test.describe.serial('Unit Lifecycle — Deactivate / Activate / Delete', () => 
     await page.goto(UNITS_URL)
     // Navigate to E2E-Garage-1 detail page
     await page.getByRole('row', { name: /E2E-Garage-1/ }).click()
-    await expect(page).toHaveURL(/\/pt\/admin\/units\/[a-f0-9-]+/)
+    await expect(page).toHaveURL(/\/pt\/units\/[a-f0-9-]+/)
 
     // Open More Actions dropdown and click Desativar
     const moreBtn = page.locator('button[aria-haspopup="menu"]').last()
@@ -700,7 +700,7 @@ test.describe.serial('Unit Lifecycle — Deactivate / Activate / Delete', () => 
     await page.getByRole('button', { name: 'Desativar' }).last().click()
 
     // After deactivation the action redirects to the units list
-    await expect(page).toHaveURL(/\/pt\/admin\/units/, { timeout: 10_000 })
+    await expect(page).toHaveURL(/\/pt\/units/, { timeout: 10_000 })
 
     // Unit shows as Inativo in the list
     await expect(

@@ -198,7 +198,7 @@ export default function UnitFormDialog({
               {t("fields.type")} <span className="text-status-danger">*</span>
             </label>
             <Select value={formData.type} onValueChange={(value) => handleChange("type", value)}>
-              <SelectTrigger>
+              <SelectTrigger id="type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

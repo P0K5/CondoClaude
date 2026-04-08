@@ -35,9 +35,12 @@ const authConfig: NextAuthConfig = {
         token.email = user.email ?? token.email;
         token.name = user.name ?? token.name;
       }
-      if (trigger === "signIn" || trigger === "update" || !token.role) {
+      // Always refresh from DB to ensure condominiumId and role are current.
+      // (Avoids stale JWT when condominium is reassigned or user data changes.)
+      const email = token.email as string | undefined;
+      if (email) {
         const dbUser = await prisma.user.findUnique({
-          where: { email: token.email as string },
+          where: { email },
           select: { id: true, role: true, locale: true, condominiumId: true, name: true, isActive: true },
         });
         if (dbUser) {

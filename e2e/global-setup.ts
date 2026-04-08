@@ -2,6 +2,15 @@ import { execSync } from 'child_process'
 import path from 'path'
 import fs from 'fs'
 
+// Ensure .env.local is loaded before doing anything that needs DB credentials.
+// playwright.config.ts also loads this, but global-setup runs as a separate
+// Node spawn on some platforms so we load it here as well.
+try {
+  process.loadEnvFile(path.resolve(__dirname, '../.env.local'))
+} catch {
+  // File may not exist in CI
+}
+
 /**
  * Global setup — runs once before the entire Playwright test suite.
  *
