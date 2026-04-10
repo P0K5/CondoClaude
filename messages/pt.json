@@ -255,6 +255,17 @@
       "format": "€ #.###,##",
       "decimal": ",",
       "thousands": "."
+    },
+    "reserveFund": {
+      "title": "Fundo de Reserva",
+      "subtitle": "Rastreamento de acumulação e conformidade",
+      "currentBalance": "Saldo Atual",
+      "minimumRequired": "Mínimo Obrigatório",
+      "minimumLabel": "10% das quotas ordinárias",
+      "monthlyContribution": "Contribuição Mensal",
+      "monthlyHistory": "Histórico de 12 Meses",
+      "compliant": "Acima do Mínimo",
+      "notCompliant": "Abaixo do Mínimo"
     }
   },
   "units": {

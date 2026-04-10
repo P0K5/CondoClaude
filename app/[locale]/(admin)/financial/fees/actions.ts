@@ -15,6 +15,8 @@ import {
   getSuggestedReserveFundContribution,
   calculateDistribution,
 } from '@/services/quota.service';
+import { getReserveFundStatus } from '@/services/reserve-fund.service';
+import type { ReserveFundStatus } from '@/services/reserve-fund.service';
 import type {
   QuotaFilter,
   PaginationParams,
@@ -360,6 +362,44 @@ export async function getSuggestedReserveFundAction(
     return {
       success: true,
       data: { suggestedAmount: suggestion.toFixed(2) },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// getReserveFundStatusAction
+// ---------------------------------------------------------------------------
+
+export async function getReserveFundStatusAction(
+  condominiumId: string,
+): Promise<
+  ActionResult<{
+    currentBalance: string;
+    minimumRequired: string;
+    isCompliant: boolean;
+    monthlyContribution: string;
+    monthlyHistory: Array<{ month: string; amount: string }>;
+  }>
+> {
+  try {
+    await requireAdmin();
+    const status = await getReserveFundStatus(prisma, condominiumId);
+
+    return {
+      success: true,
+      data: {
+        currentBalance: status.currentBalance.toFixed(2),
+        minimumRequired: status.minimumRequired.toFixed(2),
+        isCompliant: status.isCompliant,
+        monthlyContribution: status.monthlyContribution.toFixed(2),
+        monthlyHistory: status.monthlyHistory.map((h) => ({
+          month: h.month,
+          amount: h.amount.toFixed(2),
+        })),
+      },
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error.';

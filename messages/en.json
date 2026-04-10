@@ -255,6 +255,17 @@
       "format": "€ #,###.##",
       "decimal": ".",
       "thousands": ","
+    },
+    "reserveFund": {
+      "title": "Reserve Fund",
+      "subtitle": "Fund accumulation and compliance tracking",
+      "currentBalance": "Current Balance",
+      "minimumRequired": "Minimum Required",
+      "minimumLabel": "10% of ordinary fees",
+      "monthlyContribution": "Monthly Contribution",
+      "monthlyHistory": "12-Month History",
+      "compliant": "Above Minimum",
+      "notCompliant": "Below Minimum"
     }
   },
   "units": {
