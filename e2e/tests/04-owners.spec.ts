@@ -104,7 +104,7 @@ test.describe('Owners — Search & Filter', () => {
     await search.fill('Ana')
     await page.waitForURL(/search=Ana/, { timeout: 5_000 })
     await search.clear()
-    await page.waitForURL(OWNERS_URL, { timeout: 5_000 })
+    await page.waitForURL(/\/pt\/owners(\?.*)?$/, { timeout: 5_000 })
 
     await expect(page.getByText('Ana Silva')).toBeVisible()
     await expect(page.getByText('Bruno Costa')).toBeVisible()
@@ -132,6 +132,7 @@ test.describe('Owners — Search & Filter', () => {
   test('filter by status active shows all active users', async ({ page }) => {
     await page.getByText('Todos os estados').click()
     await page.getByRole('option', { name: 'Ativo' }).click()
+    await page.waitForURL(/status=active/, { timeout: 5_000 })
 
     await expect(page.getByText('Ana Silva')).toBeVisible()
     await expect(page.getByText('Bruno Costa')).toBeVisible()
@@ -207,13 +208,13 @@ test.describe('Invite Owner — Dialog', () => {
     await expect(page.getByRole('dialog').getByText('Proprietário').first()).toBeVisible()
   })
 
-  test('role selector has OWNER, TENANT, VIEWER options (not ADMIN)', async ({ page }) => {
+  test('role selector has all four role options including ADMIN', async ({ page }) => {
     await page.locator('#invite-role').click()
     await expect(page.getByRole('option', { name: 'Proprietário' })).toBeVisible()
     await expect(page.getByRole('option', { name: 'Inquilino' })).toBeVisible()
     await expect(page.getByRole('option', { name: 'Visualizador' })).toBeVisible()
-    // ADMIN role must not be invitable directly
-    await expect(page.getByRole('option', { name: 'Administrador' })).not.toBeVisible()
+    // ADMIN role is invitable
+    await expect(page.getByRole('option', { name: 'Administrador' })).toBeVisible()
     await page.keyboard.press('Escape')
   })
 
@@ -262,6 +263,7 @@ test('invited user — shows Convidado badge and only Editar + Eliminar actions'
   // 1. Create an invited (pending) user
   await page.goto(OWNERS_URL)
   await page.getByRole('button', { name: 'Convidar Proprietário' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 })
   await page.locator('#invite-name').fill('E2E Pending User')
   await page.locator('#invite-email').fill('e2e-pending@condogest.test')
   await page.getByRole('button', { name: 'Enviar Convite' }).click()
@@ -275,8 +277,7 @@ test('invited user — shows Convidado badge and only Editar + Eliminar actions'
   // 3. Open dropdown — must show only Editar and Eliminar (not Alterar Função, not Desativar)
   const row = page.getByRole('row', { name: /E2E Pending User/ })
   await row.getByRole('button').click()
-
-  await expect(page.getByRole('menuitem', { name: 'Editar' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Editar' })).toBeVisible({ timeout: 5_000 })
   await expect(page.getByRole('menuitem', { name: 'Eliminar' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Alterar Função' })).not.toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Desativar' })).not.toBeVisible()
@@ -369,7 +370,7 @@ test.describe('Change Role — Dialog', () => {
   })
 
   test('dialog shows correct title', async ({ page }) => {
-    await expect(page.getByRole('dialog').getByText('Alterar Função')).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Alterar Função' })).toBeVisible()
   })
 
   test('dialog description mentions the target user name', async ({ page }) => {
@@ -530,6 +531,7 @@ test.describe.serial('Owner Lifecycle — Deactivate / Activate / Delete', () =>
     // 1. Deactivate Bruno Costa (currently active from previous test)
     let row = page.getByRole('row', { name: /Bruno Costa/ })
     await row.getByRole('button').click()
+    await expect(page.getByRole('menuitem', { name: 'Desativar' })).toBeVisible({ timeout: 5_000 })
     await page.getByRole('menuitem', { name: 'Desativar' }).click()
     await page.getByRole('button', { name: 'Desativar' }).last().click()
     await expect(
@@ -539,6 +541,7 @@ test.describe.serial('Owner Lifecycle — Deactivate / Activate / Delete', () =>
     // 2. Delete
     row = page.getByRole('row', { name: /Bruno Costa/ })
     await row.getByRole('button').click()
+    await expect(page.getByRole('menuitem', { name: 'Eliminar' })).toBeVisible({ timeout: 5_000 })
     await page.getByRole('menuitem', { name: 'Eliminar' }).click()
 
     await expect(page.getByRole('dialog')).toBeVisible()

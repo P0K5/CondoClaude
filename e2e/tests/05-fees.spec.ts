@@ -81,6 +81,7 @@ test.describe('Fees — Search & Filter', () => {
   test('search by description filters results', async ({ page }) => {
     const search = page.getByPlaceholder('Pesquisar por descrição...')
     await search.fill('Ordinária')
+    await page.waitForURL(/search=Ordinária/, { timeout: 5_000 })
 
     await expect(page.getByText('E2E - Quota Ordinária Janeiro')).toBeVisible()
     await expect(page.getByText('E2E - Quota Extraordinária')).not.toBeVisible()
@@ -90,6 +91,7 @@ test.describe('Fees — Search & Filter', () => {
     const typeFilter = page.getByText('Todos os tipos')
     await typeFilter.click()
     await page.getByRole('option', { name: 'Ordinária' }).click()
+    await page.waitForURL(/type=ORDINARY/, { timeout: 5_000 })
 
     await expect(page.getByText('E2E - Quota Ordinária Janeiro')).toBeVisible()
     await expect(page.getByText('E2E - Quota Extraordinária')).not.toBeVisible()
@@ -99,6 +101,7 @@ test.describe('Fees — Search & Filter', () => {
     const typeFilter = page.getByText('Todos os tipos')
     await typeFilter.click()
     await page.getByRole('option', { name: 'Extraordinária' }).click()
+    await page.waitForURL(/type=EXTRAORDINARY/, { timeout: 5_000 })
 
     await expect(page.getByText('E2E - Quota Extraordinária')).toBeVisible()
     await expect(page.getByText('E2E - Quota Ordinária Janeiro')).not.toBeVisible()
@@ -169,7 +172,7 @@ test.describe('Fee Creation Wizard', () => {
     await page.getByRole('button', { name: 'Seguinte' }).click()
 
     // Should show validation errors — stay on step 1
-    await expect(page.getByText(/obrigatório/i)).toBeVisible()
+    await expect(page.getByText(/obrigatório/i)).toBeVisible({ timeout: 10_000 })
     // Still on step 1
     const step1 = page.locator('[aria-current="step"]')
     await expect(step1).toBeVisible()
@@ -234,7 +237,7 @@ test.describe('Fee Creation Wizard', () => {
     await expect(page.getByRole('table')).toBeVisible({ timeout: 15_000 })
 
     // Footer total row
-    await expect(page.getByText('Total')).toBeVisible()
+    await expect(page.getByText('Total')).toBeVisible({ timeout: 10_000 })
   })
 
   test('clicking Next without selecting method shows error', async ({ page }) => {

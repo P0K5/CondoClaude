@@ -106,6 +106,7 @@ export function InviteUserDialog({ condominiumId }: InviteUserDialogProps) {
                   {t("inviteDialog.fields.name")} *
                 </label>
                 <Input
+                  id="invite-name"
                   required
                   value={form.name}
                   onChange={(e) =>
@@ -120,6 +121,7 @@ export function InviteUserDialog({ condominiumId }: InviteUserDialogProps) {
                   {t("inviteDialog.fields.email")} *
                 </label>
                 <Input
+                  id="invite-email"
                   type="email"
                   required
                   value={form.email}
@@ -138,7 +140,7 @@ export function InviteUserDialog({ condominiumId }: InviteUserDialogProps) {
                   value={form.role}
                   onValueChange={(v) => setForm((p) => ({ ...p, role: v }))}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full" id="invite-role">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -155,6 +157,7 @@ export function InviteUserDialog({ condominiumId }: InviteUserDialogProps) {
                   {t("inviteDialog.fields.phone")}
                 </label>
                 <Input
+                  id="invite-phone"
                   value={form.phone}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, phone: e.target.value }))
@@ -168,11 +171,13 @@ export function InviteUserDialog({ condominiumId }: InviteUserDialogProps) {
                   {t("inviteDialog.fields.nif")}
                 </label>
                 <Input
+                  id="invite-nif"
                   value={form.nif}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, nif: e.target.value }))
                   }
                   placeholder={t("inviteDialog.placeholders.nif")}
+                  maxLength={9}
                 />
               </div>
 

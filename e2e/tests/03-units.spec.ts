@@ -121,7 +121,7 @@ test.describe('Units — Search & Filter', () => {
     await search.fill('E2E-101')
     await page.waitForURL(/search=E2E-101/, { timeout: 5_000 })
     await search.clear()
-    await page.waitForURL(UNITS_URL, { timeout: 5_000 })
+    await page.waitForURL(/\/pt\/units(\?.*)?$/, { timeout: 5_000 })
 
     await expect(page.getByText('E2E-101')).toBeVisible()
     await expect(page.getByText('E2E-Shop-1')).toBeVisible()
@@ -168,6 +168,7 @@ test.describe('Units — Search & Filter', () => {
   test('filter by status active shows all active units', async ({ page }) => {
     await page.getByText('Todos os estados').click()
     await page.getByRole('option', { name: 'Ativo' }).click()
+    await page.waitForURL(/status=active/, { timeout: 5_000 })
 
     // All seeded units are active
     await expect(page.getByText('E2E-101')).toBeVisible()
@@ -270,10 +271,10 @@ test.describe('Unit Detail Page', () => {
     await page.goto(UNITS_URL)
     await page.getByRole('row', { name: /E2E-101/ }).click()
 
-    // The More Actions button (MoreHorizontal icon) is the last button in the header
-    const moreBtn = page.locator('button[aria-haspopup="menu"]').last()
+    // The More Actions button is in the PageHeader actions section
+    const moreBtn = page.getByRole('button', { name: /Mais ações|More Actions/ })
     await moreBtn.click()
-    await expect(page.getByRole('menuitem', { name: 'Desativar' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Desativar' })).toBeVisible({ timeout: 5_000 })
     await page.keyboard.press('Escape')
   })
 
@@ -314,7 +315,7 @@ test.describe('Unit Detail — Owner Management', () => {
     await page.getByRole('button', { name: 'Atribuir Proprietário' }).click()
 
     await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.getByText('Atribuir Proprietário')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Atribuir Proprietário' })).toBeVisible()
   })
 
   test('Atribuir dialog has user select with placeholder', async ({ page }) => {
@@ -331,7 +332,7 @@ test.describe('Unit Detail — Owner Management', () => {
     await page.getByRole('button', { name: 'Alterar Proprietário' }).click()
 
     await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.getByText('Alterar Proprietário')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Alterar Proprietário' })).toBeVisible()
   })
 
   test('Remover Proprietário opens confirmation dialog', async ({ page }) => {
@@ -565,10 +566,11 @@ test.describe.serial('Unit Lifecycle — Deactivate / Activate / Delete', () => 
     await page.goto(UNITS_URL)
     const row = page.getByRole('row', { name: /E2E-Storage-1/ })
     await row.getByRole('button').click()
+    await expect(page.getByRole('menuitem', { name: 'Desativar' })).toBeVisible({ timeout: 5_000 })
     await page.getByRole('menuitem', { name: 'Desativar' }).click()
 
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.getByText('Desativar Fração')).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 })
+    await expect(page.getByRole('dialog').getByRole('heading', { name: /Desativar/ })).toBeVisible()
   })
 
   test('cancelling Desativar keeps unit active', async ({ page }) => {
