@@ -3,12 +3,13 @@ import { getServerSession } from '@/lib/auth/session';
 import { FeeWizardClient } from './fee-wizard-client';
 
 interface NewFeePageProps {
-  params: {
+  params: Promise<{
     locale: string;
-  };
+  }>;
 }
 
 export default async function NewFeePage({ params }: NewFeePageProps) {
+  const { locale } = await params;
   const session = await getServerSession();
 
   if (!session?.user?.condominiumId) {
@@ -20,7 +21,7 @@ export default async function NewFeePage({ params }: NewFeePageProps) {
   return (
     <FeeWizardClient
       condominiumId={condominiumId}
-      locale={params.locale}
+      locale={locale}
     />
   );
 }

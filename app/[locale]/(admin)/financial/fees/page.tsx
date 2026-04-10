@@ -71,7 +71,7 @@ export default async function FeesPage({ params, searchParams }: FeesPageProps) 
         title={t('listing.title')}
         description={t('listing.description')}
         actions={
-          <Link href="/financial/fees/new">
+          <Link href={`/${locale}/financial/fees/new`}>
             <Button>{t('listing.createButton')}</Button>
           </Link>
         }

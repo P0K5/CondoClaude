@@ -18,13 +18,27 @@ export const quotaCreateSchema = z.object({
 }).refine(
   (data) => data.periodStart < data.periodEnd,
   { message: 'Period start must be before period end', path: ['periodEnd'] }
-).refine(
-  (data) => data.periodEnd <= data.dueDate,
-  { message: 'Period end must be on or before due date', path: ['dueDate'] }
 );
 
 // Update schema for Quota (all fields optional)
-export const quotaUpdateSchema = quotaCreateSchema.partial();
+export const quotaUpdateSchema = z.object({
+  condominiumId: z.string().uuid('Condominium ID must be a valid UUID').optional(),
+  type: z.nativeEnum(QuotaType).optional(),
+  description: z.string().min(1, 'Description is required').optional(),
+  totalAmount: z
+    .number()
+    .positive('Total amount must be a positive number')
+    .multipleOf(0.01, 'Total amount must have at most 2 decimal places')
+    .optional(),
+  distributionMethod: z.nativeEnum(DistributionMethod).optional(),
+  periodStart: z.coerce.date().optional(),
+  periodEnd: z.coerce.date().optional(),
+  dueDate: z.coerce.date().optional(),
+  isRecurring: z.boolean().optional(),
+}).refine(
+  (data) => !data.periodStart || !data.periodEnd || data.periodStart < data.periodEnd,
+  { message: 'Period start must be before period end', path: ['periodEnd'] }
+);
 
 // Filter schema for listing/searching Quota
 export const quotaFilterSchema = z.object({

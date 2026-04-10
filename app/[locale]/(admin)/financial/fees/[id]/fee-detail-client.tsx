@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
   MoreHorizontal,
@@ -22,14 +21,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
 import {
   Table,
   TableBody,
@@ -81,8 +72,8 @@ export function FeeDetailClient({
   locale,
 }: FeeDetailClientProps) {
   const t = useTranslations('fees.detail');
-  const tTypes = useTranslations('fees.types');
-  const tMethods = useTranslations('fees.distributionMethods');
+  const tTypes = useTranslations('fees.wizard.types');
+  const tMethods = useTranslations('fees.wizard.methods');
   const tCommon = useTranslations('common.buttons');
 
   const router = useRouter();
@@ -137,15 +128,15 @@ export function FeeDetailClient({
   // ---------------------------------------------------------------------------
 
   const typeLabel: Record<QuotaType, string> = {
-    ORDINARY: tTypes('ordinary'),
-    EXTRAORDINARY: tTypes('extraordinary'),
-    RESERVE_FUND: tTypes('reserveFund'),
+    ORDINARY: tTypes('ORDINARY'),
+    EXTRAORDINARY: tTypes('EXTRAORDINARY'),
+    RESERVE_FUND: tTypes('RESERVE_FUND'),
   };
 
   const methodLabel: Record<DistributionMethod, string> = {
-    BY_PERMILAGE: tMethods('byPermilage'),
-    EQUAL: tMethods('equal'),
-    CUSTOM: tMethods('custom'),
+    BY_PERMILAGE: tMethods('BY_PERMILAGE'),
+    EQUAL: tMethods('EQUAL'),
+    CUSTOM: tMethods('CUSTOM'),
   };
 
   const dueDateString = new Date(quota.dueDate).toLocaleDateString('pt-PT');
@@ -157,23 +148,6 @@ export function FeeDetailClient({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Breadcrumb */}
-      <div className="py-3">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink asChild>
-                <Link href={`/${locale}/financial/fees`}>{t('breadcrumbFees')}</Link>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{quota.description}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-      </div>
-
       {/* Page Header */}
       <PageHeader
         title={quota.description}

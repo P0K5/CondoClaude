@@ -699,6 +699,7 @@
         "amountFor": "Amount for {unit}"
       },
       "roundingNote": "Amounts calculated from {method}. Rounding applied to match total.",
+      "customNote": "You can edit the amount for each unit to customize the distribution. The total must match the fee amount.",
       "totalMismatchWarning": "Distribution total ({actual}) does not match fee total ({expected}).",
       "inactiveNote": "{count} inactive units excluded.",
       "review": {

@@ -121,7 +121,14 @@ export async function calculateDistributionAction(
   }>
 > {
   try {
-    await requireAdmin();
+    const user = await requireAdmin();
+
+    console.log('[calculateDistribution] Starting calculation', {
+      condominiumId,
+      totalAmount,
+      method,
+      userId: user.id,
+    });
 
     // Fetch all units (active + inactive) to compute inactive count
     const activeUnits = await prisma.unit.findMany({
@@ -134,7 +141,13 @@ export async function calculateDistributionAction(
       },
       orderBy: { identifier: 'asc' },
     });
+
     const totalUnits = await prisma.unit.count({ where: { condominiumId } });
+
+    console.log('[calculateDistribution] Units found', {
+      activeCount: activeUnits.length,
+      totalCount: totalUnits,
+    });
 
     if (activeUnits.length === 0) {
       return { success: false, error: 'No active units found in this condominium.' };
@@ -144,18 +157,35 @@ export async function calculateDistributionAction(
     const totalAmountDecimal = new Prisma.Decimal(totalAmount);
 
     const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> = activeUnits.map(
-      (u: { id: string; permilage: Prisma.Decimal }) => ({
+      (u) => ({
         id: u.id,
-        permilage: u.permilage,
+        permilage: new Prisma.Decimal(u.permilage.toString()),
       }),
     );
 
+    console.log('[calculateDistribution] Unit inputs prepared', {
+      count: unitInputs.length,
+      sample: unitInputs[0],
+    });
+
+    // For CUSTOM method without custom amounts, use EQUAL as the initial distribution
+    // so the user can customize it
+    const calculationMethod = method === 'CUSTOM' && !customDistribution ? 'EQUAL' : method;
+
     const result = calculateDistribution(
       totalAmountDecimal,
-      method,
+      calculationMethod,
       unitInputs,
       customDistribution,
     );
+
+    if (!result || result.length === 0) {
+      throw new Error('Distribution calculation returned no results.');
+    }
+
+    console.log('[calculateDistribution] Distribution calculated', {
+      resultCount: result.length,
+    });
 
     // Build a lookup map for unit info
     const unitMap = new Map<string, { identifier: string; ownerName: string; permilage: Prisma.Decimal }>();
@@ -180,9 +210,11 @@ export async function calculateDistributionAction(
       };
     });
 
+    console.log('[calculateDistribution] Success', { distributionCount: distribution.length });
     return { success: true, data: { distribution, inactiveCount } };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error.';
+    console.error('[calculateDistribution] Error:', { message, error: err });
     return { success: false, error: message };
   }
 }

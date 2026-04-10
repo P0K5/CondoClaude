@@ -699,6 +699,7 @@
         "amountFor": "Valor para {unit}"
       },
       "roundingNote": "Valores calculados a partir de {method}. Arredondamento aplicado para corresponder ao total.",
+      "customNote": "Pode editar o valor de cada fração para personalizar a distribuição. O total deve corresponder ao valor da quota.",
       "totalMismatchWarning": "O total da distribuição ({actual}) não corresponde ao total da quota ({expected}).",
       "inactiveNote": "{count} frações inativas excluídas.",
       "review": {

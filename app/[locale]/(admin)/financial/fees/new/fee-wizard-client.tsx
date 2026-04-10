@@ -534,6 +534,12 @@ function StepDistribution({
               </p>
             )}
 
+            {isCustom && (
+              <p className="text-xs text-muted-foreground mt-3">
+                {t('customNote')}
+              </p>
+            )}
+
             {inactiveCount > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
                 {t('inactiveNote', { count: inactiveCount })}
@@ -938,7 +944,7 @@ export function FeeWizardClient({
       });
 
       if (result.success) {
-        router.push(`/financial/fees/${result.data.quotaId}`);
+        router.push(`/${locale}/financial/fees/${result.data.quotaId}`);
       } else {
         setErrors({ submit: result.error });
       }
@@ -1010,7 +1016,7 @@ export function FeeWizardClient({
           {currentStep === 0 ? (
             <Button
               variant="outline"
-              onClick={() => router.push('/financial/fees')}
+              onClick={() => router.push(`/${locale}/financial/fees`)}
             >
               {t('cancel')}
             </Button>
