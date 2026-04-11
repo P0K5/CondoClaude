@@ -100,6 +100,14 @@ function buildPrismaMock() {
         const payment = payments.find((p) => p.id === w['id']);
         return payment ?? null;
       },
+      findMany: async ({ where }: Record<string, unknown>) => {
+        const w = where as Record<string, unknown>;
+        return payments.filter(
+          (p) =>
+            p.receiptNumber === w['receiptNumber'] &&
+            p.condominiumId === w['condominiumId'],
+        );
+      },
       updateMany: async ({ where, data }: Record<string, unknown>) => {
         const w = where as Record<string, unknown>;
         const d = data as Record<string, unknown>;
