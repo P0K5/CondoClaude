@@ -12,6 +12,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 import type { PaymentWithDetails } from '@/services/payment.service';
+import { resendReceiptAction } from '../actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Prisma } from '@prisma/client';
@@ -102,15 +103,24 @@ export function PaymentDetailClient({
     setResendLoading(true);
     setResendMessage(null);
     try {
-      // Stub implementation — will be overwritten by #58
-      setResendMessage({
-        type: 'error',
-        text: t('resendNotYetConfigured'),
-      });
+      const result = await resendReceiptAction({ paymentId: payment.id });
+      if (result.success) {
+        setResendMessage({ type: 'success', text: 'Receipt email resent successfully.' });
+      } else {
+        setResendMessage({ type: 'error', text: result.error ?? 'Failed to resend receipt email.' });
+      }
+    } catch {
+      setResendMessage({ type: 'error', text: 'An unexpected error occurred.' });
     } finally {
       setResendLoading(false);
     }
   };
+
+  // Receipt total = sum of all payment allocations sharing this receipt number
+  const receiptTotal = allPaymentsForReceipt.reduce(
+    (sum, p) => sum + Number(p.amount),
+    0,
+  );
 
   // Calculate if this is a full or partial charge
   const getChargeLabel = (chargeAmount: number | string, paymentAmount: number | string): { label: string; amount?: string } => {
@@ -191,7 +201,7 @@ export function PaymentDetailClient({
             {/* Amount */}
             <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase">{t('card.amount')}</p>
-              <p className="text-lg font-semibold mt-1">{formatCurrency(payment.amount)}</p>
+              <p className="text-lg font-semibold mt-1">{formatCurrency(receiptTotal)}</p>
             </div>
 
             {/* Payment Method */}
