@@ -10,6 +10,7 @@ import {
   getPaymentById,
   getOutstandingCharges,
 } from '@/services/payment.service';
+import { sendReceiptEmail, resendReceiptEmail } from '@/services/email.service';
 import type {
   PaymentFilter,
   PaginationParams,
@@ -68,7 +69,15 @@ const registerPaymentSchema = z.object({
 
 export async function registerPaymentAction(
   formData: z.infer<typeof registerPaymentSchema>,
-): Promise<ActionResult<RegisterPaymentResult & { receiptNumber: string }>> {
+): Promise<
+  ActionResult<
+    RegisterPaymentResult & {
+      receiptNumber: string;
+      emailSent: boolean;
+      emailError?: string;
+    }
+  >
+> {
   try {
     const user = await requireAdmin();
 
@@ -92,6 +101,23 @@ export async function registerPaymentAction(
       notes: parsed.data.notes ?? null,
     });
 
+    // Attempt to send receipt email (non-blocking)
+    let emailSent = false;
+    let emailError: string | undefined = undefined;
+    const firstPaymentId = result.paymentIds[0];
+
+    if (firstPaymentId) {
+      try {
+        const emailResult = await sendReceiptEmail(prisma, firstPaymentId, 'pt');
+        emailSent = emailResult.success;
+        if (!emailResult.success) {
+          emailError = emailResult.error;
+        }
+      } catch (emailErr) {
+        emailError = emailErr instanceof Error ? emailErr.message : 'Unknown error';
+      }
+    }
+
     revalidatePath('/financial/payments');
     revalidatePath('/financial/fees');
 
@@ -105,6 +131,8 @@ export async function registerPaymentAction(
           ...a,
           allocated: a.allocated,
         })),
+        emailSent,
+        emailError,
       },
     };
   } catch (err) {
@@ -160,6 +188,58 @@ export async function getOutstandingChargesAction(
     await requireAdmin();
     const charges = await getOutstandingCharges(prisma, unitId);
     return { success: true, data: charges };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// resendReceiptAction
+// ---------------------------------------------------------------------------
+
+const resendReceiptSchema = z.object({
+  paymentId: z.string().min(1, 'Payment ID is required'),
+});
+
+export async function resendReceiptAction(
+  formData: z.infer<typeof resendReceiptSchema>,
+): Promise<ActionResult<{ receiptSentAt: string }>> {
+  try {
+    const user = await requireAdmin();
+
+    const parsed = resendReceiptSchema.safeParse(formData);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+      };
+    }
+
+    // Resend the receipt email
+    const emailResult = await resendReceiptEmail(prisma, parsed.data.paymentId, 'pt');
+    if (!emailResult.success) {
+      return { success: false, error: emailResult.error };
+    }
+
+    // Fetch the updated payment to get receiptSentAt
+    const payment = await prisma.payment.findUnique({
+      where: { id: parsed.data.paymentId },
+      select: { receiptSentAt: true },
+    });
+
+    if (!payment || !payment.receiptSentAt) {
+      return { success: false, error: 'Failed to retrieve receipt sent timestamp.' };
+    }
+
+    revalidatePath('/financial/payments');
+
+    return {
+      success: true,
+      data: {
+        receiptSentAt: payment.receiptSentAt.toISOString(),
+      },
+    };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error.';
     return { success: false, error: message };
