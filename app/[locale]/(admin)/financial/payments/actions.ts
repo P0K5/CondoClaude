@@ -299,7 +299,7 @@ export async function getUnitsForPaymentAction(
       orderBy: { identifier: 'asc' },
     });
 
-    const result: UnitForPayment[] = units.map((unit) => ({
+    const result: UnitForPayment[] = units.map((unit: any) => ({
       id: unit.id,
       identifier: unit.identifier,
       ownerName: unit.currentOwner?.name ?? null,
@@ -353,7 +353,7 @@ export async function getOutstandingChargesForFormAction(
       orderBy: { dueDate: 'asc' },
     });
 
-    const result: ChargeForForm[] = charges.map((c) => ({
+    const result: ChargeForForm[] = charges.map((c: any) => ({
       id: c.id,
       description: c.quota.description,
       amount: Number(c.amount),
