@@ -145,21 +145,34 @@ export async function GET(
     });
   }
 
-  // 5. Build ReceiptPDFProps from payment data
-  const quota = payment.charge?.quota;
-
-  // Period: derived from the quota's periodStart
-  const period = quota?.periodStart
-    ? formatPeriod(new Date(quota.periodStart))
-    : '';
-
-  const charges: ReceiptPDFProps['charges'] = [
-    {
-      description: quota?.description ?? 'Quota',
-      period,
-      amount: formatAmount(payment.amount),
+  // 5. Fetch ALL payments sharing this receipt number to build complete line items.
+  // A single receipt (REC-YYYY-NNNN) covers multiple Payment records when multiple
+  // charges were allocated in one transaction (see architecture in #48).
+  const allPaymentsForReceipt = await prisma.payment.findMany({
+    where: {
+      receiptNumber: payment.receiptNumber,
+      condominiumId: payment.condominiumId,
     },
-  ];
+    include: {
+      charge: { include: { quota: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+
+  const charges: ReceiptPDFProps['charges'] = allPaymentsForReceipt.map((p) => {
+    const q = p.charge?.quota;
+    const period = q?.periodStart ? formatPeriod(new Date(q.periodStart)) : '';
+    return {
+      description: q?.description ?? 'Quota',
+      period,
+      amount: formatAmount(p.amount),
+    };
+  });
+
+  const receiptTotal = allPaymentsForReceipt.reduce(
+    (sum, p) => sum + Number(p.amount.toString()),
+    0,
+  );
 
   const owner = payment.unit?.currentOwner;
 
@@ -172,7 +185,7 @@ export async function GET(
     ownerName: owner?.name ?? '',
     ownerNif: owner?.nif ?? undefined,
     charges,
-    totalAmount: formatAmount(payment.amount),
+    totalAmount: formatAmount(receiptTotal),
     paymentMethod: METHOD_LABELS[payment.method] ?? payment.method,
     paymentDate: formatDateLong(new Date(payment.paymentDate)),
     registeredBy: payment.registeredBy?.name ?? '',
