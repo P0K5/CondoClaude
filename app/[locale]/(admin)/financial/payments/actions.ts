@@ -21,6 +21,26 @@ import type {
 } from '@/services/payment.service';
 
 // ---------------------------------------------------------------------------
+// Serialized return types
+// ---------------------------------------------------------------------------
+
+// Serialized shape returned to the client (no Prisma.Decimal objects)
+interface SerializedAllocationEntry {
+  chargeId: string;
+  allocated: string;   // toFixed(2) string
+  newStatus: string;
+}
+
+interface SerializedRegisterPaymentResult {
+  receiptNumber: string;
+  paymentIds: string[];
+  allocations: SerializedAllocationEntry[];
+  overpaymentAmount: string;  // toFixed(2) string
+  emailSent: boolean;
+  emailError?: string;
+}
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
@@ -69,15 +89,7 @@ const registerPaymentSchema = z.object({
 
 export async function registerPaymentAction(
   formData: z.infer<typeof registerPaymentSchema>,
-): Promise<
-  ActionResult<
-    RegisterPaymentResult & {
-      receiptNumber: string;
-      emailSent: boolean;
-      emailError?: string;
-    }
-  >
-> {
+): Promise<ActionResult<SerializedRegisterPaymentResult>> {
   try {
     const user = await requireAdmin();
 
@@ -124,12 +136,13 @@ export async function registerPaymentAction(
     return {
       success: true,
       data: {
-        ...result,
-        // Ensure Decimal is serializable as a number for the client
-        overpaymentAmount: result.overpaymentAmount,
+        receiptNumber: result.receiptNumber,
+        paymentIds: result.paymentIds,
+        overpaymentAmount: result.overpaymentAmount.toFixed(2),
         allocations: result.allocations.map((a) => ({
-          ...a,
-          allocated: a.allocated,
+          chargeId: a.chargeId,
+          allocated: a.allocated.toFixed(2),
+          newStatus: a.newStatus,
         })),
         emailSent,
         emailError,
