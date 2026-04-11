@@ -165,3 +165,96 @@ export async function getOutstandingChargesAction(
     return { success: false, error: message };
   }
 }
+
+// ---------------------------------------------------------------------------
+// getPaymentKPIsAction
+// ---------------------------------------------------------------------------
+
+export interface PaymentKPIs {
+  thisMonth: {
+    totalAmount: number;
+    paymentCount: number;
+  };
+  outstanding: {
+    totalAmount: number;
+    chargeCount: number;
+  };
+  overdue: {
+    totalAmount: number;
+    chargeCount: number;
+  };
+}
+
+export async function getPaymentKPIsAction(
+  condominiumId: string,
+): Promise<ActionResult<PaymentKPIs>> {
+  try {
+    await requireAdmin();
+
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+    // Get this month's payments
+    const thisMonthPayments = await prisma.payment.aggregate({
+      where: {
+        condominiumId,
+        paymentDate: {
+          gte: startOfMonth,
+          lte: endOfMonth,
+        },
+      },
+      _sum: {
+        amount: true,
+      },
+      _count: true,
+    });
+
+    // Get outstanding charges (PENDING or PARTIAL)
+    const outstandingCharges = await prisma.charge.aggregate({
+      where: {
+        condominiumId,
+        status: {
+          in: ['PENDING', 'PARTIAL'],
+        },
+      },
+      _sum: {
+        amount: true,
+      },
+      _count: true,
+    });
+
+    // Get overdue charges (OVERDUE status)
+    const overdueCharges = await prisma.charge.aggregate({
+      where: {
+        condominiumId,
+        status: 'OVERDUE',
+      },
+      _sum: {
+        amount: true,
+      },
+      _count: true,
+    });
+
+    return {
+      success: true,
+      data: {
+        thisMonth: {
+          totalAmount: Number(thisMonthPayments._sum.amount ?? 0),
+          paymentCount: thisMonthPayments._count,
+        },
+        outstanding: {
+          totalAmount: Number(outstandingCharges._sum.amount ?? 0),
+          chargeCount: outstandingCharges._count,
+        },
+        overdue: {
+          totalAmount: Number(overdueCharges._sum.amount ?? 0),
+          chargeCount: overdueCharges._count,
+        },
+      },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
