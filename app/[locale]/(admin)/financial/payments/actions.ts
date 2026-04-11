@@ -165,3 +165,206 @@ export async function getOutstandingChargesAction(
     return { success: false, error: message };
   }
 }
+
+// ---------------------------------------------------------------------------
+// getPaymentKPIsAction
+// ---------------------------------------------------------------------------
+
+export interface PaymentKPIs {
+  thisMonth: {
+    totalAmount: number;
+    paymentCount: number;
+  };
+  outstanding: {
+    totalAmount: number;
+    chargeCount: number;
+  };
+  overdue: {
+    totalAmount: number;
+    chargeCount: number;
+  };
+}
+
+export async function getPaymentKPIsAction(
+  condominiumId: string,
+): Promise<ActionResult<PaymentKPIs>> {
+  try {
+    await requireAdmin();
+
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+    // Get this month's payments
+    const thisMonthPayments = await prisma.payment.aggregate({
+      where: {
+        condominiumId,
+        paymentDate: {
+          gte: startOfMonth,
+          lte: endOfMonth,
+        },
+      },
+      _sum: {
+        amount: true,
+      },
+      _count: true,
+    });
+
+    // Get outstanding charges (PENDING or PARTIAL)
+    const outstandingCharges = await prisma.charge.aggregate({
+      where: {
+        condominiumId,
+        status: {
+          in: ['PENDING', 'PARTIAL'],
+        },
+      },
+      _sum: {
+        amount: true,
+      },
+      _count: true,
+    });
+
+    // Get overdue charges (OVERDUE status)
+    const overdueCharges = await prisma.charge.aggregate({
+      where: {
+        condominiumId,
+        status: 'OVERDUE',
+      },
+      _sum: {
+        amount: true,
+      },
+      _count: true,
+    });
+
+    return {
+      success: true,
+      data: {
+        thisMonth: {
+          totalAmount: Number(thisMonthPayments._sum.amount ?? 0),
+          paymentCount: thisMonthPayments._count,
+        },
+        outstanding: {
+          totalAmount: Number(outstandingCharges._sum.amount ?? 0),
+          chargeCount: outstandingCharges._count,
+        },
+        overdue: {
+          totalAmount: Number(overdueCharges._sum.amount ?? 0),
+          chargeCount: overdueCharges._count,
+        },
+      },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// UnitForPayment — lightweight shape for the payment form combobox
+// ---------------------------------------------------------------------------
+
+export interface UnitForPayment {
+  id: string;
+  identifier: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  hasOutstandingCharges: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// getUnitsForPaymentAction
+// ---------------------------------------------------------------------------
+
+/**
+ * Return all active units for the condominium, annotated with whether they
+ * have at least one outstanding charge (PENDING / PARTIAL / OVERDUE).
+ * Used to populate the unit combobox on the payment registration form.
+ */
+export async function getUnitsForPaymentAction(
+  condominiumId: string,
+): Promise<ActionResult<UnitForPayment[]>> {
+  try {
+    await requireAdmin();
+
+    const units = await prisma.unit.findMany({
+      where: { condominiumId, isActive: true },
+      include: {
+        currentOwner: { select: { name: true, email: true } },
+        charges: {
+          where: { status: { in: ['PENDING', 'PARTIAL', 'OVERDUE'] } },
+          select: { id: true },
+          take: 1,
+        },
+      },
+      orderBy: { identifier: 'asc' },
+    });
+
+    const result: UnitForPayment[] = units.map((unit: any) => ({
+      id: unit.id,
+      identifier: unit.identifier,
+      ownerName: unit.currentOwner?.name ?? null,
+      ownerEmail: unit.currentOwner?.email ?? null,
+      hasOutstandingCharges: unit.charges.length > 0,
+    }));
+
+    return { success: true, data: result };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ChargeForForm — richer shape for the payment registration form
+// Includes quota description for display purposes
+// ---------------------------------------------------------------------------
+
+export interface ChargeForForm {
+  id: string;
+  description: string;
+  amount: number;
+  paidAmount: number;
+  status: 'PENDING' | 'PARTIAL' | 'OVERDUE';
+  dueDate: string; // ISO date string (serializable)
+}
+
+// ---------------------------------------------------------------------------
+// getOutstandingChargesForFormAction
+// ---------------------------------------------------------------------------
+
+/**
+ * Return outstanding charges for a unit, enriched with quota description
+ * and serialized (number amounts, string dates) for use in client components.
+ */
+export async function getOutstandingChargesForFormAction(
+  unitId: string,
+): Promise<ActionResult<ChargeForForm[]>> {
+  try {
+    await requireAdmin();
+
+    const charges = await prisma.charge.findMany({
+      where: {
+        unitId,
+        status: { in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
+      },
+      include: {
+        quota: { select: { description: true } },
+      },
+      orderBy: { dueDate: 'asc' },
+    });
+
+    const result: ChargeForForm[] = charges.map((c: any) => ({
+      id: c.id,
+      description: c.quota.description,
+      amount: Number(c.amount),
+      paidAmount: Number(c.paidAmount),
+      status: c.status as 'PENDING' | 'PARTIAL' | 'OVERDUE',
+      dueDate: c.dueDate.toISOString(),
+    }));
+
+    return { success: true, data: result };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}

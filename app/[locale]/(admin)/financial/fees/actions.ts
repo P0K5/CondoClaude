@@ -159,7 +159,7 @@ export async function calculateDistributionAction(
     const totalAmountDecimal = new Prisma.Decimal(totalAmount);
 
     const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> = activeUnits.map(
-      (u) => ({
+      (u: any) => ({
         id: u.id,
         permilage: new Prisma.Decimal(u.permilage.toString()),
       }),
