@@ -71,6 +71,13 @@ enum AnnouncementType {
   MAINTENANCE
 }
 
+enum AuditAction {
+  PAYMENT_REGISTERED
+  RECEIPT_GENERATED
+  RECEIPT_EMAILED
+  RECEIPT_EMAIL_FAILED
+}
+
 enum TicketCategory {
   PLUMBING
   ELECTRICAL
@@ -111,14 +118,16 @@ model Condominium {
   updatedAt              DateTime @updatedAt
 
   // Relations
-  units         Unit[]
-  users         User[]
-  quotas        Quota[]
-  charges       Charge[]
-  payments      Payment[]
-  expenses      Expense[]
-  announcements Announcement[]
-  tickets       Ticket[]
+  units            Unit[]
+  users            User[]
+  quotas           Quota[]
+  charges          Charge[]
+  payments         Payment[]
+  expenses         Expense[]
+  announcements    Announcement[]
+  tickets          Ticket[]
+  auditLogs        AuditLog[]
+  receiptSequences ReceiptSequence[]
 
   @@index([id])
 }
@@ -199,6 +208,7 @@ model User {
   ownerHistoryAsPrevious   UnitOwnerHistory[] @relation("UnitOwnerHistoryPrevious")
   ownerHistoryAsNew        UnitOwnerHistory[] @relation("UnitOwnerHistoryNew")
   accounts                 Account[]
+  auditLogs                AuditLog[]
 
   @@index([condominiumId])
   @@index([email])
@@ -412,4 +422,34 @@ model TicketComment {
   author User   @relation(fields: [authorId], references: [id])
 
   @@index([ticketId])
+}
+
+model AuditLog {
+  id            String      @id @default(cuid())
+  action        AuditAction
+  entityType    String
+  entityId      String
+  userId        String
+  timestamp     DateTime    @default(now())
+  details       Json
+  condominiumId String
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@index([condominiumId])
+  @@index([entityType, entityId])
+  @@index([userId])
+}
+
+model ReceiptSequence {
+  id            String @id @default(cuid())
+  condominiumId String
+  year          Int
+  lastNumber    Int    @default(0)
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+
+  @@unique([condominiumId, year])
+  @@index([condominiumId])
 }
