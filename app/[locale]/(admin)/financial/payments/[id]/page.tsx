@@ -1,0 +1,52 @@
+import { notFound, redirect } from 'next/navigation';
+import { getServerSession } from '@/lib/auth/session';
+import { prisma } from '@/lib/prisma';
+import { getPaymentById } from '@/services/payment.service';
+import { PaymentDetailClient } from './payment-detail-client';
+
+interface PaymentDetailPageProps {
+  params: Promise<{
+    locale: string;
+    id: string;
+  }>;
+}
+
+export default async function PaymentDetailPage({ params }: PaymentDetailPageProps) {
+  const { locale, id } = await params;
+  const session = await getServerSession();
+
+  if (!session?.user?.condominiumId) {
+    redirect('/auth/signin');
+  }
+
+  const condominiumId = session.user.condominiumId;
+
+  const payment = await getPaymentById(prisma, id);
+
+  if (!payment || payment.condominiumId !== condominiumId) {
+    notFound();
+  }
+
+  // Get all payments with the same receipt number to show all charges covered
+  const allPaymentsForReceipt = await prisma.payment.findMany({
+    where: { receiptNumber: payment.receiptNumber, condominiumId },
+    include: { charge: { include: { quota: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+
+  // Get audit logs for this payment
+  const auditLogs = await prisma.auditLog.findMany({
+    where: { entityType: 'Payment', entityId: id },
+    include: { user: { select: { name: true, email: true } } },
+    orderBy: { timestamp: 'asc' },
+  });
+
+  return (
+    <PaymentDetailClient
+      payment={payment}
+      allPaymentsForReceipt={allPaymentsForReceipt}
+      auditLogs={auditLogs}
+      locale={locale}
+    />
+  );
+}
