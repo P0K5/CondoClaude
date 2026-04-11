@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useTransition, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
 import {
   Landmark,
   Smartphone,
@@ -98,7 +97,6 @@ export function PaymentFormClient({
   preselectedChargeId,
 }: PaymentFormClientProps) {
   const router = useRouter();
-  const t = useTranslations('payments.form');
   const amountHelpId = useId();
   const [isPending, startTransition] = useTransition();
 
