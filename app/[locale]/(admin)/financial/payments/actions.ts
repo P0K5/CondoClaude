@@ -258,3 +258,113 @@ export async function getPaymentKPIsAction(
     return { success: false, error: message };
   }
 }
+
+// ---------------------------------------------------------------------------
+// UnitForPayment — lightweight shape for the payment form combobox
+// ---------------------------------------------------------------------------
+
+export interface UnitForPayment {
+  id: string;
+  identifier: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  hasOutstandingCharges: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// getUnitsForPaymentAction
+// ---------------------------------------------------------------------------
+
+/**
+ * Return all active units for the condominium, annotated with whether they
+ * have at least one outstanding charge (PENDING / PARTIAL / OVERDUE).
+ * Used to populate the unit combobox on the payment registration form.
+ */
+export async function getUnitsForPaymentAction(
+  condominiumId: string,
+): Promise<ActionResult<UnitForPayment[]>> {
+  try {
+    await requireAdmin();
+
+    const units = await prisma.unit.findMany({
+      where: { condominiumId, isActive: true },
+      include: {
+        currentOwner: { select: { name: true, email: true } },
+        charges: {
+          where: { status: { in: ['PENDING', 'PARTIAL', 'OVERDUE'] } },
+          select: { id: true },
+          take: 1,
+        },
+      },
+      orderBy: { identifier: 'asc' },
+    });
+
+    const result: UnitForPayment[] = units.map((unit) => ({
+      id: unit.id,
+      identifier: unit.identifier,
+      ownerName: unit.currentOwner?.name ?? null,
+      ownerEmail: unit.currentOwner?.email ?? null,
+      hasOutstandingCharges: unit.charges.length > 0,
+    }));
+
+    return { success: true, data: result };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ChargeForForm — richer shape for the payment registration form
+// Includes quota description for display purposes
+// ---------------------------------------------------------------------------
+
+export interface ChargeForForm {
+  id: string;
+  description: string;
+  amount: number;
+  paidAmount: number;
+  status: 'PENDING' | 'PARTIAL' | 'OVERDUE';
+  dueDate: string; // ISO date string (serializable)
+}
+
+// ---------------------------------------------------------------------------
+// getOutstandingChargesForFormAction
+// ---------------------------------------------------------------------------
+
+/**
+ * Return outstanding charges for a unit, enriched with quota description
+ * and serialized (number amounts, string dates) for use in client components.
+ */
+export async function getOutstandingChargesForFormAction(
+  unitId: string,
+): Promise<ActionResult<ChargeForForm[]>> {
+  try {
+    await requireAdmin();
+
+    const charges = await prisma.charge.findMany({
+      where: {
+        unitId,
+        status: { in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
+      },
+      include: {
+        quota: { select: { description: true } },
+      },
+      orderBy: { dueDate: 'asc' },
+    });
+
+    const result: ChargeForForm[] = charges.map((c) => ({
+      id: c.id,
+      description: c.quota.description,
+      amount: Number(c.amount),
+      paidAmount: Number(c.paidAmount),
+      status: c.status as 'PENDING' | 'PARTIAL' | 'OVERDUE',
+      dueDate: c.dueDate.toISOString(),
+    }));
+
+    return { success: true, data: result };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
