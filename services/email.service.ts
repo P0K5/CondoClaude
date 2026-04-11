@@ -75,10 +75,27 @@ export async function sendReceiptEmail(
       return { success: false, error: 'No email found for unit owner' };
     }
 
-    // 3. Generate PDF buffer
+    // 3. Fetch all payments sharing this receipt number (multi-charge support)
+    const allPaymentsForReceipt = await prisma.payment.findMany({
+      where: {
+        receiptNumber: payment.receiptNumber,
+        condominiumId: payment.condominiumId,
+      },
+      include: { charge: { include: { quota: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    // 4. Generate PDF buffer
     const condominiumName = payment.unit.condominium?.name || 'Condominium';
     const condominiumAddress = payment.unit.condominium?.address || '';
     const condominiumNif = payment.unit.condominium?.nif || undefined;
+
+    const receiptCharges = allPaymentsForReceipt.map((p) => ({
+      description: p.charge.quota.description,
+      period: '',
+      amount: `€ ${Number(p.amount).toFixed(2).replace('.', ',')}`,
+    }));
+    const receiptTotal = allPaymentsForReceipt.reduce((sum, p) => sum + Number(p.amount), 0);
 
     const pdfBuffer = await renderReceiptToBuffer({
       receiptNumber: payment.receiptNumber,
@@ -88,28 +105,22 @@ export async function sendReceiptEmail(
       unitIdentifier: payment.unit.identifier,
       ownerName: payment.unit.currentOwner?.name || 'Unit Owner',
       ownerNif: payment.unit.currentOwner?.nif || undefined,
-      charges: [
-        {
-          description: payment.charge.quota.description,
-          period: '', // TODO: compute period from quota
-          amount: `€ ${payment.amount.toFixed(2).replace('.', ',')}`,
-        },
-      ],
-      totalAmount: `€ ${payment.amount.toFixed(2).replace('.', ',')}`,
+      charges: receiptCharges,
+      totalAmount: `€ ${receiptTotal.toFixed(2).replace('.', ',')}`,
       paymentMethod: payment.method,
       paymentDate: formatDatePT(payment.paymentDate),
       registeredBy: payment.registeredBy?.name || 'Admin',
       emissionDate: formatDateShort(new Date()),
     });
 
-    // 4. Prepare email
+    // 5. Prepare email
     const resend = new Resend(process.env.RESEND_API_KEY);
     const subjectLine =
       locale === 'pt'
         ? `[${condominiumName}] Recibo ${payment.receiptNumber}`
         : `[${condominiumName}] Receipt ${payment.receiptNumber}`;
 
-    // 5. Send email via Resend
+    // 6. Send email via Resend
     const emailResult = await resend.emails.send({
       from: 'receipts@condoclaude.com',
       to: [ownerEmail],
@@ -133,7 +144,7 @@ export async function sendReceiptEmail(
       throw new Error(emailResult.error.message);
     }
 
-    // 6. Update receiptSentAt on all payments with the same receipt number
+    // 7. Update receiptSentAt on all payments with the same receipt number
     await prisma.payment.updateMany({
       where: {
         receiptNumber: payment.receiptNumber,
@@ -144,7 +155,7 @@ export async function sendReceiptEmail(
       },
     });
 
-    // 7. Write success AuditLog entry
+    // 8. Write success AuditLog entry
     await prisma.auditLog.create({
       data: {
         action: 'RECEIPT_EMAILED' as AuditAction,
