@@ -363,6 +363,7 @@ export async function getPayments(
       { receiptNumber: { contains: term, mode: 'insensitive' } },
       { reference: { contains: term, mode: 'insensitive' } },
       { notes: { contains: term, mode: 'insensitive' } },
+      { unit: { currentOwner: { name: { contains: term, mode: 'insensitive' } } } },
     ];
   }
 

@@ -593,6 +593,40 @@ async function runTests() {
     assert(threw, 'should throw when no matching charges are found');
   });
 
+  // ── getPayments: owner name search ──────────────────────────────────────
+
+  await test('getPayments: search filter includes owner name OR condition', async () => {
+    let capturedWhere: unknown = null;
+
+    const mockPrisma = {
+      payment: {
+        findMany: ({ where }: Record<string, unknown>) => {
+          capturedWhere = where;
+          return Promise.resolve([]);
+        },
+        count: () => Promise.resolve(0),
+      },
+      $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
+    } as unknown as PrismaClient;
+
+    const { getPayments } = await import('../payment.service');
+    await getPayments(mockPrisma, 'condo-1', { search: 'João' });
+
+    assert(capturedWhere !== null, 'where clause should be captured');
+    const w = capturedWhere as Record<string, unknown>;
+    const or = w['OR'] as Array<Record<string, unknown>>;
+    assert(Array.isArray(or), 'OR array should exist when search is provided');
+    assert(or.length === 4, `OR array should have 4 conditions, got ${or.length}`);
+
+    const hasOwnerNameFilter = or.some((condition) => {
+      const unit = condition['unit'] as Record<string, unknown> | undefined;
+      const owner = unit?.['currentOwner'] as Record<string, unknown> | undefined;
+      const name = owner?.['name'] as Record<string, unknown> | undefined;
+      return name?.['contains'] === 'João';
+    });
+    assert(hasOwnerNameFilter, 'OR array should include owner name search condition');
+  });
+
   // ── Summary ──────────────────────────────────────────────────────────────
 
   console.log(`\n${'─'.repeat(50)}`);
