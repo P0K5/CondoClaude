@@ -62,7 +62,7 @@ export async function sendReceiptEmail(
         data: {
           action: 'RECEIPT_EMAIL_FAILED' as AuditAction,
           entityType: 'Payment',
-          entityId: payment.id,
+          entityId: payment.receiptNumber,
           userId: payment.registeredById,
           condominiumId: payment.condominiumId,
           details: {
@@ -149,7 +149,7 @@ export async function sendReceiptEmail(
       data: {
         action: 'RECEIPT_EMAILED' as AuditAction,
         entityType: 'Payment',
-        entityId: payment.id,
+        entityId: payment.receiptNumber,
         userId: payment.registeredById,
         condominiumId: payment.condominiumId,
         details: {
@@ -176,7 +176,7 @@ export async function sendReceiptEmail(
           data: {
             action: 'RECEIPT_EMAIL_FAILED' as AuditAction,
             entityType: 'Payment',
-            entityId: payment.id,
+            entityId: payment.receiptNumber,
             userId: payment.registeredById,
             condominiumId: payment.condominiumId,
             details: {

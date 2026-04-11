@@ -258,7 +258,7 @@ export async function registerPayment(
       data: {
         action: 'PAYMENT_REGISTERED' as AuditAction,
         entityType: 'Payment',
-        entityId: paymentIds[0],
+        entityId: receiptNumber,
         userId: data.registeredById,
         condominiumId: data.condominiumId,
         details: {

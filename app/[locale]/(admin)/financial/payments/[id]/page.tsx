@@ -36,7 +36,7 @@ export default async function PaymentDetailPage({ params }: PaymentDetailPagePro
 
   // Get audit logs for this payment
   const auditLogs = await prisma.auditLog.findMany({
-    where: { entityType: 'Payment', entityId: id },
+    where: { entityType: 'Payment', entityId: payment.receiptNumber },
     include: { user: { select: { name: true, email: true } } },
     orderBy: { timestamp: 'asc' },
   });
