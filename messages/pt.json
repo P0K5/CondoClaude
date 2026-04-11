@@ -785,5 +785,47 @@
         "custom": "Distribuição Personalizada"
       }
     }
+  },
+  "payments": {
+    "listing": {
+      "title": "Pagamentos",
+      "description": "Todos os pagamentos registados",
+      "createButton": "+ Registar Pagamento",
+      "empty": {
+        "title": "Nenhum pagamento ainda",
+        "description": "Registre o seu primeiro pagamento para começar"
+      },
+      "noResults": {
+        "title": "Nenhum resultado encontrado",
+        "description": "Nenhum pagamento corresponde à sua pesquisa ou filtros atuais."
+      },
+      "error": "Falha ao carregar pagamentos. Tente novamente."
+    },
+    "table": {
+      "receipt": "Recibo #",
+      "unit": "Fração",
+      "owner": "Proprietário",
+      "amount": "Valor",
+      "method": "Método de Pagamento",
+      "date": "Data",
+      "actions": "Ações"
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquise por recibo ou fração...",
+      "methodFilter": "Método de Pagamento",
+      "allMethods": "Todos os métodos",
+      "dateFromLabel": "De",
+      "dateToLabel": "Até"
+    },
+    "kpi": {
+      "thisMonth": "Este Mês",
+      "outstanding": "Em Aberto",
+      "overdue": "Atrasado"
+    },
+    "actions": {
+      "view": "Ver Detalhes",
+      "download": "Descarregar Recibo",
+      "resend": "Reenviar Email"
+    }
   }
 }

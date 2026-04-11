@@ -785,5 +785,47 @@
         "custom": "Custom Distribution"
       }
     }
+  },
+  "payments": {
+    "listing": {
+      "title": "Payments",
+      "description": "All registered payments",
+      "createButton": "+ Register Payment",
+      "empty": {
+        "title": "No payments yet",
+        "description": "Register your first payment to get started"
+      },
+      "noResults": {
+        "title": "No results found",
+        "description": "No payments match your current search or filters."
+      },
+      "error": "Failed to load payments. Please try again."
+    },
+    "table": {
+      "receipt": "Receipt #",
+      "unit": "Unit",
+      "owner": "Owner",
+      "amount": "Amount",
+      "method": "Payment Method",
+      "date": "Date",
+      "actions": "Actions"
+    },
+    "filters": {
+      "searchPlaceholder": "Search by receipt or unit...",
+      "methodFilter": "Payment Method",
+      "allMethods": "All methods",
+      "dateFromLabel": "From",
+      "dateToLabel": "To"
+    },
+    "kpi": {
+      "thisMonth": "This Month",
+      "outstanding": "Outstanding",
+      "overdue": "Overdue"
+    },
+    "actions": {
+      "view": "View Details",
+      "download": "Download Receipt",
+      "resend": "Resend Email"
+    }
   }
 }
