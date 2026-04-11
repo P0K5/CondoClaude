@@ -826,6 +826,51 @@
       "view": "View Details",
       "download": "Download Receipt",
       "resend": "Resend Email"
+    },
+    "methods": {
+      "TRANSFER": "Bank Transfer",
+      "MBWAY": "MBWAY",
+      "CASH": "Cash",
+      "CHECK": "Check",
+      "OTHER": "Other"
+    },
+    "detail": {
+      "breadcrumb": {
+        "financial": "Financial",
+        "payments": "Payments"
+      },
+      "card": {
+        "title": "Payment Details",
+        "receiptNumber": "Receipt Number",
+        "unit": "Unit",
+        "amount": "Amount",
+        "method": "Payment Method",
+        "reference": "Reference",
+        "paymentDate": "Payment Date",
+        "registeredBy": "Registered by"
+      },
+      "chargeCovered": {
+        "title": "Charges Covered",
+        "period": "Period",
+        "full": "Full",
+        "partial": "Partial",
+        "of": "of"
+      },
+      "actions": {
+        "downloadReceipt": "Download Receipt",
+        "resendEmail": "Resend Email"
+      },
+      "auditTrail": {
+        "title": "Audit Trail",
+        "empty": "No audit entries",
+        "paymentRegistered": "Payment registered by {user}",
+        "receiptGenerated": "Receipt {number} generated",
+        "receiptEmailed": "Receipt emailed to {email}",
+        "emailFailed": "Email sending failed: {error}"
+      },
+      "resendNotYetConfigured": "Email service not yet configured",
+      "unknownUser": "Unknown user",
+      "unknownError": "Unknown error"
     }
   }
 }

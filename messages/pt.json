@@ -826,6 +826,51 @@
       "view": "Ver Detalhes",
       "download": "Descarregar Recibo",
       "resend": "Reenviar Email"
+    },
+    "methods": {
+      "TRANSFER": "Transferência Bancária",
+      "MBWAY": "MBWAY",
+      "CASH": "Numerário",
+      "CHECK": "Cheque",
+      "OTHER": "Outro"
+    },
+    "detail": {
+      "breadcrumb": {
+        "financial": "Financeiro",
+        "payments": "Pagamentos"
+      },
+      "card": {
+        "title": "Detalhes do Pagamento",
+        "receiptNumber": "Número do Recibo",
+        "unit": "Fração",
+        "amount": "Valor",
+        "method": "Método de Pagamento",
+        "reference": "Referência",
+        "paymentDate": "Data do Pagamento",
+        "registeredBy": "Registado por"
+      },
+      "chargeCovered": {
+        "title": "Encargos Cobertos",
+        "period": "Período",
+        "full": "Completo",
+        "partial": "Parcial",
+        "of": "de"
+      },
+      "actions": {
+        "downloadReceipt": "Descarregar Recibo",
+        "resendEmail": "Reenviar Email"
+      },
+      "auditTrail": {
+        "title": "Registo de Auditoria",
+        "empty": "Sem entradas de auditoria",
+        "paymentRegistered": "Pagamento registado por {user}",
+        "receiptGenerated": "Recibo {number} gerado",
+        "receiptEmailed": "Recibo enviado para {email}",
+        "emailFailed": "Falha ao enviar e-mail: {error}"
+      },
+      "resendNotYetConfigured": "Serviço de e-mail ainda não configurado",
+      "unknownUser": "Utilizador desconhecido",
+      "unknownError": "Erro desconhecido"
     }
   }
 }
