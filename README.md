@@ -12,28 +12,33 @@ CondoGest is a web-based platform for autonomous condominium administration unde
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 14+ (App Router) |
+| Framework | Next.js 16 (App Router) |
 | Language | TypeScript |
-| Styling | Tailwind CSS + shadcn/ui |
+| Styling | Tailwind CSS v4 + shadcn/ui |
 | Database | PostgreSQL (Supabase) |
-| ORM | Prisma |
+| ORM | Prisma 7 |
 | Authentication | Auth.js (NextAuth v5) — magic links |
 | Email | Resend + React Email |
-| PDF Generation | @react-pdf/renderer |
 | Internationalization | next-intl (PT/EN) |
 | Validation | Zod |
-| File Storage | Supabase Storage |
+| Testing | Playwright (E2E) |
 | Hosting | Vercel + Supabase |
-| Monitoring | Vercel Analytics + Sentry |
 
-## Key Features (V1)
+## Implemented Features
 
-- **Financial management** — fees (ordinary/extraordinary), payment registration, PDF receipts, expense tracking, reserve fund, balance sheets
-- **Communication** — automated emails, announcement board, issue tracking (tickets)
-- **Unit owner portal** — personal financial view, receipt downloads, issue reporting
-- **Admin portal** — full condominium management dashboard with KPIs
-- **Bilingual** — Portuguese and English
-- **GDPR compliant** — data minimization, right to erasure, audit logging
+- **Unit management** — create and manage condominium units, assign owners, track ownership history
+- **Owner management** — invite owners via magic link, manage profiles and unit assignments
+- **Fee management** — define ordinary and extraordinary quotas, generate per-unit charges
+- **Payment registration** — register payments against charges, generate numbered PDF receipts, send receipt emails
+- **Audit logging** — full audit trail for financial operations
+
+## Planned / In Progress
+
+- **Expense management** — record and categorize condominium expenses with attachments
+- **Financial dashboard** — KPIs, balance sheets, reserve fund overview
+- **Announcement board** — post and manage announcements to owners
+- **Ticket system** — owners report issues; admins manage resolution
+- **Owner portal** — personal financial view, receipt downloads, issue reporting
 
 ## Project Structure
 
@@ -42,14 +47,15 @@ CondoGest is a web-based platform for autonomous condominium administration unde
   /[locale]           # i18n routes (pt/en)
     /(admin)          # Admin portal
     /(portal)         # Unit owner portal
-  /api                # API routes (webhooks, cron)
+  /api                # API routes (auth, receipts, cron, health)
 /components           # Reusable React components
 /lib                  # Utilities, configs, helpers
-/services             # Business logic (financial, email, PDF)
+/services             # Business logic (financial, email, PDF, user)
 /prisma               # Schema, migrations, seed data
 /messages             # Translation files (pt.json, en.json)
 /emails               # Email templates (React Email)
 /types                # TypeScript types and interfaces
+/e2e                  # Playwright end-to-end tests
 /docs                 # Technical specification and design specs
 /agents               # AI agent system prompts
 ```
@@ -57,7 +63,7 @@ CondoGest is a web-based platform for autonomous condominium administration unde
 ## Documentation
 
 - [Technical Specification](docs/specification.md) — full project spec including data model, API design, and roadmap
-- [Agent Team](agents/) — multi-agent system prompts (PM, Designer, Senior Dev, Mid Dev, Junior Dev)
+- [Agent Team](agents/) — multi-agent system prompts (PM, Designer, Mid Dev, Junior Dev)
 - [CLAUDE.md](CLAUDE.md) — orchestration setup and operating modes
 
 ## Development
@@ -74,6 +80,17 @@ npx prisma migrate dev
 
 # Start development server
 npm run dev
+```
+
+### Running tests
+
+```bash
+# Seed E2E test data and run Playwright tests
+npm run seed:e2e
+npm run test:e2e
+
+# Interactive UI mode
+npm run test:e2e:ui
 ```
 
 ## License
