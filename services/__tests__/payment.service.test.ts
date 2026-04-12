@@ -761,6 +761,51 @@ async function runTests() {
     assert(hasOwnerNameFilter, 'OR array should include owner name search condition');
   });
 
+  // ── allocatePayment: kind-agnostic allocation ────────────────────────────
+
+  await test('allocatePayment: kind-agnostic — allocates PENALTY and ADJUSTMENT charges same as BUDGET', async () => {
+    // ChargeForAllocation has no kind field — allocatePayment is purely amount/status/dueDate-based
+    const penalty = toAllocation(makeCharge({
+      id: 'penalty-1',
+      amount: new Prisma.Decimal('20.00'),
+      dueDate: new Date('2026-01-01'),
+    }));
+    const adjustment = toAllocation(makeCharge({
+      id: 'adjustment-1',
+      amount: new Prisma.Decimal('50.00'),
+      dueDate: new Date('2026-02-01'),
+    }));
+
+    const { allocations, overpayment } = allocatePayment(new Prisma.Decimal('70.00'), [penalty, adjustment]);
+
+    assert(allocations.length === 2, `expected 2 allocations, got ${allocations.length}`);
+    const penaltyAlloc = allocations.find((a) => a.chargeId === 'penalty-1')!;
+    const adjustAlloc = allocations.find((a) => a.chargeId === 'adjustment-1')!;
+    assert(penaltyAlloc.allocated.equals(new Prisma.Decimal('20.00')), 'PENALTY charge should get full 20');
+    assert(penaltyAlloc.newStatus === 'PAID', 'PENALTY charge should be PAID');
+    assert(adjustAlloc.allocated.equals(new Prisma.Decimal('50.00')), 'ADJUSTMENT charge should get full 50');
+    assert(adjustAlloc.newStatus === 'PAID', 'ADJUSTMENT charge should be PAID');
+    assert(overpayment.equals(new Prisma.Decimal('0')), 'no overpayment expected');
+  });
+
+  await test('allocatePayment: PENALTY charge FIFO ordering by dueDate', async () => {
+    const budget = toAllocation(makeCharge({
+      id: 'budget-1',
+      amount: new Prisma.Decimal('100.00'),
+      dueDate: new Date('2026-02-01'),
+    }));
+    const penalty = toAllocation(makeCharge({
+      id: 'penalty-1',
+      amount: new Prisma.Decimal('10.00'),
+      dueDate: new Date('2026-01-01'), // older due date → gets paid first
+    }));
+
+    const { allocations } = allocatePayment(new Prisma.Decimal('10.00'), [budget, penalty]);
+
+    assert(allocations.length === 1, `expected 1 allocation (FIFO), got ${allocations.length}`);
+    assert(allocations[0]!.chargeId === 'penalty-1', 'older PENALTY charge should be paid first (FIFO)');
+  });
+
   // ── Summary ──────────────────────────────────────────────────────────────
 
   console.log(`\n${'─'.repeat(50)}`);
