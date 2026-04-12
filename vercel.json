@@ -1,8 +1,8 @@
 {
   "crons": [
     {
-      "path": "/api/cron/generate-quotas",
-      "schedule": "0 2 1 * *"
+      "path": "/api/cron/daily-financial-sweep",
+      "schedule": "0 6 * * *"
     }
   ]
 }
