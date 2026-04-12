@@ -582,13 +582,14 @@ model AuditLog {
   action        AuditAction
   entityType    String
   entityId      String
-  userId        String
+  /// Null for system-generated actions (e.g. cron jobs)
+  userId        String?
   timestamp     DateTime    @default(now())
   details       Json
   condominiumId String
 
   condominium Condominium @relation(fields: [condominiumId], references: [id])
-  user        User        @relation(fields: [userId], references: [id])
+  user        User?       @relation(fields: [userId], references: [id])
 
   @@index([condominiumId])
   @@index([entityType, entityId])
