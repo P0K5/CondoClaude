@@ -130,21 +130,11 @@ function buildPrismaMock(
     return true;
   }
 
-  // Simulate raw SQL UPDATE for ReceiptSequence
+  // Simulate raw SQL for ReceiptSequence.
+  // INSERT INTO is checked FIRST because the INSERT's ON CONFLICT DO UPDATE
+  // clause also contains "UPDATE", which would wrongly match the UPDATE-only branch.
   async function queryRaw(strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]> {
     const sql = strings.join('?');
-    if (sql.includes('UPDATE') && sql.includes('ReceiptSequence')) {
-      const condominiumId = values[0] as string;
-      const year = values[1] as number;
-      const existing = receiptSequences.find(
-        (rs) => rs.condominiumId === condominiumId && rs.year === year,
-      );
-      if (existing) {
-        existing.lastNumber += 1;
-        return [{ lastNumber: existing.lastNumber }];
-      }
-      return []; // no row → triggers INSERT path
-    }
     if (sql.includes('INSERT INTO') && sql.includes('ReceiptSequence')) {
       const condominiumId = values[0] as string;
       const year = values[1] as number;
@@ -165,6 +155,18 @@ function buildPrismaMock(
         receiptSequences.push(newSeq);
         return [{ lastNumber: 1 }];
       }
+    }
+    if (sql.includes('UPDATE') && sql.includes('ReceiptSequence')) {
+      const condominiumId = values[0] as string;
+      const year = values[1] as number;
+      const existing = receiptSequences.find(
+        (rs) => rs.condominiumId === condominiumId && rs.year === year,
+      );
+      if (existing) {
+        existing.lastNumber += 1;
+        return [{ lastNumber: existing.lastNumber }];
+      }
+      return []; // no row → triggers INSERT path
     }
     return [];
   }
@@ -591,6 +593,138 @@ async function runTests() {
       threw = true;
     }
     assert(threw, 'should throw when no matching charges are found');
+  });
+
+  await test('registerPayment: isCreditPayment is false for regular payment methods', async () => {
+    const charges = [
+      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+    ];
+    const prisma = buildPrismaMock(charges);
+
+    const result = await registerPayment(prisma, {
+      condominiumId: 'condo-1',
+      unitId: 'unit-1',
+      amount: 100,
+      method: 'TRANSFER',
+      paymentDate: new Date('2026-04-11'),
+      registeredById: 'user-1',
+      chargeIds: ['c1'],
+    });
+
+    assert(result.isCreditPayment === false, 'isCreditPayment should be false for TRANSFER method');
+  });
+
+  await test('registerPayment: CREDIT method — isCreditPayment is true', async () => {
+    const charges = [
+      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+    ];
+    const prisma = buildPrismaMock(charges);
+
+    const result = await registerPayment(prisma, {
+      condominiumId: 'condo-1',
+      unitId: 'unit-1',
+      amount: 100,
+      method: 'CREDIT',
+      paymentDate: new Date('2026-04-11'),
+      registeredById: 'user-1',
+      chargeIds: ['c1'],
+    });
+
+    assert(result.isCreditPayment === true, 'isCreditPayment should be true for CREDIT method');
+  });
+
+  await test('registerPayment: CREDIT method — receipt number uses CRED- prefix', async () => {
+    const charges = [
+      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+    ];
+    const prisma = buildPrismaMock(charges);
+
+    const result = await registerPayment(prisma, {
+      condominiumId: 'condo-1',
+      unitId: 'unit-1',
+      amount: 100,
+      method: 'CREDIT',
+      paymentDate: new Date('2026-04-11'),
+      registeredById: 'user-1',
+      chargeIds: ['c1'],
+    });
+
+    assert(
+      result.receiptNumber.startsWith('CRED-'),
+      `CREDIT receipt should start with CRED-, got: ${result.receiptNumber}`,
+    );
+    assert(
+      !/^REC-/.test(result.receiptNumber),
+      'CREDIT receipt should not use REC- prefix',
+    );
+  });
+
+  await test('registerPayment: CREDIT method — does not increment ReceiptSequence', async () => {
+    const charges = [
+      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+    ];
+    const prisma = buildPrismaMock(charges);
+
+    await registerPayment(prisma, {
+      condominiumId: 'condo-1',
+      unitId: 'unit-1',
+      amount: 100,
+      method: 'CREDIT',
+      paymentDate: new Date('2026-04-11'),
+      registeredById: 'user-1',
+      chargeIds: ['c1'],
+    });
+
+    const sequences = prisma._receiptSequences();
+    assert(sequences.length === 0, 'CREDIT payment should not create a ReceiptSequence row');
+  });
+
+  await test('registerPayment: CREDIT method — audit action is CREDIT_APPLIED', async () => {
+    const charges = [
+      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+    ];
+    const prisma = buildPrismaMock(charges);
+
+    await registerPayment(prisma, {
+      condominiumId: 'condo-1',
+      unitId: 'unit-1',
+      amount: 100,
+      method: 'CREDIT',
+      paymentDate: new Date('2026-04-11'),
+      registeredById: 'user-1',
+      chargeIds: ['c1'],
+    });
+
+    const auditLogs = prisma._auditLogs();
+    assert(auditLogs.length === 1, 'should have 1 audit log');
+    assert(
+      auditLogs[0]!.action === 'CREDIT_APPLIED',
+      `expected CREDIT_APPLIED audit action, got: ${auditLogs[0]!.action}`,
+    );
+  });
+
+  await test('registerPayment: CREDIT method — charge is still updated correctly', async () => {
+    const charges = [
+      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+    ];
+    const prisma = buildPrismaMock(charges);
+
+    await registerPayment(prisma, {
+      condominiumId: 'condo-1',
+      unitId: 'unit-1',
+      amount: 100,
+      method: 'CREDIT',
+      paymentDate: new Date('2026-04-11'),
+      registeredById: 'user-1',
+      chargeIds: ['c1'],
+    });
+
+    const updatedCharges = prisma._charges();
+    assert(updatedCharges[0]!.status === 'PAID', 'charge should be PAID after CREDIT payment');
+    assert(
+      updatedCharges[0]!.paidAmount.equals(new Prisma.Decimal('100.00')),
+      'charge paidAmount should be 100 after CREDIT payment',
+    );
   });
 
   // ── getPayments: owner name search ──────────────────────────────────────

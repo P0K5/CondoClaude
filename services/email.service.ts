@@ -91,7 +91,7 @@ export async function sendReceiptEmail(
     const condominiumNif = payment.unit.condominium?.nif || undefined;
 
     const receiptCharges = allPaymentsForReceipt.map((p) => ({
-      description: p.charge.quota.description,
+      description: p.charge.quota?.description ?? 'Payment',
       period: '',
       amount: `€ ${Number(p.amount).toFixed(2).replace('.', ',')}`,
     }));

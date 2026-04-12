@@ -65,6 +65,7 @@ export interface RegisterPaymentResult {
   paymentIds: string[];
   allocations: AllocationEntry[];
   overpaymentAmount: Prisma.Decimal;
+  isCreditPayment: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -190,7 +191,9 @@ export async function registerPayment(
   prisma: PrismaClient,
   data: RegisterPaymentData,
 ): Promise<RegisterPaymentResult> {
-  return prisma.$transaction(async (tx) => {
+  const isCreditPayment = data.method === 'CREDIT';
+
+  const result = await prisma.$transaction(async (tx) => {
     const amount = new Prisma.Decimal(data.amount);
     const year = data.paymentDate.getFullYear();
 
@@ -208,8 +211,12 @@ export async function registerPayment(
       throw new Error('No matching charges found for the given chargeIds.');
     }
 
-    // 2. Generate receipt number (atomic)
-    const receiptNumber = await generateReceiptNumber(tx, data.condominiumId, year);
+    // 2. Generate receipt number (atomic).
+    // CREDIT payments use a lightweight CRED- prefix instead of the REC- sequence
+    // so the ReceiptSequence table is not incremented for internal credit applications.
+    const receiptNumber = isCreditPayment
+      ? `CRED-${data.condominiumId.slice(0, 8)}-${Date.now()}`
+      : await generateReceiptNumber(tx, data.condominiumId, year);
 
     // 3. FIFO allocation
     const { allocations, overpayment } = allocatePayment(amount, charges);
@@ -256,7 +263,7 @@ export async function registerPayment(
     // 6. Write AuditLog entry
     await tx.auditLog.create({
       data: {
-        action: 'PAYMENT_REGISTERED' as AuditAction,
+        action: (isCreditPayment ? 'CREDIT_APPLIED' : 'PAYMENT_REGISTERED') as AuditAction,
         entityType: 'Payment',
         entityId: receiptNumber,
         userId: data.registeredById,
@@ -283,8 +290,23 @@ export async function registerPayment(
       paymentIds,
       allocations,
       overpaymentAmount: overpayment,
+      isCreditPayment,
     };
   });
+
+  // Auto-apply any available unit credit after a regular payment lands.
+  // Uses dynamic import to avoid a circular dependency (credit.service imports payment.service).
+  // Non-fatal: credit application failure must not roll back the payment.
+  if (!isCreditPayment) {
+    try {
+      const { applyCreditsToUnit } = await import('./credit.service');
+      await applyCreditsToUnit(prisma, data.unitId, data.registeredById);
+    } catch {
+      // Fail silently — the credit can be applied manually later.
+    }
+  }
+
+  return result;
 }
 
 // ---------------------------------------------------------------------------

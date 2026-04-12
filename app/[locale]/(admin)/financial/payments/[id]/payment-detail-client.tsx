@@ -245,9 +245,9 @@ export function PaymentDetailClient({
                 return (
                   <div key={p.id} className="flex items-start justify-between p-3 rounded-lg bg-muted/50">
                     <div className="flex-1">
-                      <p className="font-medium text-sm">{p.charge.quota.description}</p>
+                      <p className="font-medium text-sm">{p.charge.quota?.description ?? 'Payment'}</p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {p.charge.quota.period ? `${t('chargeCovered.period')}: ${p.charge.quota.period}` : ''}
+                        {p.charge.quota?.period ? `${t('chargeCovered.period')}: ${p.charge.quota.period}` : ''}
                       </p>
                     </div>
                     <div className="text-right ml-4">
