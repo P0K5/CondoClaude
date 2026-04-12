@@ -51,6 +51,8 @@ async function cleanupE2EData() {
     await prisma.expense.deleteMany({ where: { condominiumId: condoId } })
     await prisma.payment.deleteMany({ where: { condominiumId: condoId } })
     await prisma.charge.deleteMany({ where: { condominiumId: condoId } })
+    await prisma.unitCreditEntry.deleteMany({ where: { condominiumId: condoId } })
+    await prisma.annualBudget.deleteMany({ where: { condominiumId: condoId } })
     await prisma.quota.deleteMany({ where: { condominiumId: condoId } })
 
     if (unitIds.length > 0) {
@@ -92,6 +94,9 @@ async function main() {
       iban: 'PT50000000000000000000000',
       fiscalYear: 2026,
       reserveFundPercentage: 10.0,
+      penaltyGracePeriodDays: 0,
+      penaltyType: 'PERCENTAGE',
+      penaltyValue: 5,
     },
   })
   console.log('[seed-e2e] Created condominium:', condo.id)
@@ -233,7 +238,6 @@ async function main() {
       periodStart: new Date('2026-01-01'),
       periodEnd: new Date('2026-01-31'),
       dueDate: dueDate1,
-      isRecurring: true,
     },
   })
 
@@ -290,7 +294,6 @@ async function main() {
       periodStart: new Date('2026-04-01'),
       periodEnd: new Date('2026-04-30'),
       dueDate: dueDate2,
-      isRecurring: false,
     },
   })
 
