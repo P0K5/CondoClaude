@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { createBudgetDraft, activateBudget } from '../services/budget.service';
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL ?? "" });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -16,6 +17,8 @@ async function main() {
   await prisma.expense.deleteMany();
   await prisma.payment.deleteMany();
   await prisma.charge.deleteMany();
+  await prisma.unitCreditEntry.deleteMany();
+  await prisma.annualBudget.deleteMany();
   await prisma.quota.deleteMany();
   await prisma.user.deleteMany();
   await prisma.unit.deleteMany();
@@ -28,8 +31,11 @@ async function main() {
       address: "Rua das Flores, 42, 1200-001 Lisboa",
       nif: "509988040",
       iban: "PT50002700051234567890154",
-      fiscalYear: 2024,
+      fiscalYear: 2026,
       reserveFundPercentage: 10.0,
+      penaltyGracePeriodDays: 5,
+      penaltyType: "PERCENTAGE",
+      penaltyValue: 4,
     },
   });
 
@@ -211,66 +217,38 @@ async function main() {
 
   console.log("Assigned tenants to units");
 
-  // ====== CREATE QUOTAS AND CHARGES ======
-  // 6 months of ordinary quotas (Jan-Jun 2024)
-  const quotas = [];
-  const charges = [];
+  // ====== CREATE ANNUAL BUDGET (generates quotas + charges automatically) ======
+  const budgetDraft = await createBudgetDraft(prisma, {
+    condominiumId: condominium.id,
+    fiscalYear: 2026,
+    ordinaryAnnualAmount: 2400,        // 200/month × 12
+    reserveFundPercentage: 10,
+    distributionMethod: 'BY_PERMILAGE',
+    installments: 12,
+    dueDayOfMonth: 10,
+    effectiveFromMonth: 1,
+    penaltyEnabled: true,
+  });
 
-  for (let month = 0; month < 6; month++) {
-    const periodStart = new Date(2024, month, 1);
-    const periodEnd = new Date(2024, month + 1, 0);
-    const dueDate = new Date(2024, month + 1, 10);
+  const { quotasCreated, chargesCreated } = await activateBudget(
+    prisma,
+    budgetDraft.id,
+    adminUser.id,
+  );
 
-    // Total monthly fee varies between 150-300
-    const totalAmount = 200 + month * 10; // 200-250
+  console.log(`Created active budget: ${quotasCreated} quotas, ${chargesCreated} charges`);
 
-    const quota = await prisma.quota.create({
-      data: {
-        condominiumId: condominium.id,
-        type: "ORDINARY",
-        description: `Ordinary Quota - ${periodStart.toLocaleString("pt-PT", { month: "long", year: "numeric" })}`,
-        totalAmount,
-        distributionMethod: "BY_PERMILAGE",
-        periodStart,
-        periodEnd,
-        dueDate,
-        isRecurring: true,
-      },
-    });
-
-    quotas.push(quota);
-
-    // Create charges for each unit (distributed by permilage)
-    const totalPermilage = 1000; // Standard permilage total
-    for (const unit of allUnits) {
-      const charge = await prisma.charge.create({
-        data: {
-          condominiumId: condominium.id,
-          quotaId: quota.id,
-          unitId: unit.id,
-          amount: (totalAmount * Number(unit.permilage)) / totalPermilage,
-          status: "PENDING",
-          dueDate,
-        },
-      });
-      charges.push(charge);
-    }
-  }
-
-  console.log(`Created 6 ordinary quotas with ${charges.length} charges`);
-
-  // 1 extraordinary quota with equal distribution
+  // 1 extraordinary fee (manual, not part of budget)
   const extraordinaryQuota = await prisma.quota.create({
     data: {
       condominiumId: condominium.id,
-      type: "EXTRAORDINARY",
-      description: "Extraordinary Quota - Building Maintenance",
+      type: 'EXTRAORDINARY',
+      description: 'Extraordinary Quota - Building Maintenance',
       totalAmount: 1200,
-      distributionMethod: "EQUAL",
-      periodStart: new Date(2024, 6, 1),
-      periodEnd: new Date(2024, 6, 31),
-      dueDate: new Date(2024, 8, 15),
-      isRecurring: false,
+      distributionMethod: 'EQUAL',
+      periodStart: new Date(2026, 6, 1),
+      periodEnd: new Date(2026, 6, 31),
+      dueDate: new Date(2026, 8, 15),
     },
   });
 
@@ -280,67 +258,48 @@ async function main() {
         condominiumId: condominium.id,
         quotaId: extraordinaryQuota.id,
         unitId: unit.id,
-        amount: 1200 / allUnits.length, // Equal distribution
-        status: "PENDING",
-        dueDate: new Date(2024, 8, 15),
+        amount: 1200 / allUnits.length,
+        status: 'PENDING',
+        dueDate: new Date(2026, 8, 15),
       },
     });
   }
 
-  console.log("Created 1 extraordinary quota");
+  console.log('Created 1 extraordinary quota');
 
-  // ====== CREATE PAYMENTS (70% coverage) ======
+  // ====== CREATE PAYMENTS (first 10 charges, all paid) ======
   const allCharges = await prisma.charge.findMany({
     where: { condominiumId: condominium.id },
+    take: 10,
   });
 
   let paymentCount = 0;
   for (let i = 0; i < allCharges.length; i++) {
-    // Pay 70% of charges
-    if (Math.random() < 0.7) {
-      const charge = allCharges[i]!;
-      const statuses: Array<"PAID" | "PARTIAL" | "OVERDUE"> = ["PAID", "PARTIAL", "OVERDUE"];
-      const status = statuses[Math.floor(Math.random() * statuses.length)];
+    const charge = allCharges[i]!;
+    const paymentDate = new Date(charge.dueDate);
 
-      let paidAmount: number = Number(charge.amount);
-      if (status === "PARTIAL") {
-        paidAmount = Number(charge.amount) * (0.3 + Math.random() * 0.5); // 30-80% paid
-      }
+    await prisma.payment.create({
+      data: {
+        condominiumId: condominium.id,
+        chargeId: charge.id,
+        unitId: charge.unitId,
+        amount: Number(charge.amount),
+        method: 'TRANSFER',
+        paymentDate,
+        registeredById: adminUser.id,
+        receiptNumber: `REC-2026-${String(i + 1).padStart(4, '0')}`,
+      },
+    });
 
-      const paymentDate = new Date(charge.dueDate);
-      paymentDate.setDate(paymentDate.getDate() + (Math.random() < 0.5 ? 0 : 15)); // On time or 15 days late
+    await prisma.charge.update({
+      where: { id: charge.id },
+      data: { status: 'PAID', paidAmount: charge.amount, paidAt: paymentDate },
+    });
 
-      await prisma.payment.create({
-        data: {
-          condominiumId: condominium.id,
-          chargeId: charge.id,
-          unitId: charge.unitId,
-          amount: paidAmount,
-          method: ["TRANSFER", "MBWAY", "CHECK"][Math.floor(Math.random() * 3)] as
-            | "TRANSFER"
-            | "MBWAY"
-            | "CHECK",
-          paymentDate,
-          registeredById: adminUser.id,
-          receiptNumber: `REC-${i + 1}`,
-        },
-      });
-
-      // Update charge status and paid amount
-      await prisma.charge.update({
-        where: { id: charge.id },
-        data: {
-          status,
-          paidAmount,
-          paidAt: paymentDate,
-        },
-      });
-
-      paymentCount++;
-    }
+    paymentCount++;
   }
 
-  console.log(`Created ${paymentCount} payments (~70% coverage)`);
+  console.log(`Created ${paymentCount} payments`);
 
   // ====== CREATE EXPENSES ======
   const expenseCategories = [
