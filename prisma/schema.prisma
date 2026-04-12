@@ -52,6 +52,8 @@ enum PaymentMethod {
   CASH
   CHECK
   OTHER
+  /// Credit balance applied from UnitCreditEntry ledger
+  CREDIT
 }
 
 enum ExpenseCategory {
@@ -76,6 +78,14 @@ enum AuditAction {
   RECEIPT_GENERATED
   RECEIPT_EMAILED
   RECEIPT_EMAIL_FAILED
+  /// Annual budget transitioned from DRAFT to ACTIVE
+  BUDGET_ACTIVATED
+  /// Annual budget superseded by a new version
+  BUDGET_REVISED
+  /// A credit entry was applied to a unit's balance
+  CREDIT_APPLIED
+  /// A late-payment penalty charge was generated
+  PENALTY_CHARGED
 }
 
 enum TicketCategory {
@@ -101,21 +111,67 @@ enum TicketStatus {
   CLOSED
 }
 
+/// Lifecycle state of an AnnualBudget record
+enum BudgetStatus {
+  DRAFT
+  ACTIVE
+  SUPERSEDED
+}
+
+/// Lifecycle state of a Quota record
+enum QuotaStatus {
+  ACTIVE
+  SUPERSEDED
+}
+
+/// Classifies the type of charge generated
+enum ChargeKind {
+  /// Standard quota instalment charge
+  BUDGET
+  /// Late-payment penalty charge
+  PENALTY
+  /// Manual adjustment (credit, correction, etc.)
+  ADJUSTMENT
+}
+
+/// Origin of a UnitCreditEntry record
+enum CreditSource {
+  /// Credit arose from a budget revision (overpayment carry-over)
+  BUDGET_REVISION
+  /// Credit entered manually by an admin
+  MANUAL
+}
+
+/// How penalty value should be interpreted
+enum PenaltyType {
+  /// Penalty is a percentage of the overdue amount
+  PERCENTAGE
+  /// Penalty is a fixed monetary amount
+  FLAT
+}
+
 // ---------------------------------------------------------------------------
 // Models
 // ---------------------------------------------------------------------------
 
 model Condominium {
-  id                     String   @id @default(uuid())
+  id                     String       @id @default(uuid())
   name                   String
   address                String
   nif                    String
   iban                   String?
   fiscalYear             Int
-  reserveFundPercentage  Decimal  @db.Decimal(5, 2)
-  settings               Json     @default("{}")
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
+  reserveFundPercentage  Decimal      @db.Decimal(5, 2)
+  settings               Json         @default("{}")
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  /// Number of days after due date before a penalty is applied
+  penaltyGracePeriodDays Int          @default(0)
+  /// How the penalty value is interpreted (null = no penalty configured)
+  penaltyType            PenaltyType?
+  /// Penalty amount or percentage (0 when not configured)
+  penaltyValue           Decimal      @db.Decimal(10, 2) @default(0)
 
   // Relations
   units            Unit[]
@@ -128,6 +184,8 @@ model Condominium {
   tickets          Ticket[]
   auditLogs        AuditLog[]
   receiptSequences ReceiptSequence[]
+  annualBudgets    AnnualBudget[]
+  creditEntries    UnitCreditEntry[]
 
   @@index([id])
 }
@@ -152,6 +210,7 @@ model Unit {
   payments           Payment[]
   tenants            User[]             @relation("UnitTenant")
   ownerHistory       UnitOwnerHistory[] @relation("UnitOwnerHistoryUnit")
+  creditEntries      UnitCreditEntry[]
 
   @@index([condominiumId])
   @@index([condominiumId, type])
@@ -246,6 +305,75 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+/// Annual fee budget for a condominium fiscal year. Multiple versions can exist
+/// per year; only one may be ACTIVE at a time (enforced by partial unique index).
+model AnnualBudget {
+  id                     String       @id @default(uuid())
+  condominiumId          String
+  fiscalYear             Int
+  /// Monotonically increasing version number within the same (condominiumId, fiscalYear)
+  version                Int          @default(1)
+  status                 BudgetStatus @default(DRAFT)
+  /// Total ordinary annual amount to be collected across all units
+  ordinaryAnnualAmount   Decimal      @db.Decimal(12, 2)
+  /// Reserve fund percentage applied on top of ordinary amount
+  reserveFundPercentage  Decimal      @db.Decimal(5, 2)
+  distributionMethod     DistributionMethod
+  /// Number of monthly instalments (typically 12)
+  installments           Int          @default(12)
+  /// Day of month on which instalment charges are due
+  dueDayOfMonth          Int
+  /// Which month (1–12) the first instalment falls in
+  effectiveFromMonth     Int          @default(1)
+  /// Reference to the budget this version supersedes (null for first version)
+  previousBudgetId       String?
+  /// Whether penalty logic is enabled for this budget
+  penaltyEnabled         Boolean      @default(false)
+  approvedAt             DateTime?
+  approvedBy             String?
+  notes                  String?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  // Relations
+  condominium    Condominium   @relation(fields: [condominiumId], references: [id])
+  /// The budget version that this one supersedes
+  previousBudget AnnualBudget? @relation("BudgetVersionChain", fields: [previousBudgetId], references: [id])
+  /// Budget versions that supersede this one
+  nextBudgets    AnnualBudget[] @relation("BudgetVersionChain")
+  quotas         Quota[]
+
+  @@unique([condominiumId, fiscalYear, version])
+  @@index([condominiumId])
+  @@index([condominiumId, fiscalYear, status])
+  // Partial unique index (one ACTIVE budget per condominiumId+fiscalYear) is added
+  // as raw SQL in the migration: AnnualBudget_one_active_per_year
+}
+
+/// Ledger entry recording a credit or debit on a unit's running balance.
+/// Positive amount = credit added; negative amount = credit consumed.
+model UnitCreditEntry {
+  id               String       @id @default(uuid())
+  condominiumId    String
+  unitId           String
+  /// Positive = credit added; negative = credit consumed
+  amount           Decimal      @db.Decimal(12, 2)
+  source           CreditSource
+  /// Free-form reference to the source document (e.g. budget ID, revision ID)
+  sourceRef        String?
+  /// Payment that consumed this credit, if applicable
+  relatedPaymentId String?
+  notes            String?
+  createdAt        DateTime     @default(now())
+
+  // Relations
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  unit        Unit        @relation(fields: [unitId], references: [id])
+
+  @@index([condominiumId])
+  @@index([unitId, createdAt])
+}
+
 model Quota {
   id                 String             @id @default(uuid())
   condominiumId      String
@@ -256,42 +384,67 @@ model Quota {
   periodStart        DateTime           @db.Date
   periodEnd          DateTime           @db.Date
   dueDate            DateTime           @db.Date
-  isRecurring        Boolean            @default(false)
+  /// Lifecycle status — SUPERSEDED when replaced by a revised budget's quotas
+  status             QuotaStatus        @default(ACTIVE)
+  /// FK to the AnnualBudget that generated this quota (null for manually created quotas)
+  budgetId           String?
+  /// Self-FK linking an ordinary instalment to its reserve-fund sibling
+  parentQuotaId      String?
+  /// Whether penalty logic applies to charges generated from this quota
+  penaltyEnabled     Boolean            @default(false)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
   // Relations
-  condominium Condominium @relation(fields: [condominiumId], references: [id])
-  charges     Charge[]
+  condominium  Condominium   @relation(fields: [condominiumId], references: [id])
+  charges      Charge[]
+  /// The AnnualBudget that generated this quota
+  budget       AnnualBudget? @relation(fields: [budgetId], references: [id])
+  /// Parent quota (used to link RF quota sibling to its ordinary quota)
+  parentQuota  Quota?        @relation("QuotaSiblings", fields: [parentQuotaId], references: [id])
+  /// Sibling quotas that reference this quota as their parent
+  siblingQuotas Quota[]      @relation("QuotaSiblings")
 
   @@index([condominiumId])
   @@index([condominiumId, type])
+  @@index([budgetId])
+  @@index([parentQuotaId])
 }
 
 model Charge {
   id            String       @id @default(uuid())
   condominiumId String
-  quotaId       String
+  /// Nullable — penalty and adjustment charges may not belong to a quota
+  quotaId       String?
   unitId        String
   amount        Decimal      @db.Decimal(12, 2)
   status        ChargeStatus @default(PENDING)
   paidAmount    Decimal      @db.Decimal(12, 2) @default(0)
   paidAt        DateTime?
   dueDate       DateTime     @db.Date
+  /// Classifies this charge as a budget instalment, penalty, or adjustment
+  kind          ChargeKind   @default(BUDGET)
+  /// Self-FK: penalty or adjustment charges may reference their parent charge
+  parentChargeId String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
   // Relations
-  condominium Condominium @relation(fields: [condominiumId], references: [id])
-  quota    Quota     @relation(fields: [quotaId], references: [id])
-  unit     Unit      @relation(fields: [unitId], references: [id])
-  payments Payment[]
+  condominium  Condominium @relation(fields: [condominiumId], references: [id])
+  quota        Quota?      @relation(fields: [quotaId], references: [id])
+  unit         Unit        @relation(fields: [unitId], references: [id])
+  payments     Payment[]
+  /// The parent charge this one derives from (e.g. penalty on a BUDGET charge)
+  parentCharge Charge?     @relation("ChargeChildren", fields: [parentChargeId], references: [id])
+  /// Child charges derived from this one
+  childCharges Charge[]    @relation("ChargeChildren")
 
   @@index([condominiumId])
   @@index([condominiumId, status])
   @@index([unitId])
   @@index([dueDate])
   @@index([status])
+  @@index([parentChargeId])
 }
 
 model Payment {
