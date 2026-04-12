@@ -262,21 +262,34 @@ Each Charge represents the amount a specific unit must pay, calculated from the 
 
 ### 4.1 Financial Module
 
-#### 4.1.1 Fee Management
+#### 4.1.1 Fee Management — Annual Budget Model
 
-The system allows the creation of ordinary (monthly) and extraordinary fees, both for the current budget and for one-off expenses approved at general meetings. Each unit can have a different permilage (e.g.: apartments, shops, garages), which is configured in the unit registry and automatically used in fee calculations when the proportional method is selected.
+Ordinary fees in CondoClaude are organized around an **Annual Budget**, reflecting the way Portuguese condominiums actually operate: the budget is voted at the AGM (Assembleia Geral) and known up front for the entire fiscal year.
 
-The administrator chooses the distribution method when creating each fee, adapting to the condominium's reality:
+**Annual Budget lifecycle:**
 
-- **By permilage:** the total amount is distributed proportionally by each unit's permilage. Method provided for in Portuguese law and recommended for regular expenses. Each unit pays according to its ownership share in the building.
-- **Equal:** equitable division among all units, regardless of permilage. Many condominiums prefer this option for simplicity, and it is valid when approved at a general meeting.
-- **Custom:** manual values per unit, for exceptional situations where neither permilage nor equal division applies (e.g.: expenses that only affect certain units).
+1. **Draft** — The administrator creates a budget for a fiscal year, sets the annual ordinary amount, distribution method, number of installments (default 12), due day of month, reserve-fund percentage snapshot, and whether late-payment penalties apply. The draft can be edited freely and does not generate any charges.
+2. **Active** — When the budget is approved at the AGM, the administrator activates it. Activation atomically materializes all installments for the year (typically 12 monthly ordinary quotas) plus their auto-spawned reserve-fund sibling quotas, and creates one Charge per unit per quota.
+3. **Superseded** — If the budget needs to be revised mid-year (e.g., a new vote raises the annual amount), the administrator creates a new version. Past months that were already paid are left alone; positive deltas on past months become `ADJUSTMENT` charges, negative deltas become unit credits, and future months are regenerated from the new budget. Only one version is `ACTIVE` per `(condominium, fiscalYear)` at any time.
 
-> **💡 Flexibility by Design**
->
-> The distribution method is defined per fee, not globally. This allows the same condominium to use permilage for ordinary fees and equal division for a specific extraordinary fee, as decided at a general meeting.
+**Fee kinds:**
 
-Recurring fees are automatically generated at the beginning of each month through a cron job (Vercel Cron or equivalent). The administrator can also create one-off fees at any time.
+- **Ordinary (Budget) fees** — generated from an `AnnualBudget`. The reserve-fund contribution auto-spawns as a sibling quota linked via `parentQuotaId`, with the percentage snapshotted on the budget at activation time.
+- **Extraordinary fees** — one-off fees approved at an AGM (e.g., a roof repair). The administrator can split them across N installments with custom due dates or equal-monthly schedules. They do **not** automatically include a reserve-fund contribution.
+- **Penalty charges** — see §4.1.6 below.
+- **Adjustment charges** — created automatically by mid-year budget revisions to reconcile already-billed periods.
+
+**Distribution methods** (chosen per fee, never global):
+
+- **By permilage** — proportional to each unit's permilage. Required by Portuguese law for ordinary expenses.
+- **Equal** — equitable division regardless of permilage. Valid when approved at the AGM.
+- **Custom** — manual per-unit values for exceptional cases.
+
+**Late-payment penalties** are configured at the condominium level (grace period in days, type `PERCENTAGE` or `FLAT`, value) and opted-in per fee (`AnnualBudget.penaltyEnabled`, `Quota.penaltyEnabled` for extraordinary fees). A daily cron sweep materializes one penalty charge per offending parent charge (no penalty-on-penalty, no recurring accrual).
+
+**Unit credits** (e.g., from a downward budget revision or an over-payment) live in a `UnitCreditEntry` ledger. They are auto-applied via the standard `registerPayment` flow whenever the unit has a positive balance and outstanding charges, using the same FIFO allocator.
+
+> **💡 No more cron-based monthly generation.** The previous design used a Vercel Cron job to generate one quota per month per recurring template. That has been replaced by the Annual Budget model: all 12 months are materialized in a single transaction when the budget is activated. The daily cron sweep now handles only OVERDUE marking and penalty materialization.
 
 #### 4.1.2 Payment Registration
 
@@ -326,7 +339,11 @@ The financial dashboard presents:
 
 #### 4.1.6 Reserve Fund
 
-In accordance with Portuguese legislation, the reserve fund must correspond to at least 10% of the annual budget. The system automatically calculates the required monthly contribution and records all transactions.
+In accordance with Portuguese legislation, the reserve fund must correspond to **at least 10% of the active annual budget's ordinary amount**. The exact percentage is configurable per condominium (defaulting to 10%) and is **snapshotted onto each `AnnualBudget` at activation time**, so historical reserve-fund obligations are preserved if the percentage changes later.
+
+The reserve-fund contribution is **not a separate fee type** entered manually by the administrator. Instead, it auto-spawns as a sibling quota of every ordinary monthly quota produced by an active budget, linked via `Quota.parentQuotaId`. Each unit's reserve-fund charge is calculated as `parentChargeAmount * reserveFundPercentage / 100`. Extraordinary fees do **not** generate reserve-fund siblings (extraordinary fees are typically for one-off expenses approved separately).
+
+The reserve fund panel on the dashboard shows the configured percentage, the current balance, the monthly evolution, and a compliance badge that warns if the balance falls below the legal minimum.
 
 ---
 
