@@ -88,7 +88,6 @@ export async function createQuotaAction(
       periodStart: parsed.data.periodStart,
       periodEnd: parsed.data.periodEnd,
       dueDate: parsed.data.dueDate,
-      isRecurring: parsed.data.isRecurring,
       customDistribution: parsed.data.customDistribution,
     });
 
