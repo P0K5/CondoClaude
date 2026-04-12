@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { PrismaClient } from '@prisma/client';
+import { getActiveBudget } from './budget.service';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -10,6 +11,7 @@ export interface ReserveFundStatus {
   minimumRequired: Prisma.Decimal;
   isCompliant: boolean;
   monthlyContribution: Prisma.Decimal;
+  reserveFundPercentage: Prisma.Decimal;
   monthlyHistory: Array<{
     month: string; // "2025-12", "2026-01", etc.
     amount: Prisma.Decimal;
@@ -34,13 +36,19 @@ export async function getReserveFundStatus(
   prisma: PrismaClient,
   condominiumId: string,
 ): Promise<ReserveFundStatus> {
-  // Fetch condominium for fiscal year
+  // Fetch condominium for fiscal year and reserveFundPercentage
   const condo = await prisma.condominium.findUniqueOrThrow({
     where: { id: condominiumId },
-    select: { fiscalYear: true },
+    select: { fiscalYear: true, reserveFundPercentage: true },
   });
 
   const fiscalYear = condo.fiscalYear;
+
+  // Fetch active budget to get the reserve fund percentage
+  const activeBudget = await getActiveBudget(prisma, condominiumId, fiscalYear);
+  const rfPct: Prisma.Decimal = activeBudget
+    ? activeBudget.reserveFundPercentage
+    : new Prisma.Decimal(condo.reserveFundPercentage);
 
   // 1. Calculate current balance: sum of paidAmount from RESERVE_FUND quotas with PAID status
   const balanceResult = await prisma.charge.aggregate({
@@ -70,7 +78,7 @@ export async function getReserveFundStatus(
   });
 
   const ordinarySumForYear = ordinaryQuotaResult._sum.totalAmount ?? new Prisma.Decimal(0);
-  const minimumRequired = ordinarySumForYear.mul(new Prisma.Decimal(0.1)).toDecimalPlaces(2);
+  const minimumRequired = ordinarySumForYear.mul(rfPct).div(new Prisma.Decimal(100)).toDecimalPlaces(2);
 
   const isCompliant = currentBalance.gte(minimumRequired);
 
@@ -98,6 +106,7 @@ export async function getReserveFundStatus(
     minimumRequired,
     isCompliant,
     monthlyContribution,
+    reserveFundPercentage: rfPct,
     monthlyHistory,
   };
 }
