@@ -39,9 +39,16 @@ type MockQuota = {
   periodStart: Date;
   periodEnd: Date;
   dueDate: Date;
-  isRecurring: boolean;
   createdAt: Date;
   updatedAt: Date;
+};
+
+type MockAnnualBudget = {
+  id: string;
+  condominiumId: string;
+  fiscalYear: number;
+  status: string;
+  reserveFundPercentage: Prisma.Decimal;
 };
 
 type MockCharge = {
@@ -66,6 +73,7 @@ function createMockPrisma(
   condominiums: MockCondominium[],
   quotas: MockQuota[],
   charges: MockCharge[],
+  annualBudgets: MockAnnualBudget[] = [],
 ): Partial<PrismaClient> {
   const condominium = {
     findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {
@@ -144,10 +152,24 @@ function createMockPrisma(
     },
   };
 
+  const annualBudget = {
+    findFirst: async (params: unknown) => {
+      const p = params as any;
+      const matched = annualBudgets.filter((b) => {
+        if (p?.where?.condominiumId && b.condominiumId !== p.where.condominiumId) return false;
+        if (p?.where?.fiscalYear && b.fiscalYear !== p.where.fiscalYear) return false;
+        if (p?.where?.status && b.status !== p.where.status) return false;
+        return true;
+      });
+      return matched.length > 0 ? matched[0]! : null;
+    },
+  };
+
   return {
     condominium,
     quota,
     charge,
+    annualBudget,
   } as any;
 }
 
@@ -186,7 +208,6 @@ function makeQuota(
     periodStart: new Date('2026-01-01'),
     periodEnd: new Date('2026-01-31'),
     dueDate: new Date('2026-02-15'),
-    isRecurring: false,
     createdAt: BASE_DATE,
     updatedAt: BASE_DATE,
     ...overrides,
@@ -344,25 +365,104 @@ async function testMonthlyHistory() {
   console.log('✓ testMonthlyHistory passed');
 }
 
+let passed = 0;
+let failed = 0;
+
+async function test(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    console.log(`  PASS  ${name}`);
+    passed++;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`  FAIL  ${name}\n         ${msg}`);
+    failed++;
+  }
+}
+
+function assert(condition: boolean, message: string): asserts condition {
+  if (!condition) throw new Error(`Assertion failed: ${message}`);
+}
+
 // ---------------------------------------------------------------------------
 // Run all tests
 // ---------------------------------------------------------------------------
 
 async function runAllTests() {
-  try {
-    await testBalanceCalculation();
-    await testMinimumRequired();
-    await testCompliance();
-    await testNonCompliance();
-    await testMonthlyContribution();
-    await testMonthlyHistory();
+  console.log('\nRunning reserve-fund.service tests...\n');
 
-    console.log('\n✅ All reserve fund tests passed!');
-    process.exit(0);
-  } catch (error) {
-    console.error('\n❌ Test failed:', error);
-    process.exit(1);
-  }
+  // Wrap legacy tests in the standard runner
+  await test('balance calculation', () => testBalanceCalculation());
+  await test('minimum required', () => testMinimumRequired());
+  await test('compliance check (compliant)', () => testCompliance());
+  await test('non-compliance check', () => testNonCompliance());
+  await test('monthly contribution', () => testMonthlyContribution());
+  await test('monthly history (12 months)', () => testMonthlyHistory());
+
+  // ── new tests: budget integration ─────────────────────────────────────────
+
+  await test('getReserveFundStatus uses active budget reserveFundPercentage when budget exists', async () => {
+    const condo = makeCondo({ reserveFundPercentage: new Prisma.Decimal(5) });
+    const ordinary = makeQuota({ id: 'ord-1', type: 'ORDINARY', totalAmount: new Prisma.Decimal(1000) });
+    // Active budget overrides condo's 5% with 20%
+    const budget: MockAnnualBudget = {
+      id: 'budget-1',
+      condominiumId: CONDO_ID,
+      fiscalYear: 2026,
+      status: 'ACTIVE',
+      reserveFundPercentage: new Prisma.Decimal(20),
+    };
+
+    const prisma = createMockPrisma([condo], [ordinary], [], [budget]);
+    const status = await getReserveFundStatus(prisma as PrismaClient, CONDO_ID);
+
+    // Should use budget's 20% of 1000 = 200
+    const expected = new Prisma.Decimal(200);
+    assert(
+      status.minimumRequired.equals(expected),
+      `Expected minimumRequired ${expected}, got ${status.minimumRequired} (should use budget's 20%, not condo's 5%)`,
+    );
+  });
+
+  await test('getReserveFundStatus falls back to condo.reserveFundPercentage when no active budget', async () => {
+    const condo = makeCondo({ reserveFundPercentage: new Prisma.Decimal(15) });
+    const ordinary = makeQuota({ id: 'ord-1', type: 'ORDINARY', totalAmount: new Prisma.Decimal(1000) });
+
+    // No budgets
+    const prisma = createMockPrisma([condo], [ordinary], [], []);
+    const status = await getReserveFundStatus(prisma as PrismaClient, CONDO_ID);
+
+    // Should use condo's 15% of 1000 = 150
+    const expected = new Prisma.Decimal(150);
+    assert(
+      status.minimumRequired.equals(expected),
+      `Expected minimumRequired ${expected}, got ${status.minimumRequired} (should use condo's 15%)`,
+    );
+  });
+
+  await test('getReserveFundStatus returns reserveFundPercentage field', async () => {
+    const condo = makeCondo({ reserveFundPercentage: new Prisma.Decimal(10) });
+    const budget: MockAnnualBudget = {
+      id: 'budget-1',
+      condominiumId: CONDO_ID,
+      fiscalYear: 2026,
+      status: 'ACTIVE',
+      reserveFundPercentage: new Prisma.Decimal(12),
+    };
+
+    const prisma = createMockPrisma([condo], [], [], [budget]);
+    const status = await getReserveFundStatus(prisma as PrismaClient, CONDO_ID);
+
+    // The returned reserveFundPercentage should match the active budget's value
+    assert(
+      status.reserveFundPercentage.equals(new Prisma.Decimal(12)),
+      `Expected reserveFundPercentage 12, got ${status.reserveFundPercentage}`,
+    );
+  });
+
+  console.log(`\n${'─'.repeat(50)}`);
+  console.log(`Results: ${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exit(1);
 }
 
 runAllTests();

@@ -1,0 +1,665 @@
+/**
+ * Unit tests for services/credit.service.ts
+ *
+ * These tests use a hand-rolled in-memory mock of the Prisma client so they
+ * run without a real database and without any test framework installation.
+ * Run with: `npx tsx services/__tests__/credit.service.test.ts`
+ *
+ * Each test function returns on pass, throws on failure.
+ */
+
+import { Prisma } from '@prisma/client';
+import type { PrismaClient, UnitCreditEntry, CreditSource } from '@prisma/client';
+import {
+  createCreditEntry,
+  getCreditBalance,
+  listCreditEntries,
+  applyCreditsToUnit,
+} from '../credit.service';
+
+// ---------------------------------------------------------------------------
+// Mock types
+// ---------------------------------------------------------------------------
+
+type MockCreditEntry = {
+  id: string;
+  condominiumId: string;
+  unitId: string;
+  amount: Prisma.Decimal;
+  source: string;
+  sourceRef: string | null;
+  relatedPaymentId: string | null;
+  notes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type MockCharge = {
+  id: string;
+  condominiumId: string;
+  quotaId: string | null;
+  unitId: string;
+  amount: Prisma.Decimal;
+  status: string;
+  paidAmount: Prisma.Decimal;
+  paidAt: Date | null;
+  dueDate: Date;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type MockPayment = {
+  id: string;
+  condominiumId: string;
+  chargeId: string;
+  unitId: string;
+  amount: Prisma.Decimal;
+  method: string;
+  reference: string | null;
+  paymentDate: Date;
+  registeredById: string;
+  receiptNumber: string;
+  receiptSentAt: Date | null;
+  notes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type MockReceiptSequence = {
+  id: string;
+  condominiumId: string;
+  year: number;
+  lastNumber: number;
+};
+
+const BASE_DATE = new Date('2026-01-01T00:00:00Z');
+
+// ---------------------------------------------------------------------------
+// In-memory Prisma mock for credit service
+// ---------------------------------------------------------------------------
+
+function buildPrismaMock(opts: {
+  creditEntries?: MockCreditEntry[];
+  charges?: MockCharge[];
+  unitCondominiumId?: string;
+} = {}) {
+  let creditEntries: MockCreditEntry[] = opts.creditEntries ? [...opts.creditEntries] : [];
+  let charges: MockCharge[] = opts.charges ? [...opts.charges] : [];
+  const payments: MockPayment[] = [];
+  const receiptSequences: MockReceiptSequence[] = [];
+  const auditLogs: Array<{ id: string; action: string }> = [];
+  const unitCondominiumId = opts.unitCondominiumId ?? 'condo-1';
+  let idCounter = 0;
+
+  function nextId(prefix: string) {
+    return `${prefix}-${++idCounter}`;
+  }
+
+  type InExpr = { in: string[] };
+  type WhereInput = Record<string, string | InExpr | unknown>;
+
+  function matchesWhere(record: Record<string, unknown>, where: WhereInput): boolean {
+    for (const [key, val] of Object.entries(where)) {
+      if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+        const ops = val as Record<string, unknown>;
+        if ('in' in ops) {
+          const arr = ops['in'] as unknown[];
+          if (!arr.includes(record[key])) return false;
+          continue;
+        }
+        if ('not' in ops) {
+          if (record[key] === ops['not']) return false;
+          continue;
+        }
+      }
+      if (record[key] !== val) return false;
+    }
+    return true;
+  }
+
+  // Raw SQL mock for ReceiptSequence (same as payment.service.test.ts)
+  async function queryRaw(strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]> {
+    const sql = strings.join('?');
+    if (sql.includes('INSERT INTO') && sql.includes('ReceiptSequence')) {
+      const condominiumId = values[0] as string;
+      const year = values[1] as number;
+      const existing = receiptSequences.find(
+        (rs) => rs.condominiumId === condominiumId && rs.year === year,
+      );
+      if (existing) {
+        existing.lastNumber += 1;
+        return [{ lastNumber: existing.lastNumber }];
+      } else {
+        const newSeq: MockReceiptSequence = {
+          id: nextId('seq'),
+          condominiumId,
+          year,
+          lastNumber: 1,
+        };
+        receiptSequences.push(newSeq);
+        return [{ lastNumber: 1 }];
+      }
+    }
+    if (sql.includes('UPDATE') && sql.includes('ReceiptSequence')) {
+      const condominiumId = values[0] as string;
+      const year = values[1] as number;
+      const existing = receiptSequences.find(
+        (rs) => rs.condominiumId === condominiumId && rs.year === year,
+      );
+      if (existing) {
+        existing.lastNumber += 1;
+        return [{ lastNumber: existing.lastNumber }];
+      }
+      return [];
+    }
+    return [];
+  }
+
+  const creditEntryDelegate = {
+    create: async ({ data }: Record<string, unknown>) => {
+      const d = data as Record<string, unknown>;
+      const entry: MockCreditEntry = {
+        id: nextId('credit'),
+        condominiumId: d['condominiumId'] as string,
+        unitId: d['unitId'] as string,
+        amount: d['amount'] as Prisma.Decimal,
+        source: d['source'] as string,
+        sourceRef: (d['sourceRef'] as string | null) ?? null,
+        relatedPaymentId: (d['relatedPaymentId'] as string | null) ?? null,
+        notes: (d['notes'] as string | null) ?? null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      creditEntries.push(entry);
+      return entry;
+    },
+    aggregate: async ({ where }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      const matched = creditEntries.filter((e) =>
+        matchesWhere(e as unknown as Record<string, unknown>, w),
+      );
+      const sum = matched.reduce(
+        (acc, e) => acc.add(e.amount),
+        new Prisma.Decimal(0),
+      );
+      return { _sum: { amount: matched.length > 0 ? sum : null } };
+    },
+    findMany: async ({ where, orderBy: _ob }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      return creditEntries.filter((e) =>
+        matchesWhere(e as unknown as Record<string, unknown>, w),
+      );
+    },
+  };
+
+  const chargeDelegate = {
+    findMany: async ({ where = {} }: Record<string, unknown> = {}) => {
+      return charges.filter((c) =>
+        matchesWhere(c as unknown as Record<string, unknown>, where as WhereInput),
+      );
+    },
+    update: async ({ where, data }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      const idx = charges.findIndex((c) => c.id === w['id']);
+      if (idx === -1) throw new Error(`Charge not found: ${w['id']}`);
+      const d = data as Record<string, unknown>;
+      const updated = { ...charges[idx]! };
+      if (d['paidAmount'] !== undefined) updated.paidAmount = d['paidAmount'] as Prisma.Decimal;
+      if (d['status'] !== undefined) updated.status = d['status'] as string;
+      if (d['paidAt'] !== undefined) updated.paidAt = d['paidAt'] as Date | null;
+      updated.updatedAt = new Date();
+      charges[idx] = updated;
+      return updated;
+    },
+  };
+
+  const paymentDelegate = {
+    create: async ({ data }: Record<string, unknown>) => {
+      const d = data as Record<string, unknown>;
+      const payment: MockPayment = {
+        id: nextId('payment'),
+        condominiumId: d['condominiumId'] as string,
+        chargeId: d['chargeId'] as string,
+        unitId: d['unitId'] as string,
+        amount: d['amount'] as Prisma.Decimal,
+        method: d['method'] as string,
+        reference: (d['reference'] as string | null) ?? null,
+        paymentDate: d['paymentDate'] as Date,
+        registeredById: d['registeredById'] as string,
+        receiptNumber: d['receiptNumber'] as string,
+        receiptSentAt: null,
+        notes: (d['notes'] as string | null) ?? null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      payments.push(payment);
+      return payment;
+    },
+  };
+
+  const auditLogDelegate = {
+    create: async ({ data }: Record<string, unknown>) => {
+      const d = data as Record<string, unknown>;
+      const log = { id: nextId('audit'), action: d['action'] as string };
+      auditLogs.push(log);
+      return log;
+    },
+  };
+
+  const unitDelegate = {
+    findUnique: async ({ where }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      // Return a unit with the configured condominiumId
+      if (w['id']) {
+        return { id: w['id'], condominiumId: unitCondominiumId };
+      }
+      return null;
+    },
+  };
+
+  const mock = {
+    unitCreditEntry: creditEntryDelegate,
+    charge: chargeDelegate,
+    payment: paymentDelegate,
+    auditLog: auditLogDelegate,
+    unit: unitDelegate,
+    $queryRaw: queryRaw as unknown as PrismaClient['$queryRaw'],
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      return fn(mock);
+    },
+    // Expose internals for assertions
+    _creditEntries: () => creditEntries,
+    _charges: () => charges,
+    _payments: () => payments,
+  };
+
+  return mock as unknown as PrismaClient & {
+    _creditEntries: () => MockCreditEntry[];
+    _charges: () => MockCharge[];
+    _payments: () => MockPayment[];
+  };
+}
+
+function makeCharge(overrides: Partial<MockCharge> & { id: string }): MockCharge {
+  return {
+    condominiumId: 'condo-1',
+    quotaId: 'quota-1',
+    unitId: 'unit-1',
+    amount: new Prisma.Decimal('100.00'),
+    status: 'PENDING',
+    paidAmount: new Prisma.Decimal('0.00'),
+    paidAt: null,
+    dueDate: BASE_DATE,
+    createdAt: BASE_DATE,
+    updatedAt: BASE_DATE,
+    ...overrides,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Test runner
+// ---------------------------------------------------------------------------
+
+let passed = 0;
+let failed = 0;
+
+async function test(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    console.log(`  PASS  ${name}`);
+    passed++;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`  FAIL  ${name}\n         ${msg}`);
+    failed++;
+  }
+}
+
+function assert(condition: boolean, message: string): asserts condition {
+  if (!condition) throw new Error(`Assertion failed: ${message}`);
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+async function runTests() {
+  console.log('\nRunning credit.service tests...\n');
+
+  // ── createCreditEntry ──────────────────────────────────────────────────────
+
+  await test('createCreditEntry throws for non-positive amount', async () => {
+    const prisma = buildPrismaMock();
+
+    let threw = false;
+    try {
+      await createCreditEntry(prisma, {
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: 0,
+        source: 'MANUAL',
+      });
+    } catch {
+      threw = true;
+    }
+    assert(threw, 'should throw when amount is 0');
+
+    threw = false;
+    try {
+      await createCreditEntry(prisma, {
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: -50,
+        source: 'MANUAL',
+      });
+    } catch {
+      threw = true;
+    }
+    assert(threw, 'should throw when amount is negative');
+  });
+
+  await test('createCreditEntry creates entry with correct data', async () => {
+    const prisma = buildPrismaMock();
+
+    const entry = await createCreditEntry(prisma, {
+      condominiumId: 'condo-1',
+      unitId: 'unit-1',
+      amount: 150,
+      source: 'MANUAL',
+      sourceRef: 'ref-001',
+      notes: 'Test credit',
+    });
+
+    assert(entry.condominiumId === 'condo-1', 'condominiumId should match');
+    assert(entry.unitId === 'unit-1', 'unitId should match');
+    assert(entry.amount.equals(new Prisma.Decimal(150)), `amount should be 150, got ${entry.amount}`);
+    assert(entry.source === 'MANUAL', `source should be MANUAL, got ${entry.source}`);
+    assert(entry.sourceRef === 'ref-001', `sourceRef should match, got ${entry.sourceRef}`);
+    assert(entry.notes === 'Test credit', `notes should match, got ${entry.notes}`);
+
+    const stored = prisma._creditEntries();
+    assert(stored.length === 1, `expected 1 entry in store, got ${stored.length}`);
+  });
+
+  // ── getCreditBalance ───────────────────────────────────────────────────────
+
+  await test('getCreditBalance returns 0 when no entries', async () => {
+    const prisma = buildPrismaMock();
+    const balance = await getCreditBalance(prisma, 'unit-1');
+    assert(balance.equals(new Prisma.Decimal(0)), `Expected 0, got ${balance}`);
+  });
+
+  await test('getCreditBalance sums signed amounts correctly', async () => {
+    const entries: MockCreditEntry[] = [
+      {
+        id: 'e1',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(100),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+      {
+        id: 'e2',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(50),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+    ];
+    const prisma = buildPrismaMock({ creditEntries: entries });
+    const balance = await getCreditBalance(prisma, 'unit-1');
+    assert(balance.equals(new Prisma.Decimal(150)), `Expected 150, got ${balance}`);
+  });
+
+  await test('getCreditBalance returns negative when debits exceed credits', async () => {
+    const entries: MockCreditEntry[] = [
+      {
+        id: 'e1',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(50),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+      {
+        id: 'e2',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(-80), // debit (consumption)
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+    ];
+    const prisma = buildPrismaMock({ creditEntries: entries });
+    const balance = await getCreditBalance(prisma, 'unit-1');
+    assert(balance.equals(new Prisma.Decimal(-30)), `Expected -30, got ${balance}`);
+  });
+
+  // ── listCreditEntries ──────────────────────────────────────────────────────
+
+  await test('listCreditEntries returns entries in descending order (mocked)', async () => {
+    // The mock returns entries as stored; the ordering is delegated to the DB
+    // We verify that listCreditEntries calls findMany on unitCreditEntry correctly
+    const entries: MockCreditEntry[] = [
+      {
+        id: 'e1',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(100),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-01'),
+      },
+      {
+        id: 'e2',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(50),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: new Date('2026-01-02'),
+        updatedAt: new Date('2026-01-02'),
+      },
+      // Entry for a different unit — should NOT be included
+      {
+        id: 'e3',
+        condominiumId: 'condo-1',
+        unitId: 'unit-2',
+        amount: new Prisma.Decimal(200),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: new Date('2026-01-03'),
+        updatedAt: new Date('2026-01-03'),
+      },
+    ];
+    const prisma = buildPrismaMock({ creditEntries: entries });
+
+    const result = await listCreditEntries(prisma, 'unit-1');
+
+    assert(result.length === 2, `Expected 2 entries for unit-1, got ${result.length}`);
+    // All returned entries should belong to unit-1
+    for (const e of result) {
+      assert(
+        (e as unknown as MockCreditEntry).unitId === 'unit-1',
+        `All entries should be for unit-1, got ${(e as unknown as MockCreditEntry).unitId}`,
+      );
+    }
+  });
+
+  // ── applyCreditsToUnit ─────────────────────────────────────────────────────
+
+  await test('applyCreditsToUnit returns empty when balance is zero', async () => {
+    const prisma = buildPrismaMock({ unitCondominiumId: 'condo-1' });
+    // No credit entries → balance = 0
+
+    const result = await applyCreditsToUnit(prisma, 'unit-1', 'user-1');
+
+    assert(result.paymentsCreated.length === 0, 'should create no payments when balance is 0');
+    assert(
+      result.creditConsumed.equals(new Prisma.Decimal(0)),
+      `creditConsumed should be 0, got ${result.creditConsumed}`,
+    );
+  });
+
+  await test('applyCreditsToUnit returns empty when no outstanding charges', async () => {
+    const entries: MockCreditEntry[] = [
+      {
+        id: 'e1',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(100),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+    ];
+    // No charges → no outstanding
+    const prisma = buildPrismaMock({ creditEntries: entries, unitCondominiumId: 'condo-1' });
+
+    const result = await applyCreditsToUnit(prisma, 'unit-1', 'user-1');
+
+    assert(result.paymentsCreated.length === 0, 'should create no payments when no outstanding charges');
+    assert(
+      result.creditConsumed.equals(new Prisma.Decimal(0)),
+      `creditConsumed should be 0, got ${result.creditConsumed}`,
+    );
+  });
+
+  await test('applyCreditsToUnit calls registerPayment with CREDIT method', async () => {
+    const entries: MockCreditEntry[] = [
+      {
+        id: 'e1',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(100),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+    ];
+    const charges = [
+      makeCharge({ id: 'c1', unitId: 'unit-1', amount: new Prisma.Decimal('80.00'), condominiumId: 'condo-1' }),
+    ];
+    const prisma = buildPrismaMock({ creditEntries: entries, charges, unitCondominiumId: 'condo-1' });
+
+    await applyCreditsToUnit(prisma, 'unit-1', 'user-1');
+
+    const payments = prisma._payments();
+    assert(payments.length >= 1, `Expected at least 1 payment, got ${payments.length}`);
+    const creditPayments = payments.filter((p) => p.method === 'CREDIT');
+    assert(creditPayments.length >= 1, 'at least one payment should use CREDIT method');
+  });
+
+  await test('applyCreditsToUnit creates negative credit entry after applying', async () => {
+    const entries: MockCreditEntry[] = [
+      {
+        id: 'e1',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(100),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+    ];
+    const charges = [
+      makeCharge({ id: 'c1', unitId: 'unit-1', amount: new Prisma.Decimal('80.00'), condominiumId: 'condo-1' }),
+    ];
+    const prisma = buildPrismaMock({ creditEntries: entries, charges, unitCondominiumId: 'condo-1' });
+
+    const result = await applyCreditsToUnit(prisma, 'unit-1', 'user-1');
+
+    assert(result.creditConsumed.greaterThan(new Prisma.Decimal(0)), 'creditConsumed should be > 0');
+
+    const allEntries = prisma._creditEntries();
+    const negativeEntries = allEntries.filter((e) => e.amount.lessThan(new Prisma.Decimal(0)));
+    assert(negativeEntries.length === 1, `Expected 1 negative entry, got ${negativeEntries.length}`);
+    assert(
+      negativeEntries[0]!.amount.equals(result.creditConsumed.negated()),
+      `Negative entry should equal -${result.creditConsumed}, got ${negativeEntries[0]!.amount}`,
+    );
+  });
+
+  await test('applyCreditsToUnit is idempotent on zero balance (second call no-ops)', async () => {
+    const entries: MockCreditEntry[] = [
+      {
+        id: 'e1',
+        condominiumId: 'condo-1',
+        unitId: 'unit-1',
+        amount: new Prisma.Decimal(50),
+        source: 'MANUAL',
+        sourceRef: null,
+        relatedPaymentId: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+    ];
+    const charges = [
+      makeCharge({ id: 'c1', unitId: 'unit-1', amount: new Prisma.Decimal('50.00'), condominiumId: 'condo-1' }),
+    ];
+    const prisma = buildPrismaMock({ creditEntries: entries, charges, unitCondominiumId: 'condo-1' });
+
+    // First call: applies the 50 credit
+    await applyCreditsToUnit(prisma, 'unit-1', 'user-1');
+
+    const paymentsBefore = prisma._payments().length;
+
+    // Second call: balance is 50 - 50 = 0, should no-op
+    const result2 = await applyCreditsToUnit(prisma, 'unit-1', 'user-1');
+
+    assert(result2.paymentsCreated.length === 0, 'second call should create no new payments');
+    assert(
+      result2.creditConsumed.equals(new Prisma.Decimal(0)),
+      `second call creditConsumed should be 0, got ${result2.creditConsumed}`,
+    );
+    assert(prisma._payments().length === paymentsBefore, 'no new payments after second call');
+  });
+
+  // ── Summary ──────────────────────────────────────────────────────────────
+
+  console.log(`\n${'─'.repeat(50)}`);
+  console.log(`Results: ${passed} passed, ${failed} failed`);
+  if (failed > 0) {
+    process.exit(1);
+  }
+}
+
+runTests().catch((err) => {
+  console.error('Unexpected test runner error:', err);
+  process.exit(1);
+});
