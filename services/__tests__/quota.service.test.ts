@@ -18,6 +18,9 @@ import {
   deleteQuota,
   getReserveFundBalance,
   getSuggestedReserveFundContribution,
+  getQuotasByBudget,
+  supersedeQuotas,
+  computeReserveFundCharges,
 } from '../quota.service';
 import type { PrismaClient } from '@prisma/client';
 
@@ -49,7 +52,10 @@ type MockQuota = {
   periodStart: Date;
   periodEnd: Date;
   dueDate: Date;
-  isRecurring: boolean;
+  status: string;
+  budgetId: string | null;
+  parentQuotaId: string | null;
+  penaltyEnabled: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -186,7 +192,10 @@ function buildPrismaMock(
         periodStart: d['periodStart'] as Date,
         periodEnd: d['periodEnd'] as Date,
         dueDate: d['dueDate'] as Date,
-        isRecurring: (d['isRecurring'] as boolean) ?? false,
+        status: (d['status'] as string) ?? 'ACTIVE',
+        budgetId: (d['budgetId'] as string | null) ?? null,
+        parentQuotaId: (d['parentQuotaId'] as string | null) ?? null,
+        penaltyEnabled: (d['penaltyEnabled'] as boolean) ?? false,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -269,6 +278,25 @@ function buildPrismaMock(
       const deleted = quotas[idx]!;
       quotas.splice(idx, 1);
       return deleted;
+    },
+    updateMany: async ({ where, data }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      const d = data as Record<string, unknown>;
+      let count = 0;
+      // Handle { id: { in: [...] } } pattern
+      const idFilter = w['id'] as Record<string, unknown> | undefined;
+      const allowedIds = idFilter && 'in' in idFilter ? (idFilter['in'] as string[]) : null;
+      const statusFilter = w['status'] as string | undefined;
+      quotas = quotas.map((q) => {
+        const idMatch = allowedIds === null || allowedIds.includes(q.id);
+        const statusMatch = statusFilter === undefined || q.status === statusFilter;
+        if (idMatch && statusMatch) {
+          count++;
+          return { ...q, ...(d['status'] !== undefined && { status: d['status'] as string }), updatedAt: new Date() };
+        }
+        return q;
+      });
+      return { count };
     },
   };
 
@@ -633,7 +661,10 @@ async function runTests() {
         periodStart: BASE_DATE,
         periodEnd: PERIOD_END,
         dueDate: DUE_DATE,
-        isRecurring: false,
+        status: 'ACTIVE',
+        budgetId: null,
+        parentQuotaId: null,
+        penaltyEnabled: false,
         createdAt: BASE_DATE,
         updatedAt: BASE_DATE,
       }],
@@ -671,7 +702,10 @@ async function runTests() {
         periodStart: BASE_DATE,
         periodEnd: PERIOD_END,
         dueDate: DUE_DATE,
-        isRecurring: false,
+        status: 'ACTIVE',
+        budgetId: null,
+        parentQuotaId: null,
+        penaltyEnabled: false,
         createdAt: BASE_DATE,
         updatedAt: BASE_DATE,
       }],
@@ -716,7 +750,10 @@ async function runTests() {
           periodStart: BASE_DATE,
           periodEnd: PERIOD_END,
           dueDate: DUE_DATE,
-          isRecurring: false,
+          status: 'ACTIVE',
+          budgetId: null,
+          parentQuotaId: null,
+          penaltyEnabled: false,
           createdAt: BASE_DATE,
           updatedAt: BASE_DATE,
         },
@@ -795,7 +832,10 @@ async function runTests() {
         periodStart: BASE_DATE,
         periodEnd: PERIOD_END,
         dueDate: DUE_DATE,
-        isRecurring: false,
+        status: 'ACTIVE',
+        budgetId: null,
+        parentQuotaId: null,
+        penaltyEnabled: false,
         createdAt: BASE_DATE,
         updatedAt: BASE_DATE,
       }],
@@ -809,6 +849,376 @@ async function runTests() {
 
     assert(result.description === 'Updated description', 'description should be updated');
     assert(result.dueDate.getTime() === newDue.getTime(), 'dueDate should be updated');
+  });
+
+  await test('updateQuota throws when quota is SUPERSEDED', async () => {
+    const prisma = buildPrismaMock(
+      [],
+      [{
+        id: 'q1',
+        condominiumId: 'condo-1',
+        type: 'ORDINARY',
+        description: 'Original',
+        totalAmount: new Prisma.Decimal('100'),
+        distributionMethod: 'EQUAL',
+        periodStart: BASE_DATE,
+        periodEnd: PERIOD_END,
+        dueDate: DUE_DATE,
+        status: 'SUPERSEDED',
+        budgetId: null,
+        parentQuotaId: null,
+        penaltyEnabled: false,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      }],
+    );
+
+    let threw = false;
+    try {
+      await updateQuota(prisma, 'q1', { description: 'New description' });
+    } catch {
+      threw = true;
+    }
+    assert(threw, 'should throw when quota is SUPERSEDED');
+  });
+
+  await test('deleteQuota throws when quota is SUPERSEDED', async () => {
+    const u1 = makeUnit({ id: 'u1', permilage: new Prisma.Decimal('1000') });
+    const prisma = buildPrismaMock(
+      [u1],
+      [{
+        id: 'q1',
+        condominiumId: 'condo-1',
+        type: 'ORDINARY',
+        description: 'Test',
+        totalAmount: new Prisma.Decimal('100'),
+        distributionMethod: 'EQUAL',
+        periodStart: BASE_DATE,
+        periodEnd: PERIOD_END,
+        dueDate: DUE_DATE,
+        status: 'SUPERSEDED',
+        budgetId: null,
+        parentQuotaId: null,
+        penaltyEnabled: false,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      }],
+      [],
+    );
+
+    let threw = false;
+    try {
+      await deleteQuota(prisma, 'q1');
+    } catch {
+      threw = true;
+    }
+    assert(threw, 'should throw when quota is SUPERSEDED');
+  });
+
+  // ── supersedeQuotas ──────────────────────────────────────────────────────
+
+  await test('supersedeQuotas marks ACTIVE quotas as SUPERSEDED', async () => {
+    const prisma = buildPrismaMock(
+      [],
+      [
+        {
+          id: 'q1',
+          condominiumId: 'condo-1',
+          type: 'ORDINARY',
+          description: 'Fee 1',
+          totalAmount: new Prisma.Decimal('100'),
+          distributionMethod: 'EQUAL',
+          periodStart: BASE_DATE,
+          periodEnd: PERIOD_END,
+          dueDate: DUE_DATE,
+          status: 'ACTIVE',
+          budgetId: 'b1',
+          parentQuotaId: null,
+          penaltyEnabled: false,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+        {
+          id: 'q2',
+          condominiumId: 'condo-1',
+          type: 'ORDINARY',
+          description: 'Fee 2',
+          totalAmount: new Prisma.Decimal('200'),
+          distributionMethod: 'EQUAL',
+          periodStart: BASE_DATE,
+          periodEnd: PERIOD_END,
+          dueDate: DUE_DATE,
+          status: 'ACTIVE',
+          budgetId: 'b1',
+          parentQuotaId: null,
+          penaltyEnabled: false,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ],
+    );
+
+    await supersedeQuotas(prisma, ['q1', 'q2']);
+
+    const quotas = prisma._quotas();
+    assert(
+      quotas.every((q) => q.status === 'SUPERSEDED'),
+      'all targeted quotas should be SUPERSEDED',
+    );
+  });
+
+  await test('supersedeQuotas does not update already-SUPERSEDED quotas', async () => {
+    const prisma = buildPrismaMock(
+      [],
+      [
+        {
+          id: 'q1',
+          condominiumId: 'condo-1',
+          type: 'ORDINARY',
+          description: 'Fee 1',
+          totalAmount: new Prisma.Decimal('100'),
+          distributionMethod: 'EQUAL',
+          periodStart: BASE_DATE,
+          periodEnd: PERIOD_END,
+          dueDate: DUE_DATE,
+          status: 'SUPERSEDED',
+          budgetId: null,
+          parentQuotaId: null,
+          penaltyEnabled: false,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ],
+    );
+
+    await supersedeQuotas(prisma, ['q1']);
+    // The quota stays SUPERSEDED (was already SUPERSEDED, updateMany filters by ACTIVE)
+    assert(prisma._quotas()[0]!.status === 'SUPERSEDED', 'SUPERSEDED quota stays SUPERSEDED');
+  });
+
+  // ── getQuotasByBudget ────────────────────────────────────────────────────
+
+  await test('getQuotasByBudget returns quotas for a given budget', async () => {
+    const u1 = makeUnit({ id: 'u1', permilage: new Prisma.Decimal('1000') });
+    const prisma = buildPrismaMock(
+      [u1],
+      [
+        {
+          id: 'q1',
+          condominiumId: 'condo-1',
+          type: 'ORDINARY',
+          description: 'Budget quota 1',
+          totalAmount: new Prisma.Decimal('100'),
+          distributionMethod: 'EQUAL',
+          periodStart: BASE_DATE,
+          periodEnd: PERIOD_END,
+          dueDate: DUE_DATE,
+          status: 'ACTIVE',
+          budgetId: 'b1',
+          parentQuotaId: null,
+          penaltyEnabled: false,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+        {
+          id: 'q2',
+          condominiumId: 'condo-1',
+          type: 'ORDINARY',
+          description: 'Other budget quota',
+          totalAmount: new Prisma.Decimal('200'),
+          distributionMethod: 'EQUAL',
+          periodStart: BASE_DATE,
+          periodEnd: PERIOD_END,
+          dueDate: DUE_DATE,
+          status: 'ACTIVE',
+          budgetId: 'b2',
+          parentQuotaId: null,
+          penaltyEnabled: false,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ],
+    );
+
+    const result = await getQuotasByBudget(prisma, 'b1');
+    assert(result.length === 1, `expected 1 quota for budget b1, got ${result.length}`);
+    assert(result[0]!.id === 'q1', 'should return the quota with budgetId b1');
+  });
+
+  // ── computeReserveFundCharges ────────────────────────────────────────────
+
+  await test('computeReserveFundCharges computes correct RF amounts', async () => {
+    const parentCharges = [
+      { unitId: 'u1', amount: new Prisma.Decimal('100.00'), permilage: new Prisma.Decimal('500') },
+      { unitId: 'u2', amount: new Prisma.Decimal('100.00'), permilage: new Prisma.Decimal('300') },
+    ];
+    const rfPercentage = new Prisma.Decimal('10');
+
+    const result = computeReserveFundCharges(parentCharges, rfPercentage);
+
+    assert(result.length === 2, `expected 2 entries, got ${result.length}`);
+
+    const total = result.reduce((s, r) => s.add(r.amount), new Prisma.Decimal(0));
+    const expected = new Prisma.Decimal('20.00');
+    assert(total.equals(expected), `total RF should be ${expected}, got ${total.toFixed(2)}`);
+  });
+
+  await test('computeReserveFundCharges rounds down and absorbs remainder in largest permilage unit', async () => {
+    // 3 units with slightly different parent amounts; largest permilage unit absorbs rounding
+    const parentCharges = [
+      { unitId: 'u1', amount: new Prisma.Decimal('33.33'), permilage: new Prisma.Decimal('200') },
+      { unitId: 'u2', amount: new Prisma.Decimal('33.33'), permilage: new Prisma.Decimal('300') },
+      { unitId: 'u3', amount: new Prisma.Decimal('33.34'), permilage: new Prisma.Decimal('500') },
+    ];
+    const rfPercentage = new Prisma.Decimal('10');
+
+    const result = computeReserveFundCharges(parentCharges, rfPercentage);
+
+    const u1 = result.find((r) => r.unitId === 'u1')!;
+    const u2 = result.find((r) => r.unitId === 'u2')!;
+    const u3 = result.find((r) => r.unitId === 'u3')!;
+
+    assert(u1 !== undefined && u2 !== undefined && u3 !== undefined, 'all units should be present');
+
+    // u1 and u2 get 10% of 33.33 = 3.333 -> rounds down to 3.33
+    assert(
+      u1.amount.equals(new Prisma.Decimal('3.33')),
+      `u1 should get 3.33, got ${u1.amount.toFixed(2)}`,
+    );
+    assert(
+      u2.amount.equals(new Prisma.Decimal('3.33')),
+      `u2 should get 3.33, got ${u2.amount.toFixed(2)}`,
+    );
+    // u3 has the largest permilage and absorbs any remainder
+    assert(
+      u3.amount.greaterThanOrEqualTo(new Prisma.Decimal('3.33')),
+      `u3 should get >= 3.33, got ${u3.amount.toFixed(2)}`,
+    );
+  });
+
+  await test('computeReserveFundCharges returns empty array for empty input', async () => {
+    const result = computeReserveFundCharges([], new Prisma.Decimal('10'));
+    assert(result.length === 0, 'should return empty array for empty input');
+  });
+
+  // ── createQuotaWithCharges — new fields ─────────────────────────────────
+
+  await test('createQuotaWithCharges sets budgetId, parentQuotaId, penaltyEnabled', async () => {
+    const u1 = makeUnit({ id: 'u1', permilage: new Prisma.Decimal('1000') });
+    const prisma = buildPrismaMock([u1]);
+
+    await createQuotaWithCharges(prisma, {
+      condominiumId: 'condo-1',
+      type: 'ORDINARY',
+      description: 'Budget fee',
+      totalAmount: 120,
+      distributionMethod: 'EQUAL',
+      periodStart: BASE_DATE,
+      periodEnd: PERIOD_END,
+      dueDate: DUE_DATE,
+      budgetId: 'b1',
+      parentQuotaId: 'q-parent',
+      penaltyEnabled: true,
+    });
+
+    const createdQuota = prisma._quotas()[0]!;
+    assert(createdQuota.budgetId === 'b1', `budgetId should be b1, got ${createdQuota.budgetId}`);
+    assert(createdQuota.parentQuotaId === 'q-parent', `parentQuotaId should be q-parent, got ${createdQuota.parentQuotaId}`);
+    assert(createdQuota.penaltyEnabled === true, 'penaltyEnabled should be true');
+  });
+
+  // ── getQuotas — new filters ───────────────────────────────────────────────
+
+  await test('getQuotas filters by status', async () => {
+    const prisma = buildPrismaMock(
+      [],
+      [
+        {
+          id: 'q1',
+          condominiumId: 'condo-1',
+          type: 'ORDINARY',
+          description: 'Active quota',
+          totalAmount: new Prisma.Decimal('100'),
+          distributionMethod: 'EQUAL',
+          periodStart: BASE_DATE,
+          periodEnd: PERIOD_END,
+          dueDate: DUE_DATE,
+          status: 'ACTIVE',
+          budgetId: null,
+          parentQuotaId: null,
+          penaltyEnabled: false,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+        {
+          id: 'q2',
+          condominiumId: 'condo-1',
+          type: 'ORDINARY',
+          description: 'Superseded quota',
+          totalAmount: new Prisma.Decimal('100'),
+          distributionMethod: 'EQUAL',
+          periodStart: BASE_DATE,
+          periodEnd: PERIOD_END,
+          dueDate: DUE_DATE,
+          status: 'SUPERSEDED',
+          budgetId: null,
+          parentQuotaId: null,
+          penaltyEnabled: false,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ],
+    );
+
+    const result = await getQuotas(prisma, 'condo-1', { status: 'ACTIVE' as any });
+    assert(result.quotas.length === 1, `expected 1 ACTIVE quota, got ${result.quotas.length}`);
+    assert(result.quotas[0]!.id === 'q1', 'should return the ACTIVE quota');
+  });
+
+  await test('getQuotas filters by budgetId', async () => {
+    const prisma = buildPrismaMock(
+      [],
+      [
+        {
+          id: 'q1',
+          condominiumId: 'condo-1',
+          type: 'ORDINARY',
+          description: 'Budget 1 quota',
+          totalAmount: new Prisma.Decimal('100'),
+          distributionMethod: 'EQUAL',
+          periodStart: BASE_DATE,
+          periodEnd: PERIOD_END,
+          dueDate: DUE_DATE,
+          status: 'ACTIVE',
+          budgetId: 'b1',
+          parentQuotaId: null,
+          penaltyEnabled: false,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+        {
+          id: 'q2',
+          condominiumId: 'condo-1',
+          type: 'ORDINARY',
+          description: 'Budget 2 quota',
+          totalAmount: new Prisma.Decimal('100'),
+          distributionMethod: 'EQUAL',
+          periodStart: BASE_DATE,
+          periodEnd: PERIOD_END,
+          dueDate: DUE_DATE,
+          status: 'ACTIVE',
+          budgetId: 'b2',
+          parentQuotaId: null,
+          penaltyEnabled: false,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ],
+    );
+
+    const result = await getQuotas(prisma, 'condo-1', { budgetId: 'b1' });
+    assert(result.quotas.length === 1, `expected 1 quota for budget b1, got ${result.quotas.length}`);
+    assert(result.quotas[0]!.id === 'q1', 'should return quota for budget b1');
   });
 
   // ── Summary ──────────────────────────────────────────────────────────────

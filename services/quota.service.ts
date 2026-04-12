@@ -4,6 +4,8 @@ import type {
   QuotaType,
   DistributionMethod,
   ChargeStatus,
+  QuotaStatus,
+  ChargeKind,
 } from '@prisma/client';
 
 // ---------------------------------------------------------------------------
@@ -13,7 +15,8 @@ import type {
 export interface QuotaFilter {
   type?: QuotaType;
   distributionMethod?: DistributionMethod;
-  isRecurring?: boolean;
+  budgetId?: string;
+  status?: QuotaStatus;
   search?: string;
 }
 
@@ -48,7 +51,10 @@ export interface QuotaWithProgress {
   periodStart: Date;
   periodEnd: Date;
   dueDate: Date;
-  isRecurring: boolean;
+  status: QuotaStatus;
+  budgetId: string | null;
+  parentQuotaId: string | null;
+  penaltyEnabled: boolean;
   createdAt: Date;
   updatedAt: Date;
   collectedAmount: Prisma.Decimal;
@@ -75,7 +81,9 @@ export interface CreateQuotaWithChargesData {
   periodStart: Date;
   periodEnd: Date;
   dueDate: Date;
-  isRecurring?: boolean;
+  budgetId?: string;
+  parentQuotaId?: string;
+  penaltyEnabled?: boolean;
   customDistribution?: CustomDistributionEntry[];
 }
 
@@ -293,7 +301,9 @@ export async function createQuotaWithCharges(
         periodStart: data.periodStart,
         periodEnd: data.periodEnd,
         dueDate: data.dueDate,
-        isRecurring: data.isRecurring ?? false,
+        budgetId: data.budgetId ?? null,
+        parentQuotaId: data.parentQuotaId ?? null,
+        penaltyEnabled: data.penaltyEnabled ?? false,
       },
     });
 
@@ -305,6 +315,7 @@ export async function createQuotaWithCharges(
         unitId: d.unitId,
         amount: d.amount,
         status: 'PENDING' as ChargeStatus,
+        kind: 'BUDGET' as ChargeKind,
         paidAmount: new Prisma.Decimal(0),
         dueDate: data.dueDate,
       })),
@@ -347,8 +358,12 @@ export async function getQuotas(
     where.distributionMethod = filters.distributionMethod;
   }
 
-  if (filters.isRecurring !== undefined) {
-    where.isRecurring = filters.isRecurring;
+  if (filters.budgetId !== undefined) {
+    where.budgetId = filters.budgetId;
+  }
+
+  if (filters.status !== undefined) {
+    where.status = filters.status;
   }
 
   if (filters.search) {
@@ -387,7 +402,10 @@ export async function getQuotas(
       periodStart: q.periodStart,
       periodEnd: q.periodEnd,
       dueDate: q.dueDate,
-      isRecurring: q.isRecurring,
+      status: q.status,
+      budgetId: q.budgetId,
+      parentQuotaId: q.parentQuotaId,
+      penaltyEnabled: q.penaltyEnabled,
       createdAt: q.createdAt,
       updatedAt: q.updatedAt,
       collectedAmount,
@@ -435,6 +453,10 @@ export async function updateQuota(
     include: { charges: { include: { payments: true } } },
   });
 
+  if (quota.status === 'SUPERSEDED') {
+    throw new Error('Cannot update a superseded quota.');
+  }
+
   // Check if any charge has payments (for defensive validation)
   const hasPayments = quota.charges.some((c) => c.payments.length > 0);
   if (hasPayments) {
@@ -481,6 +503,10 @@ export async function deleteQuota(
     include: { charges: { include: { payments: true } } },
   });
 
+  if (quota.status === 'SUPERSEDED') {
+    throw new Error('Cannot delete a superseded quota.');
+  }
+
   const hasPayments = quota.charges.some((c) => c.payments.length > 0);
   if (hasPayments) {
     throw new Error(
@@ -526,4 +552,81 @@ export function getSuggestedReserveFundContribution(
   return new Prisma.Decimal(
     amount.mul(percentage).div(new Prisma.Decimal(100)).toFixed(2, Prisma.Decimal.ROUND_HALF_UP),
   );
+}
+
+/**
+ * Get all quotas for a given budget.
+ */
+export async function getQuotasByBudget(
+  prisma: PrismaClient,
+  budgetId: string,
+): Promise<QuotaWithCharges[]> {
+  const quotas = await prisma.quota.findMany({
+    where: { budgetId },
+    include: {
+      charges: {
+        include: { unit: { include: { currentOwner: true } }, payments: true },
+      },
+    },
+  });
+  return quotas as QuotaWithCharges[];
+}
+
+/**
+ * Mark quotas as SUPERSEDED. Used by budget revision.
+ * Only updates quotas that are currently ACTIVE.
+ */
+export async function supersedeQuotas(
+  prisma: PrismaClient | Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>,
+  quotaIds: string[],
+): Promise<void> {
+  await prisma.quota.updateMany({
+    where: { id: { in: quotaIds }, status: 'ACTIVE' },
+    data: { status: 'SUPERSEDED' },
+  });
+}
+
+/**
+ * Compute per-unit reserve fund charge amounts given parent charge amounts and a percentage.
+ * Does NOT use the distribution engine — each unit's RF amount is a simple percentage of its
+ * parent charge. Rounds DOWN to 2dp per unit; remainder absorbed by the unit with the largest
+ * permilage.
+ */
+export function computeReserveFundCharges(
+  parentCharges: Array<{ unitId: string; amount: Prisma.Decimal; permilage: Prisma.Decimal }>,
+  rfPercentage: Prisma.Decimal,
+): Array<{ unitId: string; amount: Prisma.Decimal }> {
+  if (parentCharges.length === 0) {
+    return [];
+  }
+
+  // Compute raw RF amount per unit and round DOWN to 2dp
+  const rounded = parentCharges.map((pc) => {
+    const rawRf = pc.amount.mul(rfPercentage).div(100);
+    const roundedRf = new Prisma.Decimal(rawRf.toFixed(2, Prisma.Decimal.ROUND_DOWN));
+    return { unitId: pc.unitId, amount: roundedRf, permilage: pc.permilage };
+  });
+
+  // Compute expected total (sum of raw RF amounts) vs. sum of rounded amounts
+  const totalExpected = parentCharges.reduce(
+    (sum, pc) => sum.add(pc.amount.mul(rfPercentage).div(100)),
+    new Prisma.Decimal(0),
+  );
+  const totalRounded = rounded.reduce(
+    (sum, r) => sum.add(r.amount),
+    new Prisma.Decimal(0),
+  );
+  const remainder = new Prisma.Decimal(
+    totalExpected.sub(totalRounded).toFixed(2, Prisma.Decimal.ROUND_DOWN),
+  );
+
+  // Add remainder to the unit with the largest permilage
+  const largestPermilageUnit = rounded.reduce((max, r) =>
+    r.permilage.greaterThan(max.permilage) ? r : max,
+  );
+
+  return rounded.map((r) => ({
+    unitId: r.unitId,
+    amount: r.unitId === largestPermilageUnit.unitId ? r.amount.add(remainder) : r.amount,
+  }));
 }
