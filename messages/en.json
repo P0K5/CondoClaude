@@ -165,6 +165,7 @@
       "residents": "Residents",
       "financial": "Financial",
       "fees": "Fees",
+      "budgets": "Annual Budgets",
       "payments": "Payments",
       "expenses": "Expenses",
       "reports": "Reports",
@@ -882,6 +883,129 @@
       "resendNotYetConfigured": "Email service not yet configured",
       "unknownUser": "Unknown user",
       "unknownError": "Unknown error"
+    }
+  },
+  "budgets": {
+    "listing": {
+      "title": "Annual Budgets",
+      "description": "Manage annual condominium budgets",
+      "createButton": "+ Create Annual Budget",
+      "yearFilter": "Year",
+      "allYears": "All years",
+      "empty": {
+        "title": "No annual budgets yet",
+        "description": "Create the first budget for this fiscal year."
+      },
+      "error": "Failed to load budgets. Please try again."
+    },
+    "table": {
+      "fiscalYear": "Fiscal Year",
+      "version": "Version",
+      "status": "Status",
+      "annualAmount": "Annual Amount",
+      "distributionMethod": "Distribution Method",
+      "installments": "Installments",
+      "penaltyEnabled": "Penalty",
+      "approvedAt": "Approved At",
+      "actions": "Actions"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "ACTIVE": "Active",
+      "SUPERSEDED": "Superseded"
+    },
+    "distributionMethods": {
+      "BY_PERMILAGE": "By Permilage",
+      "EQUAL": "Equal",
+      "CUSTOM": "Custom"
+    },
+    "penaltyEnabled": {
+      "yes": "Yes",
+      "no": "No"
+    },
+    "actions": {
+      "view": "View",
+      "edit": "Edit"
+    },
+    "wizard": {
+      "title": "Create Annual Budget",
+      "stepIndicator": "Step {current} of {total}: {label}",
+      "steps": {
+        "details": "Budget Details",
+        "preview": "Distribution Preview",
+        "review": "Review"
+      },
+      "next": "Next",
+      "back": "Back",
+      "cancel": "Cancel",
+      "step1": {
+        "fiscalYear": "Fiscal Year",
+        "fiscalYearHelp": "The year this budget applies to",
+        "annualAmount": "Ordinary Annual Amount",
+        "annualAmountPlaceholder": "0.00",
+        "distributionMethod": "Distribution Method",
+        "methods": {
+          "BY_PERMILAGE": "By Permilage",
+          "BY_PERMILAGE_description": "Proportional to ownership share",
+          "EQUAL": "Equal",
+          "EQUAL_description": "Same amount per unit",
+          "CUSTOM": "Custom",
+          "CUSTOM_description": "Manual entry per unit"
+        },
+        "installments": "Installments",
+        "installmentsHelp": "Number of monthly installments (e.g. 12)",
+        "dueDayOfMonth": "Due Day of Month",
+        "dueDayOfMonthHelp": "Day of the month when charges are due (1–31)",
+        "penaltyEnabled": "Enable Late Payment Penalty",
+        "penaltyEnabledHelp": "Automatically apply penalty on overdue charges",
+        "reserveFundPercentage": "Reserve Fund Percentage (%)",
+        "reserveFundPercentageHelp": "Percentage of ordinary quota allocated to the reserve fund (0–100)",
+        "notes": "Notes",
+        "notesPlaceholder": "Optional notes about this budget"
+      },
+      "step2": {
+        "title": "Distribution Preview",
+        "description": "Per-unit breakdown of monthly charges",
+        "unit": "Unit",
+        "owner": "Owner",
+        "permilage": "Permilage (‰)",
+        "monthlyOrdinary": "Monthly Ordinary",
+        "monthlyReserveFund": "Reserve Fund",
+        "monthlyTotal": "Monthly Total",
+        "total": "Total",
+        "noUnitsWarning": "This condominium has no active units. Add units before creating a budget.",
+        "loadError": "Failed to calculate distribution. Please try again."
+      },
+      "step3": {
+        "title": "Review & Save as Draft",
+        "fiscalYear": "Fiscal Year",
+        "annualAmount": "Annual Amount",
+        "distributionMethod": "Distribution Method",
+        "installments": "Installments",
+        "dueDayOfMonth": "Due Day of Month",
+        "penaltyEnabled": "Penalty Enabled",
+        "reserveFundPercentage": "Reserve Fund %",
+        "notes": "Notes",
+        "activeUnits": "Active Units",
+        "saveButton": "Save as Draft",
+        "saving": "Saving...",
+        "none": "—"
+      },
+      "validation": {
+        "amountRequired": "Annual amount is required",
+        "amountPositive": "Annual amount must be greater than 0",
+        "distributionMethodRequired": "Distribution method is required",
+        "installmentsMin": "Installments must be at least 1",
+        "installmentsMax": "Installments cannot exceed 12",
+        "dueDayMin": "Due day must be between 1 and 31",
+        "dueDayMax": "Due day must be between 1 and 31",
+        "reserveFundMin": "Reserve fund percentage cannot be negative",
+        "reserveFundMax": "Reserve fund percentage cannot exceed 100"
+      },
+      "errors": {
+        "createDraft": "Failed to save budget draft. Please try again.",
+        "fetchDistribution": "Failed to calculate distribution. Please try again."
+      }
     }
   }
 }
