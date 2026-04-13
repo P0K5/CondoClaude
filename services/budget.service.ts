@@ -4,7 +4,7 @@ import type {
   AnnualBudget,
   DistributionMethod,
 } from '@prisma/client';
-import { calculateDistribution } from './quota.service';
+import { calculateDistribution, computeReserveFundCharges } from './quota.service';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -360,39 +360,14 @@ export async function activateBudget(
       chargesCreated += ordinaryDistribution.length;
 
       // Compute RF per-unit amounts
-      // For each unit: rfAmount = parentChargeAmount * rfPercentage / 100 (ROUND_DOWN)
-      const rfAmounts: Array<{ unitId: string; amount: Prisma.Decimal }> = [];
-      let rfTotal = new Prisma.Decimal(0);
-
-      // Find the unit with the largest permilage for remainder absorption
-      const largestPermilageUnit = activeUnits.reduce((max, u) =>
-        u.permilage.greaterThan(max.permilage) ? u : max,
+      const rfAmounts = computeReserveFundCharges(
+        ordinaryDistribution.map((d) => ({
+          unitId: d.unitId,
+          amount: d.amount,
+          permilage: activeUnits.find((u) => u.id === d.unitId)!.permilage,
+        })),
+        rfPercentage,
       );
-
-      for (const dist of ordinaryDistribution) {
-        const rawRf = dist.amount.mul(rfPercentage).div(new Prisma.Decimal(100));
-        const roundedRf = new Prisma.Decimal(rawRf.toFixed(2, Prisma.Decimal.ROUND_DOWN));
-        rfAmounts.push({ unitId: dist.unitId, amount: roundedRf });
-        rfTotal = rfTotal.add(roundedRf);
-      }
-
-      // Absorb rounding remainder in largest-permilage unit
-      const expectedRfTotal = monthlyOrdinaryAmount
-        .mul(rfPercentage)
-        .div(new Prisma.Decimal(100));
-      const rfRemainder = new Prisma.Decimal(
-        expectedRfTotal.toFixed(2, Prisma.Decimal.ROUND_DOWN),
-      ).sub(rfTotal);
-
-      if (!rfRemainder.isZero()) {
-        const largestRfEntry = rfAmounts.find(
-          (r) => r.unitId === largestPermilageUnit.id,
-        );
-        if (largestRfEntry) {
-          largestRfEntry.amount = largestRfEntry.amount.add(rfRemainder);
-          rfTotal = rfTotal.add(rfRemainder);
-        }
-      }
 
       const rfTotalAmount = rfAmounts.reduce(
         (sum, r) => sum.add(r.amount),
@@ -512,10 +487,6 @@ export async function reviseBudget(
     if (activeUnits.length === 0) {
       throw new Error(`No active units found in condominium ${condominiumId}.`);
     }
-
-    const largestPermilageUnit = activeUnits.reduce((max, u) =>
-      u.permilage.greaterThan(max.permilage) ? u : max,
-    );
 
     // 4. Create new budget (ACTIVE immediately)
     const newBudget = await tx.annualBudget.create({
@@ -725,31 +696,14 @@ export async function reviseBudget(
       futureChargesRegenerated += ordinaryDistribution.length;
 
       // RF amounts
-      const rfAmounts: Array<{ unitId: string; amount: Prisma.Decimal }> = [];
-      let rfTotal = new Prisma.Decimal(0);
-
-      for (const dist of ordinaryDistribution) {
-        const rawRf = dist.amount.mul(rfPercentage).div(new Prisma.Decimal(100));
-        const roundedRf = new Prisma.Decimal(rawRf.toFixed(2, Prisma.Decimal.ROUND_DOWN));
-        rfAmounts.push({ unitId: dist.unitId, amount: roundedRf });
-        rfTotal = rfTotal.add(roundedRf);
-      }
-
-      const expectedRfTotal = monthlyOrdinaryAmount
-        .mul(rfPercentage)
-        .div(new Prisma.Decimal(100));
-      const rfRemainder = new Prisma.Decimal(
-        expectedRfTotal.toFixed(2, Prisma.Decimal.ROUND_DOWN),
-      ).sub(rfTotal);
-
-      if (!rfRemainder.isZero()) {
-        const largestRfEntry = rfAmounts.find(
-          (r) => r.unitId === largestPermilageUnit.id,
-        );
-        if (largestRfEntry) {
-          largestRfEntry.amount = largestRfEntry.amount.add(rfRemainder);
-        }
-      }
+      const rfAmounts = computeReserveFundCharges(
+        ordinaryDistribution.map((d) => ({
+          unitId: d.unitId,
+          amount: d.amount,
+          permilage: activeUnits.find((u) => u.id === d.unitId)!.permilage,
+        })),
+        rfPercentage,
+      );
 
       const rfTotalAmount = rfAmounts.reduce(
         (sum, r) => sum.add(r.amount),
