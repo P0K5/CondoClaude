@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -23,16 +24,67 @@ import { FilterBar, type FilterDefinition } from '@/components/common/FilterBar'
 import { EmptyState } from '@/components/common/EmptyState';
 import { MoreVertical, DollarSign } from 'lucide-react';
 import type { PaginatedQuotas, QuotaWithProgress } from '@/services/quota.service';
+import type { QuotaType } from '@prisma/client';
 
-interface FeesClientProps {
-  data: PaginatedQuotas | null;
-  currentPage: number;
-  condominiumId: string;
-  searchParams: {
-    search: string;
-    type: string;
-    status: string;
-  };
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+/**
+ * A user-facing "kind" that maps from QuotaType.
+ * Penalty and Adjustment are reserved for future quota-level kinds.
+ */
+type QuotaKind = 'BUDGET' | 'RESERVE_FUND' | 'EXTRAORDINARY' | 'PENALTY' | 'ADJUSTMENT';
+
+/**
+ * Filter pills for kind. Default hides Reserve Fund and Penalty/Adjustment
+ * since they clutter the main view.
+ */
+const KIND_PILLS: Array<{ value: string; kinds: QuotaKind[] | null }> = [
+  { value: 'all', kinds: null },
+  { value: 'BUDGET', kinds: ['BUDGET'] },
+  { value: 'RESERVE_FUND', kinds: ['RESERVE_FUND'] },
+  { value: 'EXTRAORDINARY', kinds: ['EXTRAORDINARY'] },
+  { value: 'PENALTY', kinds: ['PENALTY'] },
+  { value: 'ADJUSTMENT', kinds: ['ADJUSTMENT'] },
+];
+
+/**
+ * Kinds hidden in the default (no explicit kind filter) view.
+ * Users must select the "All" pill or a specific pill to see these.
+ */
+const DEFAULT_HIDDEN_KINDS: QuotaKind[] = ['RESERVE_FUND', 'PENALTY', 'ADJUSTMENT'];
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function quotaTypeToKind(type: QuotaType): QuotaKind {
+  switch (type) {
+    case 'ORDINARY':
+      return 'BUDGET';
+    case 'RESERVE_FUND':
+      return 'RESERVE_FUND';
+    case 'EXTRAORDINARY':
+      return 'EXTRAORDINARY';
+    default:
+      return 'BUDGET';
+  }
+}
+
+function getKindBadgeVariant(kind: QuotaKind): 'default' | 'secondary' | 'outline' | 'destructive' {
+  switch (kind) {
+    case 'BUDGET':
+      return 'default';
+    case 'RESERVE_FUND':
+      return 'secondary';
+    case 'EXTRAORDINARY':
+      return 'outline';
+    case 'PENALTY':
+      return 'destructive';
+    case 'ADJUSTMENT':
+      return 'secondary';
+  }
 }
 
 function getCollectionPercentage(quota: QuotaWithProgress): number {
@@ -47,6 +99,14 @@ function getProgressBarColor(percentage: number): string {
   if (percentage >= 40) return 'bg-status-warning';
   return 'bg-status-danger';
 }
+
+function getQuotaYear(quota: QuotaWithProgress): number {
+  return new Date(quota.periodStart).getFullYear();
+}
+
+// ---------------------------------------------------------------------------
+// Sub-components
+// ---------------------------------------------------------------------------
 
 function CollectionProgressBar({ quota }: { quota: QuotaWithProgress }) {
   const percentage = getCollectionPercentage(quota);
@@ -66,6 +126,74 @@ function CollectionProgressBar({ quota }: { quota: QuotaWithProgress }) {
     </div>
   );
 }
+
+function KindBadge({ kind, label }: { kind: QuotaKind; label: string }) {
+  return (
+    <Badge variant={getKindBadgeVariant(kind)}>
+      {label}
+    </Badge>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Kind filter pills
+// ---------------------------------------------------------------------------
+
+interface KindPillsProps {
+  activeKind: string;
+  onKindChange: (kind: string) => void;
+  t: ReturnType<typeof useTranslations>;
+}
+
+function KindFilterPills({ activeKind, onKindChange, t }: KindPillsProps) {
+  return (
+    <div className="flex flex-wrap gap-2 px-4 py-3 border-b border-border">
+      {KIND_PILLS.map(({ value }) => {
+        const isActive = activeKind === value;
+        const label = value === 'all'
+          ? t('filters.allKinds')
+          : t(`kind.${value}`);
+
+        return (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onKindChange(value)}
+            className={[
+              'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium transition-colors',
+              isActive
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted text-muted-foreground hover:bg-muted/80',
+            ].join(' ')}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Props
+// ---------------------------------------------------------------------------
+
+interface FeesClientProps {
+  data: PaginatedQuotas | null;
+  currentPage: number;
+  condominiumId: string;
+  searchParams: {
+    search: string;
+    type: string;
+    status: string;
+    kind?: string;
+    year?: string;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Main component
+// ---------------------------------------------------------------------------
 
 export function FeesClient({
   data,
@@ -89,6 +217,10 @@ export function FeesClient({
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Filter handlers
+  // ---------------------------------------------------------------------------
+
   const handleSearchChange = (value: string) => {
     setSearchInput(value);
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
@@ -107,22 +239,23 @@ export function FeesClient({
     router.push(`/${locale}/financial/fees?${newParams.toString()}`);
   };
 
+  const handleKindChange = (kind: string) => {
+    const newParams = new URLSearchParams(params);
+    if (kind && kind !== 'all') newParams.set('kind', kind); else newParams.delete('kind');
+    newParams.set('page', '1');
+    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
+  };
+
   const handleReset = () => {
     setSearchInput('');
     router.push(`/${locale}/financial/fees`);
   };
 
+  // ---------------------------------------------------------------------------
+  // Filter definitions (status only — kind handled via pills, type removed)
+  // ---------------------------------------------------------------------------
+
   const filters: FilterDefinition[] = [
-    {
-      id: 'type',
-      label: t('filters.typeFilter'),
-      options: [
-        { value: 'all', label: t('filters.allTypes') },
-        { value: 'ORDINARY', label: t('types.ORDINARY') },
-        { value: 'EXTRAORDINARY', label: t('types.EXTRAORDINARY') },
-        { value: 'RESERVE_FUND', label: t('types.RESERVE_FUND') },
-      ],
-    },
     {
       id: 'status',
       label: t('filters.statusFilter'),
@@ -135,32 +268,69 @@ export function FeesClient({
   ];
 
   const filterValues = {
-    type: searchParams.type || 'all',
     status: searchParams.status || 'all',
   };
 
+  const activeKind = searchParams.kind || 'default';
+
   const isFiltered =
     !!searchParams.search ||
-    (!!searchParams.type && searchParams.type !== 'all') ||
-    (!!searchParams.status && searchParams.status !== 'all');
+    (!!searchParams.status && searchParams.status !== 'all') ||
+    (!!searchParams.kind && searchParams.kind !== 'all') ||
+    !!searchParams.year;
 
-  // Filter quotas by collection status if needed
-  let quotasToDisplay = data.quotas;
-  if (searchParams.status === 'active') {
-    quotasToDisplay = data.quotas.filter((q) => {
-      const percentage = getCollectionPercentage(q);
-      return percentage < 100;
-    });
-  } else if (searchParams.status === 'completed') {
-    quotasToDisplay = data.quotas.filter((q) => {
-      const percentage = getCollectionPercentage(q);
-      return percentage === 100;
-    });
-  }
+  // ---------------------------------------------------------------------------
+  // Apply filters client-side (kind + status)
+  // ---------------------------------------------------------------------------
+
+  const quotasToDisplay = useMemo(() => {
+    let result = data.quotas;
+
+    // Kind filter
+    const kindParam = searchParams.kind;
+    if (!kindParam || kindParam === 'all') {
+      // Default: hide Reserve Fund, Penalty, Adjustment
+      result = result.filter((q) => {
+        const kind = quotaTypeToKind(q.type);
+        return !DEFAULT_HIDDEN_KINDS.includes(kind);
+      });
+    } else {
+      // Show only the selected kind
+      result = result.filter((q) => quotaTypeToKind(q.type) === kindParam);
+    }
+
+    // Status filter
+    if (searchParams.status === 'active') {
+      result = result.filter((q) => getCollectionPercentage(q) < 100);
+    } else if (searchParams.status === 'completed') {
+      result = result.filter((q) => getCollectionPercentage(q) === 100);
+    }
+
+    return result;
+  }, [data.quotas, searchParams.kind, searchParams.status]);
+
+  // ---------------------------------------------------------------------------
+  // Group by year
+  // ---------------------------------------------------------------------------
+
+  const groupedByYear = useMemo(() => {
+    const groups = new Map<number, QuotaWithProgress[]>();
+    for (const quota of quotasToDisplay) {
+      const year = getQuotaYear(quota);
+      if (!groups.has(year)) groups.set(year, []);
+      groups.get(year)!.push(quota);
+    }
+    // Sort years descending
+    return Array.from(groups.entries()).sort(([a], [b]) => b - a);
+  }, [quotasToDisplay]);
+
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
 
   return (
     <div className="flex flex-col flex-1 gap-0">
-      {/* Filter Bar */}
+      {/* Filter Bar (search + status dropdown) */}
       <FilterBar
         filters={filters}
         values={filterValues}
@@ -169,6 +339,13 @@ export function FeesClient({
         onSearchChange={handleSearchChange}
         onReset={handleReset}
         searchPlaceholder={t('filters.searchPlaceholder')}
+      />
+
+      {/* Kind filter pills */}
+      <KindFilterPills
+        activeKind={searchParams.kind || 'default'}
+        onKindChange={handleKindChange}
+        t={t}
       />
 
       {/* Content */}
@@ -187,20 +364,20 @@ export function FeesClient({
               description={t('listing.empty.description')}
               action={{
                 label: t('listing.createButton'),
-                onClick: () => router.push(`/${locale}/financial/fees/new`),
+                onClick: () => router.push(`/${locale}/financial/fees/extraordinary/new`),
               }}
             />
           )}
         </div>
       ) : (
         <>
-          {/* Table */}
+          {/* Table — grouped by year */}
           <div className="flex-1 overflow-auto">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('table.description')}</TableHead>
-                  <TableHead>{t('table.type')}</TableHead>
+                  <TableHead>{t('table.kind')}</TableHead>
                   <TableHead className="text-right">{t('table.total')}</TableHead>
                   <TableHead className="text-right">{t('table.collected')}</TableHead>
                   <TableHead>{t('table.status')}</TableHead>
@@ -209,63 +386,79 @@ export function FeesClient({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {quotasToDisplay.map((quota: QuotaWithProgress) => (
-                  <TableRow
-                    key={quota.id}
-                    className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => router.push(`/${locale}/financial/fees/${quota.id}`)}
-                  >
-                    <TableCell className="font-medium">{quota.description}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">
-                        {t(`types.${quota.type}`)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {Number(quota.totalAmount).toLocaleString('pt-PT', {
-                        style: 'currency',
-                        currency: 'EUR',
-                      })}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {Number(quota.collectedAmount).toLocaleString('pt-PT', {
-                        style: 'currency',
-                        currency: 'EUR',
-                      })}
-                    </TableCell>
-                    <TableCell>
-                      <CollectionProgressBar quota={quota} />
-                    </TableCell>
-                    <TableCell>
-                      {quota.dueDate.toLocaleDateString('pt-PT')}
-                    </TableCell>
-                    <TableCell
-                      className="text-right"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                            <MoreVertical size={16} />
-                            <span className="sr-only">{t('table.actions')}</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() => router.push(`/${locale}/financial/fees/${quota.id}`)}
+                {groupedByYear.map(([year, quotas]) => (
+                  <>
+                    {/* Year section header */}
+                    <TableRow key={`year-${year}`} className="bg-muted/30 hover:bg-muted/30">
+                      <TableCell
+                        colSpan={7}
+                        className="py-2 px-4 text-sm font-semibold text-muted-foreground"
+                      >
+                        {year}
+                      </TableCell>
+                    </TableRow>
+
+                    {/* Quotas for this year */}
+                    {quotas.map((quota: QuotaWithProgress) => {
+                      const kind = quotaTypeToKind(quota.type);
+                      return (
+                        <TableRow
+                          key={quota.id}
+                          className="cursor-pointer hover:bg-muted/50"
+                          onClick={() => router.push(`/${locale}/financial/fees/${quota.id}`)}
+                        >
+                          <TableCell className="font-medium">{quota.description}</TableCell>
+                          <TableCell>
+                            <KindBadge kind={kind} label={t(`kind.${kind}`)} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {Number(quota.totalAmount).toLocaleString('pt-PT', {
+                              style: 'currency',
+                              currency: 'EUR',
+                            })}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {Number(quota.collectedAmount).toLocaleString('pt-PT', {
+                              style: 'currency',
+                              currency: 'EUR',
+                            })}
+                          </TableCell>
+                          <TableCell>
+                            <CollectionProgressBar quota={quota} />
+                          </TableCell>
+                          <TableCell>
+                            {quota.dueDate.toLocaleDateString('pt-PT')}
+                          </TableCell>
+                          <TableCell
+                            className="text-right"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            {t('actions.view')}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            {t('actions.edit')}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="text-status-danger">
-                            {t('actions.delete')}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                  <MoreVertical size={16} />
+                                  <span className="sr-only">{t('table.actions')}</span>
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                  onClick={() => router.push(`/${locale}/financial/fees/${quota.id}`)}
+                                >
+                                  {t('actions.view')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem>
+                                  {t('actions.edit')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="text-status-danger">
+                                  {t('actions.delete')}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </>
                 ))}
               </TableBody>
             </Table>

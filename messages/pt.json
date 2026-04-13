@@ -637,7 +637,8 @@
       "collected": "Coletado",
       "status": "Estado de Cobrança",
       "dueDate": "Data de Vencimento",
-      "actions": "Ações"
+      "actions": "Ações",
+      "kind": "Origem / Tipo"
     },
     "types": {
       "ORDINARY": "Ordinária",
@@ -653,7 +654,9 @@
       "statusOptions": {
         "active": "Ativa",
         "completed": "Concluída"
-      }
+      },
+      "kindFilter": "Origem / Tipo",
+      "allKinds": "Todos"
     },
     "actions": {
       "view": "Ver",
@@ -784,6 +787,13 @@
         "equal": "Distribuição Igualitária",
         "custom": "Distribuição Personalizada"
       }
+    },
+    "kind": {
+      "BUDGET": "Orçamento",
+      "RESERVE_FUND": "Fundo de Reserva",
+      "EXTRAORDINARY": "Extraordinária",
+      "PENALTY": "Penalidade",
+      "ADJUSTMENT": "Ajustamento"
     }
   },
   "payments": {
