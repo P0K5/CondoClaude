@@ -247,7 +247,9 @@ export function PaymentDetailClient({
                     <div className="flex-1">
                       <p className="font-medium text-sm">{p.charge.quota?.description ?? 'Payment'}</p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {p.charge.quota?.period ? `${t('chargeCovered.period')}: ${p.charge.quota.period}` : ''}
+                        {p.charge.quota?.periodStart
+                          ? `${t('chargeCovered.period')}: ${formatDate(p.charge.quota.periodStart)} – ${formatDate(p.charge.quota.periodEnd)}`
+                          : ''}
                       </p>
                     </div>
                     <div className="text-right ml-4">
