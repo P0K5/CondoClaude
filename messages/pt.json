@@ -165,6 +165,7 @@
       "residents": "Residentes",
       "financial": "Financeiro",
       "fees": "Quotas",
+      "budgets": "Orçamentos Anuais",
       "payments": "Pagamentos",
       "expenses": "Despesas",
       "reports": "Relatórios",
@@ -871,6 +872,129 @@
       "resendNotYetConfigured": "Serviço de e-mail ainda não configurado",
       "unknownUser": "Utilizador desconhecido",
       "unknownError": "Erro desconhecido"
+    }
+  },
+  "budgets": {
+    "listing": {
+      "title": "Orçamentos Anuais",
+      "description": "Gerir orçamentos anuais do condomínio",
+      "createButton": "+ Criar Orçamento Anual",
+      "yearFilter": "Ano",
+      "allYears": "Todos os anos",
+      "empty": {
+        "title": "Nenhum orçamento anual ainda",
+        "description": "Crie o primeiro orçamento para este ano fiscal."
+      },
+      "error": "Falha ao carregar orçamentos. Tente novamente."
+    },
+    "table": {
+      "fiscalYear": "Ano Fiscal",
+      "version": "Versão",
+      "status": "Estado",
+      "annualAmount": "Valor Anual",
+      "distributionMethod": "Método de Distribuição",
+      "installments": "Prestações",
+      "penaltyEnabled": "Penalidade",
+      "approvedAt": "Aprovado Em",
+      "actions": "Ações"
+    },
+    "status": {
+      "DRAFT": "Rascunho",
+      "ACTIVE": "Ativo",
+      "SUPERSEDED": "Substituído"
+    },
+    "distributionMethods": {
+      "BY_PERMILAGE": "Por Permilagem",
+      "EQUAL": "Igualitária",
+      "CUSTOM": "Personalizada"
+    },
+    "penaltyEnabled": {
+      "yes": "Sim",
+      "no": "Não"
+    },
+    "actions": {
+      "view": "Ver",
+      "edit": "Editar"
+    },
+    "wizard": {
+      "title": "Criar Orçamento Anual",
+      "stepIndicator": "Passo {current} de {total}: {label}",
+      "steps": {
+        "details": "Detalhes do Orçamento",
+        "preview": "Pré-visualização",
+        "review": "Revisão"
+      },
+      "next": "Seguinte",
+      "back": "Voltar",
+      "cancel": "Cancelar",
+      "step1": {
+        "fiscalYear": "Ano Fiscal",
+        "fiscalYearHelp": "O ano a que este orçamento se aplica",
+        "annualAmount": "Valor Anual Ordinário",
+        "annualAmountPlaceholder": "0,00",
+        "distributionMethod": "Método de Distribuição",
+        "methods": {
+          "BY_PERMILAGE": "Por Permilagem",
+          "BY_PERMILAGE_description": "Proporcional à fração de propriedade",
+          "EQUAL": "Igualitária",
+          "EQUAL_description": "Mesmo valor por fração",
+          "CUSTOM": "Personalizada",
+          "CUSTOM_description": "Introdução manual por fração"
+        },
+        "installments": "Prestações",
+        "installmentsHelp": "Número de prestações mensais (ex.: 12)",
+        "dueDayOfMonth": "Dia de Vencimento",
+        "dueDayOfMonthHelp": "Dia do mês em que os encargos vencem (1–31)",
+        "penaltyEnabled": "Ativar Penalidade por Atraso",
+        "penaltyEnabledHelp": "Aplica penalidade automaticamente em encargos vencidos",
+        "reserveFundPercentage": "Percentagem do Fundo de Reserva (%)",
+        "reserveFundPercentageHelp": "Percentagem da quota ordinária alocada ao fundo de reserva (0–100)",
+        "notes": "Notas",
+        "notesPlaceholder": "Notas opcionais sobre este orçamento"
+      },
+      "step2": {
+        "title": "Pré-visualização da Distribuição",
+        "description": "Distribuição mensal de encargos por fração",
+        "unit": "Fração",
+        "owner": "Proprietário",
+        "permilage": "Permilagem (‰)",
+        "monthlyOrdinary": "Ordinária Mensal",
+        "monthlyReserveFund": "Fundo de Reserva",
+        "monthlyTotal": "Total Mensal",
+        "total": "Total",
+        "noUnitsWarning": "Este condomínio não tem frações ativas. Adicione frações antes de criar um orçamento.",
+        "loadError": "Falha ao calcular a distribuição. Tente novamente."
+      },
+      "step3": {
+        "title": "Rever e Guardar como Rascunho",
+        "fiscalYear": "Ano Fiscal",
+        "annualAmount": "Valor Anual",
+        "distributionMethod": "Método de Distribuição",
+        "installments": "Prestações",
+        "dueDayOfMonth": "Dia de Vencimento",
+        "penaltyEnabled": "Penalidade Ativa",
+        "reserveFundPercentage": "Fundo de Reserva %",
+        "notes": "Notas",
+        "activeUnits": "Frações Ativas",
+        "saveButton": "Guardar como Rascunho",
+        "saving": "A guardar...",
+        "none": "—"
+      },
+      "validation": {
+        "amountRequired": "O valor anual é obrigatório",
+        "amountPositive": "O valor anual deve ser maior que 0",
+        "distributionMethodRequired": "O método de distribuição é obrigatório",
+        "installmentsMin": "As prestações devem ser pelo menos 1",
+        "installmentsMax": "As prestações não podem exceder 12",
+        "dueDayMin": "O dia de vencimento deve estar entre 1 e 31",
+        "dueDayMax": "O dia de vencimento deve estar entre 1 e 31",
+        "reserveFundMin": "A percentagem do fundo de reserva não pode ser negativa",
+        "reserveFundMax": "A percentagem do fundo de reserva não pode exceder 100"
+      },
+      "errors": {
+        "createDraft": "Falha ao guardar o rascunho do orçamento. Tente novamente.",
+        "fetchDistribution": "Falha ao calcular a distribuição. Tente novamente."
+      }
     }
   }
 }
