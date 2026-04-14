@@ -425,6 +425,21 @@
         "placeholder": "Search owners...",
         "submit": "Confirm",
         "submitting": "Saving..."
+      },
+      "credit": {
+        "balance": "Credit Balance",
+        "autoApplied": "Auto-applied to outstanding charges",
+        "history": "Credit History",
+        "noCredit": "No credit balance",
+        "noHistory": "No credit history",
+        "date": "Date",
+        "amount": "Amount (EUR)",
+        "source_label": "Source",
+        "notes": "Notes",
+        "source": {
+          "BUDGET_REVISION": "Budget Revision",
+          "MANUAL": "Manual"
+        }
       }
     }
   },
@@ -868,6 +883,13 @@
           "warning": "This will create {n} installment(s) × {m} charge(s) for active units."
         }
       }
+    },
+    "kind": {
+      "BUDGET": "Budget",
+      "RESERVE_FUND": "Reserve Fund",
+      "EXTRAORDINARY": "Extraordinary",
+      "PENALTY": "Penalty",
+      "ADJUSTMENT": "Adjustment"
     }
   },
   "payments": {
@@ -1185,6 +1207,65 @@
       }
     },
     "title": "Annual Budgets",
-    "description": "Manage annual condominium budgets"
+    "description": "Manage annual condominium budgets",
+    "revision": {
+      "title": "Revise Annual Budget",
+      "subtitle": "Create a revised version of the {year} budget",
+      "notActive": "Only active budgets can be revised.",
+      "steps": {
+        "details": "Revision Details",
+        "preview": "Preview Impact",
+        "confirm": "Confirm"
+      },
+      "step1": {
+        "title": "Revision Details",
+        "newAmount": "New Annual Amount (EUR)",
+        "effectiveFromMonth": "Effective from Month",
+        "months": {
+          "1": "January",
+          "2": "February",
+          "3": "March",
+          "4": "April",
+          "5": "May",
+          "6": "June",
+          "7": "July",
+          "8": "August",
+          "9": "September",
+          "10": "October",
+          "11": "November",
+          "12": "December"
+        },
+        "reason": "Reason for revision",
+        "reasonPlaceholder": "Describe the reason for this revision..."
+      },
+      "step2": {
+        "title": "Preview Impact",
+        "pastSection": "Past months adjustment",
+        "pastDescription": "{count} past month(s) · {delta} per unit",
+        "pastDescriptionCredit": "{count} past month(s) · {delta} credit per unit",
+        "futureSection": "Future months regeneration",
+        "futureDescription": "{count} future month(s) will be regenerated",
+        "noChange": "No change in monthly amount",
+        "expandUnits": "Show per-unit breakdown",
+        "collapseUnits": "Hide per-unit breakdown"
+      },
+      "step3": {
+        "title": "Confirm Revision",
+        "warning": "This action cannot be undone. Past charges will be adjusted (or credits issued). Future unpaid charges will be deleted and regenerated with the new amounts.",
+        "applyButton": "Apply Revision",
+        "successTitle": "Revision applied",
+        "successDescription": "{adj} adjustment(s) created, {cred} credit(s) issued, {regen} future charge(s) regenerated."
+      },
+      "validation": {
+        "newAmountRequired": "New annual amount is required.",
+        "newAmountPositive": "Annual amount must be greater than 0.",
+        "reasonRequired": "Reason is required.",
+        "monthRange": "Effective month must be between 1 and 12."
+      },
+      "stepIndicator": "Step {current} of {total}: {label}",
+      "next": "Next",
+      "back": "Back",
+      "cancel": "Cancel"
+    }
   }
 }
