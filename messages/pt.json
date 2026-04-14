@@ -425,6 +425,21 @@
         "placeholder": "Pesquisar proprietários...",
         "submit": "Confirmar",
         "submitting": "A guardar..."
+      },
+      "credit": {
+        "balance": "Saldo de Crédito",
+        "autoApplied": "Aplicado automaticamente a cobranças pendentes",
+        "history": "Histórico de Crédito",
+        "noCredit": "Sem saldo de crédito",
+        "noHistory": "Sem histórico de crédito",
+        "date": "Data",
+        "amount": "Valor (EUR)",
+        "source_label": "Origem",
+        "notes": "Notas",
+        "source": {
+          "BUDGET_REVISION": "Revisão de Orçamento",
+          "MANUAL": "Manual"
+        }
       }
     }
   },
@@ -868,6 +883,13 @@
           "warning": "Isto criará {n} prestação(ões) × {m} cobrança(s) para frações ativas."
         }
       }
+    },
+    "kind": {
+      "BUDGET": "Orçamento",
+      "RESERVE_FUND": "Fundo de Reserva",
+      "EXTRAORDINARY": "Extraordinário",
+      "PENALTY": "Penalidade",
+      "ADJUSTMENT": "Ajuste"
     }
   },
   "payments": {
@@ -1185,6 +1207,65 @@
       }
     },
     "title": "Orçamentos Anuais",
-    "description": "Gerir orçamentos anuais do condomínio"
+    "description": "Gerir orçamentos anuais do condomínio",
+    "revision": {
+      "title": "Rever Orçamento Anual",
+      "subtitle": "Criar uma versão revista do orçamento de {year}",
+      "notActive": "Apenas orçamentos ativos podem ser revistos.",
+      "steps": {
+        "details": "Detalhes da Revisão",
+        "preview": "Pré-visualizar Impacto",
+        "confirm": "Confirmar"
+      },
+      "step1": {
+        "title": "Detalhes da Revisão",
+        "newAmount": "Novo Valor Anual (EUR)",
+        "effectiveFromMonth": "Efetivo a partir do Mês",
+        "months": {
+          "1": "Janeiro",
+          "2": "Fevereiro",
+          "3": "Março",
+          "4": "Abril",
+          "5": "Maio",
+          "6": "Junho",
+          "7": "Julho",
+          "8": "Agosto",
+          "9": "Setembro",
+          "10": "Outubro",
+          "11": "Novembro",
+          "12": "Dezembro"
+        },
+        "reason": "Motivo da revisão",
+        "reasonPlaceholder": "Descreva o motivo desta revisão..."
+      },
+      "step2": {
+        "title": "Pré-visualizar Impacto",
+        "pastSection": "Ajuste de meses passados",
+        "pastDescription": "{count} mês(es) passado(s) · {delta} por fração",
+        "pastDescriptionCredit": "{count} mês(es) passado(s) · {delta} crédito por fração",
+        "futureSection": "Regeneração de meses futuros",
+        "futureDescription": "{count} mês(es) futuro(s) serão regenerados",
+        "noChange": "Sem alteração no valor mensal",
+        "expandUnits": "Mostrar repartição por fração",
+        "collapseUnits": "Ocultar repartição por fração"
+      },
+      "step3": {
+        "title": "Confirmar Revisão",
+        "warning": "Esta ação não pode ser desfeita. Os encargos passados serão ajustados (ou emitidos créditos). Os encargos futuros não pagos serão eliminados e regenerados com os novos valores.",
+        "applyButton": "Aplicar Revisão",
+        "successTitle": "Revisão aplicada",
+        "successDescription": "{adj} ajuste(s) criado(s), {cred} crédito(s) emitido(s), {regen} encargo(s) futuro(s) regenerado(s)."
+      },
+      "validation": {
+        "newAmountRequired": "O novo valor anual é obrigatório.",
+        "newAmountPositive": "O valor anual deve ser superior a 0.",
+        "reasonRequired": "O motivo é obrigatório.",
+        "monthRange": "O mês efetivo deve estar entre 1 e 12."
+      },
+      "stepIndicator": "Passo {current} de {total}: {label}",
+      "next": "Seguinte",
+      "back": "Voltar",
+      "cancel": "Cancelar"
+    }
   }
 }
