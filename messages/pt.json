@@ -426,6 +426,21 @@
         "placeholder": "Pesquisar proprietários...",
         "submit": "Confirmar",
         "submitting": "A guardar..."
+      },
+      "credit": {
+        "balance": "Saldo de Crédito",
+        "noCredit": "Nenhum crédito disponível.",
+        "autoApplied": "Este crédito será aplicado automaticamente aos encargos em aberto.",
+        "history": "Histórico de Crédito",
+        "noHistory": "Nenhum histórico de crédito.",
+        "source": {
+          "BUDGET_REVISION": "Revisão de Orçamento",
+          "MANUAL": "Manual"
+        },
+        "date": "Data",
+        "amount": "Valor",
+        "source_label": "Fonte",
+        "notes": "Notas"
       }
     }
   },
@@ -925,7 +940,59 @@
     },
     "actions": {
       "view": "Ver",
-      "edit": "Editar"
+      "edit": "Editar",
+      "editDraft": "Editar rascunho",
+      "deleteDraft": "Eliminar rascunho",
+      "approveActivate": "Aprovar e Ativar",
+      "reviseBudget": "Rever orçamento",
+      "backToList": "Voltar aos orçamentos"
+    },
+    "detail": {
+      "header": {
+        "version": "v{version}",
+        "fiscalYear": "Ano Fiscal {year}"
+      },
+      "metadata": {
+        "title": "Detalhes do Orçamento",
+        "annualAmount": "Valor Anual",
+        "distributionMethod": "Método de Distribuição",
+        "installments": "Prestações",
+        "dueDayOfMonth": "Dia de Vencimento",
+        "effectiveFromMonth": "Mês de Início de Vigência",
+        "penaltyEnabled": "Penalidade Ativa",
+        "reserveFundPercentage": "% Fundo de Reserva",
+        "notes": "Notas",
+        "approvedAt": "Aprovado Em",
+        "approvedBy": "Aprovado Por",
+        "notSet": "—"
+      },
+      "quotas": {
+        "title": "Quotas",
+        "draftBanner": "Ainda não ativado — as quotas serão geradas quando clicar em Aprovar e Ativar",
+        "month": "Mês",
+        "type": "Tipo",
+        "amountPerUnit": "Valor Médio / unidade",
+        "charges": "# Cobranças",
+        "collectionPct": "% Cobrança",
+        "types": {
+          "ORDINARY": "Ordinária",
+          "RESERVE_FUND": "Fundo de Reserva",
+          "EXTRAORDINARY": "Extraordinária"
+        }
+      },
+      "versionHistory": {
+        "title": "Histórico de Versões",
+        "current": "atual",
+        "version": "v{version}"
+      },
+      "superseded": {
+        "notice": "Esta versão do orçamento foi substituída.",
+        "viewSuccessor": "Ver orçamento sucessor"
+      },
+      "deleteDialog": {
+        "title": "Eliminar Rascunho de Orçamento",
+        "description": "Tem a certeza que pretende eliminar este rascunho? Esta ação não pode ser revertida."
+      }
     },
     "wizard": {
       "title": "Criar Orçamento Anual",

@@ -3,6 +3,7 @@ import { getServerSession } from '@/lib/auth/session';
 import { prisma } from '@/lib/prisma';
 import { getUnitById } from '@/services/unit.service';
 import { getUsers } from '@/services/user.service';
+import { getCreditBalance, listCreditEntries } from '@/services/credit.service';
 import { UnitDetailClient } from './unit-detail-client';
 
 interface UnitDetailPageProps {
@@ -22,7 +23,7 @@ export default async function UnitDetailPage({ params }: UnitDetailPageProps) {
 
   const condominiumId = session.user.condominiumId;
 
-  const [unit, ownerHistory, usersData] = await Promise.all([
+  const [unit, ownerHistory, usersData, creditBalance, creditEntries] = await Promise.all([
     getUnitById(prisma, id),
     prisma.unitOwnerHistory.findMany({
       where: { unitId: id },
@@ -33,17 +34,28 @@ export default async function UnitDetailPage({ params }: UnitDetailPageProps) {
       orderBy: { changedAt: 'desc' },
     }),
     getUsers(prisma, condominiumId, {}, { page: 1, pageSize: 100 }),
+    getCreditBalance(prisma, id),
+    listCreditEntries(prisma, id),
   ]);
 
   if (!unit || unit.condominiumId !== condominiumId) {
     notFound();
   }
 
+  // Serialize Decimal amounts to strings for client transport
+  const serializedCreditBalance = creditBalance.toString();
+  const serializedCreditEntries = creditEntries.map((entry) => ({
+    ...entry,
+    amount: entry.amount.toString(),
+  }));
+
   return (
     <UnitDetailClient
       unit={unit}
       ownerHistory={ownerHistory}
       availableUsers={usersData.users}
+      creditBalance={serializedCreditBalance}
+      creditEntries={serializedCreditEntries}
       locale={locale}
     />
   );

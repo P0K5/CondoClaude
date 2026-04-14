@@ -76,10 +76,24 @@ interface OwnerHistoryEntry {
   newOwner: { id: string; name: string; email: string } | null;
 }
 
+interface CreditEntryType {
+  id: string;
+  condominiumId: string;
+  unitId: string;
+  amount: string;
+  source: 'BUDGET_REVISION' | 'MANUAL';
+  sourceRef: string | null;
+  relatedPaymentId: string | null;
+  notes: string | null;
+  createdAt: Date;
+}
+
 interface UnitDetailClientProps {
   unit: UnitWithOwner & { condominiumId: string; permilage: { toString(): string }; area: { toString(): string } | null };
   ownerHistory: OwnerHistoryEntry[];
   availableUsers: UserWithUnits[];
+  creditBalance: string;
+  creditEntries: CreditEntryType[];
   locale: string;
 }
 
@@ -102,11 +116,14 @@ export function UnitDetailClient({
   unit,
   ownerHistory,
   availableUsers,
+  creditBalance,
+  creditEntries,
   locale,
 }: UnitDetailClientProps) {
   const t = useTranslations('units.detail');
   const tTypes = useTranslations('units.types');
   const tCommon = useTranslations('common.buttons');
+  const tCredit = useTranslations('units.detail.credit');
 
   const router = useRouter();
 
@@ -119,6 +136,7 @@ export function UnitDetailClient({
   const [deactivateLoading, setDeactivateLoading] = useState(false);
   const [removeOwnerOpen, setRemoveOwnerOpen] = useState(false);
   const [removeOwnerLoading, setRemoveOwnerLoading] = useState(false);
+  const [creditHistoryOpen, setCreditHistoryOpen] = useState(false);
 
   // ---------------------------------------------------------------------------
   // Handlers
@@ -183,6 +201,17 @@ export function UnitDetailClient({
   const unitTitle = `${t('headerTitle', { identifier: unit.identifier })} — ${unit.floor ? `${unit.floor} ` : ''}${typeLabel[unit.type]}`;
   const permilageDisplay = Number(unit.permilage).toFixed(3).replace(/\.?0+$/, '');
   const areaDisplay = unit.area ? `${Number(unit.area).toFixed(2)} m²` : '—';
+
+  // Credit-related computations
+  const creditBalanceNum = Number(creditBalance);
+  const creditBalanceFormatted = creditBalanceNum.toFixed(2).replace('.', ',');
+  const sourceLabel = (source: 'BUDGET_REVISION' | 'MANUAL') => tCredit(`source.${source}`);
+  const amountDisplay = (amount: string) => {
+    const num = Number(amount);
+    const sign = num >= 0 ? '+' : '';
+    const formatted = Math.abs(num).toFixed(2).replace('.', ',');
+    return `${sign}€${formatted}`;
+  };
 
   // ---------------------------------------------------------------------------
   // Render
@@ -330,7 +359,87 @@ export function UnitDetailClient({
             )}
           </CardContent>
         </Card>
+
+        {/* Credit Balance */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{tCredit('balance')}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {creditBalanceNum > 0 ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <CreditCard size={16} className="text-green-600" />
+                  <span className="text-lg font-semibold text-green-600">€{creditBalanceFormatted}</span>
+                </div>
+                <p className="text-sm text-muted-foreground">{tCredit('autoApplied')}</p>
+                <button
+                  onClick={() => setCreditHistoryOpen(!creditHistoryOpen)}
+                  className="text-sm text-blue-600 hover:text-blue-700 underline"
+                >
+                  {creditHistoryOpen ? 'Hide' : 'Show'} {tCredit('history')}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">{tCredit('noCredit')}</p>
+                <button
+                  onClick={() => setCreditHistoryOpen(!creditHistoryOpen)}
+                  className="text-sm text-blue-600 hover:text-blue-700 underline"
+                  disabled={creditEntries.length === 0}
+                >
+                  {creditHistoryOpen ? 'Hide' : 'Show'} {tCredit('history')}
+                </button>
+              </>
+            )}
+          </CardContent>
+        </Card>
       </div>
+
+      {/* Credit History Expandable Section */}
+      {creditHistoryOpen && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="text-base">{tCredit('history')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {creditEntries.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-6">{tCredit('noHistory')}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="text-left py-2 px-3 font-medium text-muted-foreground">{tCredit('date')}</th>
+                      <th className="text-right py-2 px-3 font-medium text-muted-foreground">{tCredit('amount')}</th>
+                      <th className="text-left py-2 px-3 font-medium text-muted-foreground">{tCredit('source_label')}</th>
+                      <th className="text-left py-2 px-3 font-medium text-muted-foreground">{tCredit('notes')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {creditEntries.map((entry) => (
+                      <tr key={entry.id} className="border-b border-border hover:bg-muted/50">
+                        <td className="py-2 px-3 text-muted-foreground">
+                          {new Date(entry.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-2 px-3 text-right font-medium">
+                          {amountDisplay(entry.amount)}
+                        </td>
+                        <td className="py-2 px-3 text-muted-foreground">
+                          {sourceLabel(entry.source)}
+                        </td>
+                        <td className="py-2 px-3 text-muted-foreground">
+                          {entry.notes || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Tabs */}
       <div className="mt-6 flex-1">

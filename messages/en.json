@@ -426,6 +426,21 @@
         "placeholder": "Search owners...",
         "submit": "Confirm",
         "submitting": "Saving..."
+      },
+      "credit": {
+        "balance": "Credit Balance",
+        "noCredit": "No credit available.",
+        "autoApplied": "This credit will be auto-applied to outstanding charges.",
+        "history": "Credit History",
+        "noHistory": "No credit history.",
+        "source": {
+          "BUDGET_REVISION": "Budget Revision",
+          "MANUAL": "Manual"
+        },
+        "date": "Date",
+        "amount": "Amount",
+        "source_label": "Source",
+        "notes": "Notes"
       }
     }
   },
@@ -925,7 +940,59 @@
     },
     "actions": {
       "view": "View",
-      "edit": "Edit"
+      "edit": "Edit",
+      "editDraft": "Edit draft",
+      "deleteDraft": "Delete draft",
+      "approveActivate": "Approve & Activate",
+      "reviseBudget": "Revise budget",
+      "backToList": "Back to budgets"
+    },
+    "detail": {
+      "header": {
+        "version": "v{version}",
+        "fiscalYear": "Fiscal Year {year}"
+      },
+      "metadata": {
+        "title": "Budget Details",
+        "annualAmount": "Annual Amount",
+        "distributionMethod": "Distribution Method",
+        "installments": "Installments",
+        "dueDayOfMonth": "Due Day of Month",
+        "effectiveFromMonth": "Effective From Month",
+        "penaltyEnabled": "Penalty Enabled",
+        "reserveFundPercentage": "Reserve Fund %",
+        "notes": "Notes",
+        "approvedAt": "Approved At",
+        "approvedBy": "Approved By",
+        "notSet": "—"
+      },
+      "quotas": {
+        "title": "Quotas",
+        "draftBanner": "Not yet activated — quotas will be generated when you Approve & Activate",
+        "month": "Month",
+        "type": "Type",
+        "amountPerUnit": "Avg Amount / unit",
+        "charges": "# Charges",
+        "collectionPct": "Collection %",
+        "types": {
+          "ORDINARY": "Ordinary",
+          "RESERVE_FUND": "Reserve Fund",
+          "EXTRAORDINARY": "Extraordinary"
+        }
+      },
+      "versionHistory": {
+        "title": "Version History",
+        "current": "current",
+        "version": "v{version}"
+      },
+      "superseded": {
+        "notice": "This budget version has been superseded.",
+        "viewSuccessor": "View successor budget"
+      },
+      "deleteDialog": {
+        "title": "Delete Draft Budget",
+        "description": "Are you sure you want to delete this budget draft? This action cannot be undone."
+      }
     },
     "wizard": {
       "title": "Create Annual Budget",
