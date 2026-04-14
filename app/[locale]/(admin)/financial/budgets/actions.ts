@@ -10,6 +10,7 @@ import {
   updateBudgetDraft,
   deleteBudgetDraft,
   activateBudget,
+  reviseBudget,
 } from '@/services/budget.service';
 import { calculateDistribution } from '@/services/quota.service';
 import { Prisma } from '@prisma/client';
@@ -297,6 +298,64 @@ export async function activateBudgetAction(
       data: {
         quotasCreated: result.quotasCreated,
         chargesCreated: result.chargesCreated,
+      },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// reviseBudgetAction
+// ---------------------------------------------------------------------------
+
+const reviseBudgetSchema = z.object({
+  newOrdinaryAnnualAmount: z.coerce
+    .number()
+    .positive('Annual amount must be greater than 0'),
+  effectiveFromMonth: z.coerce
+    .number()
+    .int()
+    .min(1, 'Effective month must be between 1 and 12')
+    .max(12, 'Effective month must be between 1 and 12'),
+  reason: z.string().min(1, 'Reason is required.').nullable().optional(),
+});
+
+export async function reviseBudgetAction(
+  budgetId: string,
+  formData: z.infer<typeof reviseBudgetSchema>,
+): Promise<
+  ActionResult<{
+    newBudgetId: string;
+    adjustmentChargesCreated: number;
+    creditEntriesCreated: number;
+    futureChargesRegenerated: number;
+  }>
+> {
+  try {
+    const user = await requireAdmin();
+
+    const parsed = reviseBudgetSchema.safeParse(formData);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+      };
+    }
+
+    const result = await reviseBudget(prisma, budgetId, parsed.data, user.id);
+
+    revalidatePath('/financial/budgets');
+    revalidatePath(`/financial/budgets/${budgetId}`);
+
+    return {
+      success: true,
+      data: {
+        newBudgetId: result.newBudget.id,
+        adjustmentChargesCreated: result.adjustmentChargesCreated,
+        creditEntriesCreated: result.creditEntriesCreated,
+        futureChargesRegenerated: result.futureChargesRegenerated,
       },
     };
   } catch (err) {
