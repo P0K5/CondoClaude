@@ -20,6 +20,7 @@ import {
 import { cn } from '@/lib/utils';
 import {
   createBudgetDraftAction,
+  updateBudgetDraftAction,
   calculateBudgetDistributionAction,
 } from '../actions';
 
@@ -635,32 +636,63 @@ function StepReview({
 // Main Wizard Component
 // ---------------------------------------------------------------------------
 
+// Shape of an existing budget passed in for edit-draft mode
+export interface ExistingBudget {
+  id: string;
+  fiscalYear: number;
+  ordinaryAnnualAmount: string; // serialised Decimal
+  distributionMethod: DistributionMethod;
+  installments: number;
+  dueDayOfMonth: number;
+  penaltyEnabled: boolean;
+  reserveFundPercentage: string; // serialised Decimal
+  notes: string | null;
+}
+
 interface BudgetWizardClientProps {
   condominiumId: string;
   locale: string;
   defaultReserveFundPercentage: number;
+  /** When provided, the wizard runs in edit-draft mode */
+  existingBudget?: ExistingBudget;
 }
 
 export function BudgetWizardClient({
   condominiumId,
   locale,
   defaultReserveFundPercentage,
+  existingBudget,
 }: BudgetWizardClientProps) {
   const t = useTranslations('budgets.wizard');
   const router = useRouter();
 
   const currentYear = new Date().getFullYear();
+  const isEditMode = existingBudget !== undefined;
 
   const [currentStep, setCurrentStep] = useState(0);
-  const [formData, setFormData] = useState<WizardFormData>({
-    fiscalYear: String(currentYear + 1),
-    ordinaryAnnualAmount: '',
-    distributionMethod: '',
-    installments: '12',
-    dueDayOfMonth: '10',
-    penaltyEnabled: false,
-    reserveFundPercentage: String(defaultReserveFundPercentage),
-    notes: '',
+  const [formData, setFormData] = useState<WizardFormData>(() => {
+    if (existingBudget) {
+      return {
+        fiscalYear: String(existingBudget.fiscalYear),
+        ordinaryAnnualAmount: existingBudget.ordinaryAnnualAmount,
+        distributionMethod: existingBudget.distributionMethod,
+        installments: String(existingBudget.installments),
+        dueDayOfMonth: String(existingBudget.dueDayOfMonth),
+        penaltyEnabled: existingBudget.penaltyEnabled,
+        reserveFundPercentage: existingBudget.reserveFundPercentage,
+        notes: existingBudget.notes ?? '',
+      };
+    }
+    return {
+      fiscalYear: String(currentYear + 1),
+      ordinaryAnnualAmount: '',
+      distributionMethod: '',
+      installments: '12',
+      dueDayOfMonth: '10',
+      penaltyEnabled: false,
+      reserveFundPercentage: String(defaultReserveFundPercentage),
+      notes: '',
+    };
   });
   const [errors, setErrors] = useState<StepErrors>({});
   const [distribution, setDistribution] = useState<DistributionRow[]>([]);
@@ -814,32 +846,44 @@ export function BudgetWizardClient({
     setIsSubmitting(true);
     setSubmitError(null);
 
-    try {
-      const result = await createBudgetDraftAction({
-        fiscalYear: parseInt(formData.fiscalYear, 10),
-        ordinaryAnnualAmount: parseFloat(formData.ordinaryAnnualAmount),
-        distributionMethod: formData.distributionMethod as DistributionMethod,
-        installments: parseInt(formData.installments, 10),
-        dueDayOfMonth: parseInt(formData.dueDayOfMonth, 10),
-        penaltyEnabled: formData.penaltyEnabled,
-        reserveFundPercentage:
-          formData.reserveFundPercentage !== ''
-            ? parseFloat(formData.reserveFundPercentage)
-            : null,
-        notes: formData.notes.trim() || null,
-      });
+    const sharedPayload = {
+      ordinaryAnnualAmount: parseFloat(formData.ordinaryAnnualAmount),
+      distributionMethod: formData.distributionMethod as DistributionMethod,
+      installments: parseInt(formData.installments, 10),
+      dueDayOfMonth: parseInt(formData.dueDayOfMonth, 10),
+      penaltyEnabled: formData.penaltyEnabled,
+      reserveFundPercentage:
+        formData.reserveFundPercentage !== ''
+          ? parseFloat(formData.reserveFundPercentage)
+          : null,
+      notes: formData.notes.trim() || null,
+    };
 
-      if (result.success) {
-        router.push(`/${locale}/financial/budgets/${result.data.budgetId}`);
+    try {
+      if (isEditMode && existingBudget) {
+        const result = await updateBudgetDraftAction(existingBudget.id, sharedPayload);
+        if (result.success) {
+          router.push(`/${locale}/financial/budgets/${existingBudget.id}`);
+        } else {
+          setSubmitError(result.error);
+        }
       } else {
-        setSubmitError(result.error);
+        const result = await createBudgetDraftAction({
+          fiscalYear: parseInt(formData.fiscalYear, 10),
+          ...sharedPayload,
+        });
+        if (result.success) {
+          router.push(`/${locale}/financial/budgets/${result.data.budgetId}`);
+        } else {
+          setSubmitError(result.error);
+        }
       }
     } catch {
       setSubmitError(t('errors.saveDraft'));
     } finally {
       setIsSubmitting(false);
     }
-  }, [formData, router, locale, t]);
+  }, [formData, isEditMode, existingBudget, router, locale, t]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -847,7 +891,7 @@ export function BudgetWizardClient({
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title={t('title')} />
+      <PageHeader title={isEditMode ? t('editTitle') : t('title')} />
 
       <StepIndicator currentStep={currentStep} t={t} />
 
