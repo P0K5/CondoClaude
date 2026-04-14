@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +48,7 @@ const NAV_SECTIONS: NavSection[] = [
     sectionKey: "financial",
     labelKey: "financial",
     items: [
+      { key: "budgets", href: "/financial/budgets", icon: Landmark, labelKey: "budgets" },
       { key: "fees", href: "/financial/fees", icon: Receipt, labelKey: "fees" },
       {
         key: "payments",
@@ -116,6 +118,7 @@ const SETTINGS_ITEM: NavItem = {
 type AdminNavKey = keyof {
   dashboard: string;
   financial: string;
+  budgets: string;
   fees: string;
   payments: string;
   expenses: string;

@@ -17,6 +17,8 @@ interface FeesPageProps {
     search?: string;
     type?: string;
     status?: string;
+    kind?: string;
+    year?: string;
   }>;
 }
 
@@ -38,6 +40,8 @@ export default async function FeesPage({ params, searchParams }: FeesPageProps) 
   const search = resolvedSearch.search || '';
   const typeFilter = resolvedSearch.type || '';
   const statusFilter = resolvedSearch.status || '';
+  const kindFilter = resolvedSearch.kind || '';
+  const yearFilter = resolvedSearch.year || '';
 
   // Build filters
   const filters: QuotaFilter = {};
@@ -84,6 +88,8 @@ export default async function FeesPage({ params, searchParams }: FeesPageProps) 
           search,
           type: typeFilter,
           status: statusFilter,
+          kind: kindFilter,
+          year: yearFilter,
         }}
       />
     </div>

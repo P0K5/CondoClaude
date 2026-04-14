@@ -174,7 +174,8 @@
       "announcements": "Announcements",
       "tickets": "Tickets",
       "documents": "Documents",
-      "settings": "Settings"
+      "settings": "Settings",
+      "budgets": "Annual Budgets"
     },
     "portal": {
       "home": "Home",
@@ -637,7 +638,8 @@
       "collected": "Collected",
       "status": "Collection Status",
       "dueDate": "Due Date",
-      "actions": "Actions"
+      "actions": "Actions",
+      "kind": "Source / Kind"
     },
     "types": {
       "ORDINARY": "Ordinary",
@@ -653,7 +655,9 @@
       "statusOptions": {
         "active": "Active",
         "completed": "Completed"
-      }
+      },
+      "kindFilter": "Source / Kind",
+      "allKinds": "All"
     },
     "actions": {
       "view": "View",
@@ -784,6 +788,13 @@
         "equal": "Equal Distribution",
         "custom": "Custom Distribution"
       }
+    },
+    "kind": {
+      "BUDGET": "Budget",
+      "RESERVE_FUND": "Reserve Fund",
+      "EXTRAORDINARY": "Extraordinary",
+      "PENALTY": "Penalty",
+      "ADJUSTMENT": "Adjustment"
     }
   },
   "payments": {
