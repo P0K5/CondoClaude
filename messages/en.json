@@ -769,7 +769,13 @@
         "amountDue": "Amount Due (EUR)",
         "amountPaid": "Amount Paid (EUR)",
         "status": "Status",
-        "actions": "Actions"
+        "actions": "Actions",
+        "kind": "Kind",
+        "kinds": {
+          "BUDGET": "Budget",
+          "PENALTY": "Penalty",
+          "ADJUSTMENT": "Adjustment"
+        }
       },
       "actions": {
         "registerPayment": "Register Payment",
@@ -784,6 +790,26 @@
         "byPermilage": "By Permilage",
         "equal": "Equal Distribution",
         "custom": "Custom Distribution"
+      },
+      "penaltyCharges": {
+        "title": "Penalty Charges",
+        "empty": "No penalty charges spawned from this fee.",
+        "unit": "Unit",
+        "owner": "Owner",
+        "parentCharge": "Parent Charge",
+        "amount": "Penalty Amount (EUR)",
+        "createdAt": "Generated On",
+        "status": "Status"
+      },
+      "adjustments": {
+        "title": "Adjustments",
+        "empty": "No adjustment charges for this fee.",
+        "unit": "Unit",
+        "owner": "Owner",
+        "parentCharge": "Parent Charge",
+        "amount": "Amount (EUR)",
+        "createdAt": "Created On",
+        "status": "Status"
       }
     },
     "extraordinary": {

@@ -769,7 +769,13 @@
         "amountDue": "Valor Devido (EUR)",
         "amountPaid": "Valor Pago (EUR)",
         "status": "Estado",
-        "actions": "Ações"
+        "actions": "Ações",
+        "kind": "Tipo",
+        "kinds": {
+          "BUDGET": "Orçamento",
+          "PENALTY": "Penalidade",
+          "ADJUSTMENT": "Ajuste"
+        }
       },
       "actions": {
         "registerPayment": "Registrar Pagamento",
@@ -784,6 +790,26 @@
         "byPermilage": "Por Permilagem",
         "equal": "Distribuição Igualitária",
         "custom": "Distribuição Personalizada"
+      },
+      "penaltyCharges": {
+        "title": "Cobranças de Penalidade",
+        "empty": "Nenhuma cobrança de penalidade originada desta taxa.",
+        "unit": "Unidade",
+        "owner": "Proprietário",
+        "parentCharge": "Cobrança Origem",
+        "amount": "Valor da Penalidade (EUR)",
+        "createdAt": "Gerado Em",
+        "status": "Estado"
+      },
+      "adjustments": {
+        "title": "Ajustes",
+        "empty": "Nenhum ajuste para esta taxa.",
+        "unit": "Unidade",
+        "owner": "Proprietário",
+        "parentCharge": "Cobrança Origem",
+        "amount": "Valor (EUR)",
+        "createdAt": "Criado Em",
+        "status": "Estado"
       }
     },
     "extraordinary": {

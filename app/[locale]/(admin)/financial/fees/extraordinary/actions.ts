@@ -106,7 +106,7 @@ export async function createExtraordinaryFeeAction(
       };
     }
 
-    const unitInputs = activeUnits.map((u) => ({
+    const unitInputs = activeUnits.map((u: { id: string; permilage: Prisma.Decimal }) => ({
       id: u.id,
       permilage: new Prisma.Decimal(u.permilage.toString()),
     }));
@@ -120,11 +120,12 @@ export async function createExtraordinaryFeeAction(
     }
 
     // Create all quotas in a single transaction
-    const firstQuotaId = await prisma.$transaction(async (tx) => {
+    const firstQuotaId = await prisma.$transaction(async (tx: typeof prisma) => {
       let firstId: string | null = null;
 
       for (let i = 0; i < nInstallments; i++) {
         const installment = data.installments[i];
+        if (!installment) continue;
         const installmentAmount = installment.amount;
         const installmentAmountDecimal = new Prisma.Decimal(installmentAmount);
 

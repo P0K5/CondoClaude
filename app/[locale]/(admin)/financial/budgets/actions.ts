@@ -157,7 +157,7 @@ export async function calculateBudgetDistributionAction(
       .toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
 
     const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> = activeUnits.map(
-      (u) => ({
+      (u: { id: string; identifier: string; permilage: Prisma.Decimal }) => ({
         id: u.id,
         permilage: new Prisma.Decimal(u.permilage.toString()),
       }),
@@ -187,7 +187,7 @@ export async function calculateBudgetDistributionAction(
       const rfMonthly = monthlyRow.amount
         .mul(rfPct)
         .toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
-      const unit = activeUnits.find((u) => u.id === row.unitId)!;
+      const unit = activeUnits.find((u: { id: string; identifier: string; permilage: Prisma.Decimal }) => u.id === row.unitId)!;
 
       return {
         unitId: row.unitId,

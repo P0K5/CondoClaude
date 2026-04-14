@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import { getServerSession } from '@/lib/auth/session';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
 import { getBudget, listBudgets } from '@/services/budget.service';
 import { BudgetDetailClient } from './budget-detail-client';
 
@@ -84,7 +85,21 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
     createdAt: budget.createdAt.toISOString(),
   };
 
-  const serialisedQuotas = quotas.map((q) => ({
+  type QuotaRow = Prisma.QuotaGetPayload<{
+    include: {
+      charges: {
+        select: {
+          id: true;
+          amount: true;
+          paidAmount: true;
+          status: true;
+          unitId: true;
+        };
+      };
+    };
+  }>;
+
+  const serialisedQuotas = (quotas as QuotaRow[]).map((q) => ({
     id: q.id,
     type: q.type as 'ORDINARY' | 'RESERVE_FUND' | 'EXTRAORDINARY',
     description: q.description,
