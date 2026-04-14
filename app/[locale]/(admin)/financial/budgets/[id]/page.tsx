@@ -58,6 +58,11 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
   // Find next/successor budget (the one that lists this budget as previousBudgetId)
   const successorBudget = allVersions.find((b) => b.previousBudgetId === id) ?? null;
 
+  // Fetch active unit count for activation dialog
+  const activeUnitCount = await prisma.unit.count({
+    where: { condominiumId, isActive: true },
+  });
+
   // Serialise Decimal fields for client
   const serialisedBudget = {
     id: budget.id,
@@ -121,6 +126,7 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
       versions={serialisedVersions}
       successorBudget={serialisedSuccessor}
       locale={locale}
+      activeUnitCount={activeUnitCount}
     />
   );
 }

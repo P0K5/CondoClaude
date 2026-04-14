@@ -9,6 +9,7 @@ import {
   createBudgetDraft,
   updateBudgetDraft,
   deleteBudgetDraft,
+  activateBudget,
 } from '@/services/budget.service';
 import { calculateDistribution } from '@/services/quota.service';
 import { Prisma } from '@prisma/client';
@@ -273,6 +274,31 @@ export async function deleteBudgetDraftAction(
     await deleteBudgetDraft(prisma, id);
     revalidatePath('/financial/budgets');
     redirect('/financial/budgets');
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// activateBudgetAction
+// ---------------------------------------------------------------------------
+
+export async function activateBudgetAction(
+  id: string,
+): Promise<ActionResult<{ quotasCreated: number; chargesCreated: number }>> {
+  try {
+    const user = await requireAdmin();
+    const result = await activateBudget(prisma, id, user.id);
+    revalidatePath('/financial/budgets');
+    revalidatePath(`/financial/budgets/${id}`);
+    return {
+      success: true,
+      data: {
+        quotasCreated: result.quotasCreated,
+        chargesCreated: result.chargesCreated,
+      },
+    };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error.';
     return { success: false, error: message };
