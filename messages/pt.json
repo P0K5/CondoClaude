@@ -175,8 +175,7 @@
       "announcements": "Avisos",
       "tickets": "Pedidos",
       "documents": "Documentos",
-      "settings": "Configurações",
-      "budgets": "Orçamentos Anuais"
+      "settings": "Configurações"
     },
     "portal": {
       "home": "Início",
@@ -811,6 +810,63 @@
       "EXTRAORDINARY": "Extraordinária",
       "PENALTY": "Penalidade",
       "ADJUSTMENT": "Ajustamento"
+    },
+    "extraordinary": {
+      "wizard": {
+        "title": "Nova Taxa Extraordinária",
+        "steps": {
+          "details": "Detalhes",
+          "distribution": "Distribuição",
+          "installments": "Prestações",
+          "review": "Revisão"
+        },
+        "next": "Seguinte",
+        "back": "Anterior",
+        "cancel": "Cancelar",
+        "confirm": "Confirmar e Criar",
+        "submitting": "A criar...",
+        "details": {
+          "title": "Detalhes da Taxa",
+          "description": "Descrição",
+          "descriptionPlaceholder": "ex: Reparação do telhado — 2026",
+          "totalAmount": "Montante Total",
+          "periodStart": "Início do Período",
+          "periodEnd": "Fim do Período",
+          "penaltyEnabled": "Aplicar Penalização por Pagamento em Atraso"
+        },
+        "distribution": {
+          "title": "Método de Distribuição",
+          "byPermilage": "Por Permilagem",
+          "byPermilageDesc": "Proporcional à quota de propriedade",
+          "equal": "Igualitário",
+          "equalDesc": "Mesmo montante por fração",
+          "custom": "Personalizado",
+          "customDesc": "Entrada manual por fração"
+        },
+        "installments": {
+          "title": "Prestações",
+          "numberOfInstallments": "Número de prestações",
+          "equalMonthly": "Mensal igual",
+          "customDates": "Datas personalizadas",
+          "firstInstallmentDate": "Data da primeira prestação",
+          "dueDate": "Data de Vencimento",
+          "amount": "Montante",
+          "warningCharges": "Isto criará {n} prestação(ões) × {m} cobranças de frações ativas."
+        },
+        "review": {
+          "title": "Rever e Confirmar",
+          "description": "Descrição",
+          "totalAmount": "Montante Total",
+          "distribution": "Método de Distribuição",
+          "installments": "Prestações",
+          "penalty": "Penalização",
+          "yes": "Sim",
+          "no": "Não",
+          "dueDate": "Data de Vencimento",
+          "amount": "Montante",
+          "warning": "Isto criará {n} prestação(ões) × {m} cobrança(s) para frações ativas."
+        }
+      }
     }
   },
   "payments": {
