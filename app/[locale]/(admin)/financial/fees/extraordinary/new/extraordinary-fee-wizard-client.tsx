@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { createExtraordinaryFeeAction } from '../../actions';
+import { createExtraordinaryFeeAction } from '../actions';
 import type { DistributionMethod } from '@prisma/client';
 
 // ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ function formatCurrency(val: number): string {
 function addMonths(isoDate: string, months: number): string {
   const d = new Date(isoDate);
   d.setMonth(d.getMonth() + months);
-  return d.toISOString().split('T')[0];
+  return d.toISOString().slice(0, 10);
 }
 
 function generateEqualInstallments(
@@ -131,7 +131,7 @@ export function ExtraordinaryFeeWizardClient({
   const t = useTranslations('fees.extraordinary.wizard');
   const router = useRouter();
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toISOString().slice(0, 10);
 
   const [currentStep, setCurrentStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -173,7 +173,10 @@ export function ExtraordinaryFeeWizardClient({
 
   function updateInstallmentDate(index: number, date: string) {
     const updated = [...computedInstallments];
-    updated[index] = { ...updated[index], dueDate: date };
+    const existing = updated[index];
+    if (existing) {
+      updated[index] = { ...existing, dueDate: date };
+    }
     setForm((f) => ({ ...f, installments: updated }));
   }
 

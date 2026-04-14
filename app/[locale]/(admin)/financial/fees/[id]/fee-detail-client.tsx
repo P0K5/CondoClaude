@@ -12,7 +12,8 @@ import type { QuotaType, DistributionMethod } from '@prisma/client';
 import type { QuotaWithCharges } from '@/services/quota.service';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { StatusBadge } from '@/components/common/StatusBadge';
+import { StatusBadge, type StatusType } from '@/components/common/StatusBadge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -35,9 +36,26 @@ import { deleteQuotaAction } from '@/app/[locale]/(admin)/financial/fees/actions
 // Types
 // ---------------------------------------------------------------------------
 
+export interface SerializedRelatedCharge {
+  id: string;
+  kind: string;
+  unitId: string;
+  unit: {
+    identifier: string;
+    currentOwner: { name: string } | null;
+  };
+  parentChargeId: string | null;
+  amount: string;
+  paidAmount: string;
+  status: string;
+  dueDate: string;
+  createdAt: string;
+}
+
 interface FeeDetailClientProps {
   quota: QuotaWithCharges;
   locale: string;
+  relatedCharges?: SerializedRelatedCharge[];
 }
 
 // ---------------------------------------------------------------------------
@@ -63,6 +81,19 @@ function getStatusVariant(status: string): 'success' | 'warning' | 'danger' | 'd
   }
 }
 
+function KindBadge({ kind }: { kind: string }) {
+  const kindVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+    BUDGET: 'secondary',
+    PENALTY: 'destructive',
+    ADJUSTMENT: 'outline',
+  };
+  return (
+    <Badge variant={kindVariant[kind] ?? 'secondary'} className="text-xs">
+      {kind}
+    </Badge>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -70,6 +101,7 @@ function getStatusVariant(status: string): 'success' | 'warning' | 'danger' | 'd
 export function FeeDetailClient({
   quota,
   locale,
+  relatedCharges = [],
 }: FeeDetailClientProps) {
   const t = useTranslations('fees.detail');
   const tTypes = useTranslations('fees.wizard.types');
@@ -265,6 +297,7 @@ export function FeeDetailClient({
                     <TableRow>
                       <TableHead>{t('charges.unit')}</TableHead>
                       <TableHead>{t('charges.owner')}</TableHead>
+                      <TableHead>{t('charges.kind')}</TableHead>
                       <TableHead className="text-right">{t('charges.amountDue')}</TableHead>
                       <TableHead className="text-right">{t('charges.amountPaid')}</TableHead>
                       <TableHead>{t('charges.status')}</TableHead>
@@ -273,12 +306,15 @@ export function FeeDetailClient({
                   </TableHeader>
                   <TableBody>
                     {quota.charges.map((charge) => (
-                      <TableRow key={charge.id}>
+                      <TableRow key={charge.id} id={`charge-${charge.id}`}>
                         <TableCell className="font-medium">
                           {charge.unit.identifier}
                         </TableCell>
                         <TableCell>
                           {charge.unit.currentOwner?.name || '—'}
+                        </TableCell>
+                        <TableCell>
+                          <KindBadge kind={charge.kind} />
                         </TableCell>
                         <TableCell className="text-right">
                           {formatCurrency(charge.amount)}
@@ -318,6 +354,155 @@ export function FeeDetailClient({
           </CardContent>
         </Card>
       </div>
+
+      {/* Penalty Charges Section */}
+      {(() => {
+        const penaltyCharges = relatedCharges.filter((c) => c.kind === 'PENALTY');
+        return (
+          <div className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('penaltyCharges.title')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {penaltyCharges.length === 0 ? (
+                  <div className="py-8 text-center">
+                    <p className="text-muted-foreground text-sm">{t('penaltyCharges.empty')}</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t('penaltyCharges.unit')}</TableHead>
+                          <TableHead>{t('penaltyCharges.owner')}</TableHead>
+                          <TableHead>{t('penaltyCharges.parentCharge')}</TableHead>
+                          <TableHead className="text-right">{t('penaltyCharges.amount')}</TableHead>
+                          <TableHead>{t('penaltyCharges.createdAt')}</TableHead>
+                          <TableHead>{t('penaltyCharges.status')}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {penaltyCharges.map((charge) => {
+                          const parentCharge = quota.charges.find(
+                            (c) => c.id === charge.parentChargeId,
+                          );
+                          return (
+                            <TableRow key={charge.id}>
+                              <TableCell className="font-medium">
+                                {charge.unit.identifier}
+                              </TableCell>
+                              <TableCell>
+                                {charge.unit.currentOwner?.name || '—'}
+                              </TableCell>
+                              <TableCell>
+                                {parentCharge ? (
+                                  <button
+                                    onClick={() =>
+                                      document
+                                        .getElementById(`charge-${parentCharge.id}`)
+                                        ?.scrollIntoView({ behavior: 'smooth' })
+                                    }
+                                    className="text-sm text-primary underline underline-offset-2 hover:no-underline"
+                                  >
+                                    {parentCharge.unit.identifier} — {formatCurrency(parentCharge.amount)}
+                                  </button>
+                                ) : (
+                                  '—'
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right font-medium text-status-danger">
+                                {formatCurrency(charge.amount)}
+                              </TableCell>
+                              <TableCell className="text-sm text-muted-foreground">
+                                {new Date(charge.createdAt).toLocaleDateString('pt-PT')}
+                              </TableCell>
+                              <TableCell>
+                                <StatusBadge status={charge.status as StatusType} size="sm" />
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        );
+      })()}
+
+      {/* Adjustments Section */}
+      {(() => {
+        const adjustmentCharges = relatedCharges.filter((c) => c.kind === 'ADJUSTMENT');
+        return (
+          <div className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('adjustments.title')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {adjustmentCharges.length === 0 ? (
+                  <div className="py-8 text-center">
+                    <p className="text-muted-foreground text-sm">{t('adjustments.empty')}</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t('adjustments.unit')}</TableHead>
+                          <TableHead>{t('adjustments.owner')}</TableHead>
+                          <TableHead>{t('adjustments.parentCharge')}</TableHead>
+                          <TableHead className="text-right">{t('adjustments.amount')}</TableHead>
+                          <TableHead>{t('adjustments.createdAt')}</TableHead>
+                          <TableHead>{t('adjustments.status')}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {adjustmentCharges.map((charge) => {
+                          const parentCharge = quota.charges.find(
+                            (c) => c.id === charge.parentChargeId,
+                          );
+                          return (
+                            <TableRow key={charge.id}>
+                              <TableCell className="font-medium">
+                                {charge.unit.identifier}
+                              </TableCell>
+                              <TableCell>
+                                {charge.unit.currentOwner?.name || '—'}
+                              </TableCell>
+                              <TableCell>
+                                {parentCharge ? (
+                                  <span className="text-sm text-muted-foreground">
+                                    {parentCharge.unit.identifier} — {formatCurrency(parentCharge.amount)}
+                                  </span>
+                                ) : (
+                                  '—'
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {formatCurrency(charge.amount)}
+                              </TableCell>
+                              <TableCell className="text-sm text-muted-foreground">
+                                {new Date(charge.createdAt).toLocaleDateString('pt-PT')}
+                              </TableCell>
+                              <TableCell>
+                                <StatusBadge status={charge.status as StatusType} size="sm" />
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        );
+      })()}
 
       {/* Delete Confirm Dialog */}
       <ConfirmDialog

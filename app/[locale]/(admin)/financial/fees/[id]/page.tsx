@@ -1,8 +1,14 @@
 import { notFound, redirect } from 'next/navigation';
 import { getServerSession } from '@/lib/auth/session';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
 import { getQuotaById } from '@/services/quota.service';
 import { FeeDetailClient } from './fee-detail-client';
+import type { SerializedRelatedCharge } from './fee-detail-client';
+
+type RelatedCharge = Prisma.ChargeGetPayload<{
+  include: { unit: { include: { currentOwner: true } } };
+}>;
 
 interface FeeDetailPageProps {
   params: Promise<{
@@ -27,10 +33,41 @@ export default async function FeeDetailPage({ params }: FeeDetailPageProps) {
     notFound();
   }
 
+  // Fetch penalty and adjustment charges spawned from this fee's charges
+  const chargeIds = quota.charges.map((c) => c.id);
+
+  const relatedCharges = await prisma.charge.findMany({
+    where: {
+      parentChargeId: { in: chargeIds },
+      kind: { in: ['PENALTY', 'ADJUSTMENT'] },
+    },
+    include: {
+      unit: { include: { currentOwner: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+
+  const serializedRelated: SerializedRelatedCharge[] = (relatedCharges as RelatedCharge[]).map((c) => ({
+    id: c.id,
+    kind: c.kind,
+    unitId: c.unitId,
+    unit: {
+      identifier: c.unit.identifier,
+      currentOwner: c.unit.currentOwner ? { name: c.unit.currentOwner.name } : null,
+    },
+    parentChargeId: c.parentChargeId ?? null,
+    amount: c.amount.toString(),
+    paidAmount: c.paidAmount.toString(),
+    status: c.status,
+    dueDate: c.dueDate.toISOString(),
+    createdAt: c.createdAt.toISOString(),
+  }));
+
   return (
     <FeeDetailClient
       quota={quota}
       locale={locale}
+      relatedCharges={serializedRelated}
     />
   );
 }

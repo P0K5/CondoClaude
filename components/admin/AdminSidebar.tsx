@@ -50,7 +50,6 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { key: "budgets", href: "/financial/budgets", icon: Landmark, labelKey: "budgets" },
       { key: "fees", href: "/financial/fees", icon: Receipt, labelKey: "fees" },
-      { key: "budgets", href: "/financial/budgets", icon: Landmark, labelKey: "budgets" },
       {
         key: "payments",
         href: "/admin/payments",
@@ -121,7 +120,6 @@ type AdminNavKey = keyof {
   financial: string;
   budgets: string;
   fees: string;
-  budgets: string;
   payments: string;
   expenses: string;
   reports: string;
