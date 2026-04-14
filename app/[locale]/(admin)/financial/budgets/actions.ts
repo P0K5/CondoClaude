@@ -5,7 +5,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from '@/lib/auth/session';
-import { updateBudgetDraft, deleteBudgetDraft } from '@/services/budget.service';
+import {
+  createBudgetDraft,
+  updateBudgetDraft,
+  deleteBudgetDraft,
+} from '@/services/budget.service';
+import { calculateDistribution } from '@/services/quota.service';
+import { Prisma } from '@prisma/client';
 import type { DistributionMethod } from '@prisma/client';
 
 // ---------------------------------------------------------------------------
@@ -33,12 +39,185 @@ export type ActionResult<T = void> =
   | { success: false; error: string };
 
 // ---------------------------------------------------------------------------
+// createBudgetDraftAction
+// ---------------------------------------------------------------------------
+
+const createBudgetDraftSchema = z.object({
+  fiscalYear: z.coerce
+    .number()
+    .int()
+    .min(2000, 'Fiscal year must be 2000 or later')
+    .max(2100, 'Fiscal year must be 2100 or earlier'),
+  ordinaryAnnualAmount: z.coerce
+    .number()
+    .positive('Annual amount must be greater than 0'),
+  distributionMethod: z.enum(['BY_PERMILAGE', 'EQUAL', 'CUSTOM']),
+  installments: z.coerce.number().int().min(1).max(12).default(12),
+  dueDayOfMonth: z.coerce
+    .number()
+    .int()
+    .min(1, 'Day must be between 1 and 31')
+    .max(31, 'Day must be between 1 and 31'),
+  penaltyEnabled: z.boolean().default(false),
+  reserveFundPercentage: z.coerce
+    .number()
+    .min(0, 'Reserve fund percentage must be between 0 and 100')
+    .max(100, 'Reserve fund percentage must be between 0 and 100')
+    .nullable()
+    .optional(),
+  notes: z.string().nullable().optional(),
+});
+
+export async function createBudgetDraftAction(
+  formData: z.infer<typeof createBudgetDraftSchema>,
+): Promise<ActionResult<{ budgetId: string }>> {
+  try {
+    const user = await requireAdmin();
+
+    const parsed = createBudgetDraftSchema.safeParse(formData);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+      };
+    }
+
+    const condominiumId = user.condominiumId;
+    if (!condominiumId) {
+      return { success: false, error: 'No condominium associated with your account.' };
+    }
+
+    const budget = await createBudgetDraft(prisma, {
+      condominiumId,
+      fiscalYear: parsed.data.fiscalYear,
+      ordinaryAnnualAmount: parsed.data.ordinaryAnnualAmount,
+      distributionMethod: parsed.data.distributionMethod as DistributionMethod,
+      installments: parsed.data.installments,
+      dueDayOfMonth: parsed.data.dueDayOfMonth,
+      penaltyEnabled: parsed.data.penaltyEnabled,
+      reserveFundPercentage: parsed.data.reserveFundPercentage ?? null,
+      notes: parsed.data.notes ?? null,
+    });
+
+    revalidatePath('/financial/budgets');
+    return { success: true, data: { budgetId: budget.id } };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// calculateBudgetDistributionAction
+// ---------------------------------------------------------------------------
+
+export async function calculateBudgetDistributionAction(
+  condominiumId: string,
+  annualAmount: number,
+  installments: number,
+  reserveFundPercentage: number,
+  method: 'BY_PERMILAGE' | 'EQUAL' | 'CUSTOM',
+): Promise<
+  ActionResult<{
+    distribution: Array<{
+      unitId: string;
+      identifier: string;
+      annualShare: string;
+      monthlyShare: string;
+      rfMonthly: string;
+    }>;
+    inactiveCount: number;
+  }>
+> {
+  try {
+    await requireAdmin();
+
+    // Fetch active units
+    const activeUnits = await prisma.unit.findMany({
+      where: { condominiumId, isActive: true },
+      select: {
+        id: true,
+        identifier: true,
+        permilage: true,
+      },
+      orderBy: { identifier: 'asc' },
+    });
+
+    const totalUnits = await prisma.unit.count({ where: { condominiumId } });
+    const inactiveCount = totalUnits - activeUnits.length;
+
+    if (activeUnits.length === 0) {
+      return { success: false, error: 'No active units found in this condominium.' };
+    }
+
+    const annualAmountDecimal = new Prisma.Decimal(annualAmount);
+    const monthlyAmountDecimal = annualAmountDecimal
+      .div(new Prisma.Decimal(installments))
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
+
+    const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> = activeUnits.map(
+      (u) => ({
+        id: u.id,
+        permilage: new Prisma.Decimal(u.permilage.toString()),
+      }),
+    );
+
+    // For CUSTOM method without custom amounts, seed from EQUAL
+    const calculationMethod = method === 'CUSTOM' ? 'EQUAL' : method;
+
+    // Calculate annual distribution
+    const annualDistribution = calculateDistribution(
+      annualAmountDecimal,
+      calculationMethod,
+      unitInputs,
+    );
+
+    // Calculate monthly distribution from monthly amount
+    const monthlyDistribution = calculateDistribution(
+      monthlyAmountDecimal,
+      calculationMethod,
+      unitInputs,
+    );
+
+    const rfPct = new Prisma.Decimal(reserveFundPercentage).div(100);
+
+    const distribution = annualDistribution.map((row, i) => {
+      const monthlyRow = monthlyDistribution[i]!;
+      const rfMonthly = monthlyRow.amount
+        .mul(rfPct)
+        .toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
+      const unit = activeUnits.find((u) => u.id === row.unitId)!;
+
+      return {
+        unitId: row.unitId,
+        identifier: unit.identifier,
+        annualShare: row.amount.toFixed(2),
+        monthlyShare: monthlyRow.amount.toFixed(2),
+        rfMonthly: rfMonthly.toFixed(2),
+      };
+    });
+
+    return { success: true, data: { distribution, inactiveCount } };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    return { success: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // updateBudgetDraftAction
 // ---------------------------------------------------------------------------
 
 const updateBudgetDraftSchema = z.object({
-  ordinaryAnnualAmount: z.coerce.number().positive('Annual amount must be greater than 0'),
-  reserveFundPercentage: z.coerce.number().min(0).max(100).nullable().optional(),
+  ordinaryAnnualAmount: z.coerce
+    .number()
+    .positive('Annual amount must be greater than 0'),
+  reserveFundPercentage: z.coerce
+    .number()
+    .min(0)
+    .max(100)
+    .nullable()
+    .optional(),
   distributionMethod: z.enum(['BY_PERMILAGE', 'EQUAL', 'CUSTOM']),
   installments: z.coerce.number().int().min(1).max(12),
   dueDayOfMonth: z.coerce.number().int().min(1).max(31),
@@ -56,7 +235,10 @@ export async function updateBudgetDraftAction(
 
     const parsed = updateBudgetDraftSchema.safeParse(formData);
     if (!parsed.success) {
-      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+      };
     }
 
     const budget = await updateBudgetDraft(prisma, id, {
@@ -90,7 +272,7 @@ export async function deleteBudgetDraftAction(
     await requireAdmin();
     await deleteBudgetDraft(prisma, id);
     revalidatePath('/financial/budgets');
-    return { success: true, data: undefined };
+    redirect('/financial/budgets');
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error.';
     return { success: false, error: message };
