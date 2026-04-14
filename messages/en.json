@@ -165,7 +165,6 @@
       "residents": "Residents",
       "financial": "Financial",
       "fees": "Fees",
-      "budgets": "Annual Budgets",
       "payments": "Payments",
       "expenses": "Expenses",
       "reports": "Reports",
@@ -175,8 +174,7 @@
       "announcements": "Announcements",
       "tickets": "Tickets",
       "documents": "Documents",
-      "settings": "Settings",
-      "budgets": "Annual Budgets"
+      "settings": "Settings"
     },
     "portal": {
       "home": "Home",
@@ -426,21 +424,6 @@
         "placeholder": "Search owners...",
         "submit": "Confirm",
         "submitting": "Saving..."
-      },
-      "credit": {
-        "balance": "Credit Balance",
-        "noCredit": "No credit available.",
-        "autoApplied": "This credit will be auto-applied to outstanding charges.",
-        "history": "Credit History",
-        "noHistory": "No credit history.",
-        "source": {
-          "BUDGET_REVISION": "Budget Revision",
-          "MANUAL": "Manual"
-        },
-        "date": "Date",
-        "amount": "Amount",
-        "source_label": "Source",
-        "notes": "Notes"
       }
     }
   },
@@ -654,8 +637,7 @@
       "collected": "Collected",
       "status": "Collection Status",
       "dueDate": "Due Date",
-      "actions": "Actions",
-      "kind": "Source / Kind"
+      "actions": "Actions"
     },
     "types": {
       "ORDINARY": "Ordinary",
@@ -671,9 +653,7 @@
       "statusOptions": {
         "active": "Active",
         "completed": "Completed"
-      },
-      "kindFilter": "Source / Kind",
-      "allKinds": "All"
+      }
     },
     "actions": {
       "view": "View",
@@ -804,13 +784,6 @@
         "equal": "Equal Distribution",
         "custom": "Custom Distribution"
       }
-    },
-    "kind": {
-      "BUDGET": "Budget",
-      "RESERVE_FUND": "Reserve Fund",
-      "EXTRAORDINARY": "Extraordinary",
-      "PENALTY": "Penalty",
-      "ADJUSTMENT": "Adjustment"
     }
   },
   "payments": {
@@ -945,7 +918,8 @@
       "deleteDraft": "Delete draft",
       "approveActivate": "Approve & Activate",
       "reviseBudget": "Revise budget",
-      "backToList": "Back to budgets"
+      "backToList": "Back to budgets",
+      "createBudget": "Create Budget"
     },
     "detail": {
       "header": {
@@ -996,6 +970,7 @@
     },
     "wizard": {
       "title": "Create Annual Budget",
+      "editTitle": "Edit Budget Draft",
       "stepIndicator": "Step {current} of {total}: {label}",
       "steps": {
         "details": "Budget Details",
@@ -1118,6 +1093,8 @@
         "saveAsDraft": "Save as Draft",
         "saving": "Saving..."
       }
-    }
+    },
+    "title": "Annual Budgets",
+    "description": "Manage annual condominium budgets"
   }
 }

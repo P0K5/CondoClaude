@@ -165,7 +165,6 @@
       "residents": "Residentes",
       "financial": "Financeiro",
       "fees": "Quotas",
-      "budgets": "Orçamentos Anuais",
       "payments": "Pagamentos",
       "expenses": "Despesas",
       "reports": "Relatórios",
@@ -175,8 +174,7 @@
       "announcements": "Avisos",
       "tickets": "Pedidos",
       "documents": "Documentos",
-      "settings": "Configurações",
-      "budgets": "Orçamentos Anuais"
+      "settings": "Configurações"
     },
     "portal": {
       "home": "Início",
@@ -426,21 +424,6 @@
         "placeholder": "Pesquisar proprietários...",
         "submit": "Confirmar",
         "submitting": "A guardar..."
-      },
-      "credit": {
-        "balance": "Saldo de Crédito",
-        "noCredit": "Nenhum crédito disponível.",
-        "autoApplied": "Este crédito será aplicado automaticamente aos encargos em aberto.",
-        "history": "Histórico de Crédito",
-        "noHistory": "Nenhum histórico de crédito.",
-        "source": {
-          "BUDGET_REVISION": "Revisão de Orçamento",
-          "MANUAL": "Manual"
-        },
-        "date": "Data",
-        "amount": "Valor",
-        "source_label": "Fonte",
-        "notes": "Notas"
       }
     }
   },
@@ -654,8 +637,7 @@
       "collected": "Coletado",
       "status": "Estado de Cobrança",
       "dueDate": "Data de Vencimento",
-      "actions": "Ações",
-      "kind": "Origem / Tipo"
+      "actions": "Ações"
     },
     "types": {
       "ORDINARY": "Ordinária",
@@ -671,9 +653,7 @@
       "statusOptions": {
         "active": "Ativa",
         "completed": "Concluída"
-      },
-      "kindFilter": "Origem / Tipo",
-      "allKinds": "Todos"
+      }
     },
     "actions": {
       "view": "Ver",
@@ -804,13 +784,6 @@
         "equal": "Distribuição Igualitária",
         "custom": "Distribuição Personalizada"
       }
-    },
-    "kind": {
-      "BUDGET": "Orçamento",
-      "RESERVE_FUND": "Fundo de Reserva",
-      "EXTRAORDINARY": "Extraordinária",
-      "PENALTY": "Penalidade",
-      "ADJUSTMENT": "Ajustamento"
     }
   },
   "payments": {
@@ -945,7 +918,8 @@
       "deleteDraft": "Eliminar rascunho",
       "approveActivate": "Aprovar e Ativar",
       "reviseBudget": "Rever orçamento",
-      "backToList": "Voltar aos orçamentos"
+      "backToList": "Voltar aos orçamentos",
+      "createBudget": "Criar Orçamento"
     },
     "detail": {
       "header": {
@@ -996,6 +970,7 @@
     },
     "wizard": {
       "title": "Criar Orçamento Anual",
+      "editTitle": "Editar Rascunho de Orçamento",
       "stepIndicator": "Passo {current} de {total}: {label}",
       "steps": {
         "details": "Detalhes do Orçamento",
@@ -1059,20 +1034,68 @@
         "none": "—"
       },
       "validation": {
+        "fiscalYearInvalid": "Por favor, introduza um ano fiscal válido (2000–2100)",
         "amountRequired": "O valor anual é obrigatório",
         "amountPositive": "O valor anual deve ser maior que 0",
         "distributionMethodRequired": "O método de distribuição é obrigatório",
-        "installmentsMin": "As prestações devem ser pelo menos 1",
-        "installmentsMax": "As prestações não podem exceder 12",
-        "dueDayMin": "O dia de vencimento deve estar entre 1 e 31",
-        "dueDayMax": "O dia de vencimento deve estar entre 1 e 31",
-        "reserveFundMin": "A percentagem do fundo de reserva não pode ser negativa",
-        "reserveFundMax": "A percentagem do fundo de reserva não pode exceder 100"
+        "dueDayInvalid": "O dia de vencimento deve estar entre 1 e 31",
+        "reserveFundPctInvalid": "A percentagem do fundo de reserva deve estar entre 0 e 100"
       },
       "errors": {
-        "createDraft": "Falha ao guardar o rascunho do orçamento. Tente novamente.",
-        "fetchDistribution": "Falha ao calcular a distribuição. Tente novamente."
-      }
-    }
+        "fetchDistribution": "Falha ao calcular a distribuição. Tente novamente.",
+        "saveDraft": "Falha ao guardar o rascunho do orçamento. Tente novamente."
+      },
+      "fiscalYear": "Ano Fiscal",
+      "ordinaryAnnualAmount": "Valor Anual Ordinário (€)",
+      "distributionMethod": "Método de Distribuição",
+      "methods": {
+        "BY_PERMILAGE": "Por Permilagem",
+        "BY_PERMILAGE_description": "Proporcional à fração de propriedade",
+        "EQUAL": "Igualitária",
+        "EQUAL_description": "Mesmo valor por fração",
+        "CUSTOM": "Personalizada",
+        "CUSTOM_description": "Introdução manual por fração"
+      },
+      "installments": "Prestações",
+      "dueDayOfMonth": "Dia de Vencimento",
+      "reserveFundPercentage": "Percentagem do Fundo de Reserva (%)",
+      "reserveFundHelp": "Percentagem da quota ordinária alocada ao fundo de reserva (0–100)",
+      "penaltyEnabled": "Ativar Penalidade por Atraso",
+      "penaltyEnabledHelp": "Aplica penalidade automaticamente em encargos vencidos",
+      "notes": "Notas",
+      "notesPlaceholder": "Notas opcionais sobre este orçamento",
+      "preview": {
+        "description": "Estimativa por fração com base nos detalhes acima.",
+        "unit": "Fração",
+        "annualShare": "Quota Anual (€)",
+        "monthlyShare": "Quota Mensal (€)",
+        "rfMonthly": "FR Mensal (€)",
+        "total": "Total",
+        "noActiveUnits": "Sem frações ativas",
+        "noActiveUnitsHelp": "Adicione frações ativas a este condomínio antes de criar um orçamento.",
+        "inactiveNote": "{count} frações inativas excluídas da distribuição."
+      },
+      "review": {
+        "title": "Rever e Guardar como Rascunho",
+        "fiscalYear": "Ano Fiscal",
+        "annualAmount": "Valor Anual",
+        "distributionMethod": "Método de Distribuição",
+        "installments": "Prestações",
+        "dueDayOfMonth": "Dia de Vencimento",
+        "reserveFundPercentage": "Fundo de Reserva %",
+        "penaltyEnabled": "Penalidade Ativada",
+        "notes": "Notas",
+        "units": "Frações Ativas",
+        "unitCount": "{count} frações",
+        "yes": "Sim",
+        "no": "Não",
+        "dueDayValue": "Dia {day} de cada mês",
+        "saveAsDraft": "Guardar como Rascunho",
+        "saving": "A guardar..."
+      },
+      "editTitle": "Editar Rascunho de Orçamento"
+    },
+    "title": "Orçamentos Anuais",
+    "description": "Gerir orçamentos anuais do condomínio"
   }
 }
