@@ -784,6 +784,63 @@
         "equal": "Equal Distribution",
         "custom": "Custom Distribution"
       }
+    },
+    "extraordinary": {
+      "wizard": {
+        "title": "New Extraordinary Fee",
+        "steps": {
+          "details": "Details",
+          "distribution": "Distribution",
+          "installments": "Installments",
+          "review": "Review"
+        },
+        "next": "Next",
+        "back": "Back",
+        "cancel": "Cancel",
+        "confirm": "Confirm & Create",
+        "submitting": "Creating...",
+        "details": {
+          "title": "Fee Details",
+          "description": "Description",
+          "descriptionPlaceholder": "e.g., Roof repair — 2026",
+          "totalAmount": "Total Amount",
+          "periodStart": "Period Start",
+          "periodEnd": "Period End",
+          "penaltyEnabled": "Apply Late Payment Penalty"
+        },
+        "distribution": {
+          "title": "Distribution Method",
+          "byPermilage": "By Permilage",
+          "byPermilageDesc": "Proportional to ownership share",
+          "equal": "Equal",
+          "equalDesc": "Same amount per unit",
+          "custom": "Custom",
+          "customDesc": "Manual entry per unit"
+        },
+        "installments": {
+          "title": "Installments",
+          "numberOfInstallments": "Number of installments",
+          "equalMonthly": "Equal monthly",
+          "customDates": "Custom dates",
+          "firstInstallmentDate": "First installment date",
+          "dueDate": "Due Date",
+          "amount": "Amount",
+          "warningCharges": "This will create {n} installment(s) × {m} active unit charges."
+        },
+        "review": {
+          "title": "Review & Confirm",
+          "description": "Description",
+          "totalAmount": "Total Amount",
+          "distribution": "Distribution Method",
+          "installments": "Installments",
+          "penalty": "Penalty",
+          "yes": "Yes",
+          "no": "No",
+          "dueDate": "Due Date",
+          "amount": "Amount",
+          "warning": "This will create {n} installment(s) × {m} charge(s) for active units."
+        }
+      }
     }
   },
   "payments": {
