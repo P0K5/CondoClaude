@@ -174,7 +174,8 @@
       "announcements": "Avisos",
       "tickets": "Pedidos",
       "documents": "Documentos",
-      "settings": "Configurações"
+      "settings": "Configurações",
+      "budgets": "Orçamentos Anuais"
     },
     "portal": {
       "home": "Início",
@@ -1092,8 +1093,7 @@
         "dueDayValue": "Dia {day} de cada mês",
         "saveAsDraft": "Guardar como Rascunho",
         "saving": "A guardar..."
-      },
-      "editTitle": "Editar Rascunho de Orçamento"
+      }
     },
     "title": "Orçamentos Anuais",
     "description": "Gerir orçamentos anuais do condomínio"
