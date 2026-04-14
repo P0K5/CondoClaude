@@ -1211,10 +1211,11 @@
     "revision": {
       "title": "Rever Orçamento Anual",
       "subtitle": "Criar uma versão revista do orçamento de {year}",
-      "notActive": "Apenas orçamentos ativos podem ser revistos.",
+      "notActive": "Apenas orçamentos ativos podem ser revisados.",
+      "stepIndicator": "Passo {current} de {total}: {label}",
       "steps": {
         "details": "Detalhes da Revisão",
-        "preview": "Pré-visualizar Impacto",
+        "preview": "Pré-visualização",
         "confirm": "Confirmar"
       },
       "step1": {
@@ -1239,22 +1240,22 @@
         "reasonPlaceholder": "Descreva o motivo desta revisão..."
       },
       "step2": {
-        "title": "Pré-visualizar Impacto",
+        "title": "Pré-visualização do Impacto",
         "pastSection": "Ajuste de meses passados",
-        "pastDescription": "{count} mês(es) passado(s) · {delta} por fração",
-        "pastDescriptionCredit": "{count} mês(es) passado(s) · {delta} crédito por fração",
+        "pastDescription": "{count} mês(es) passado(s) · +{delta} por unidade",
+        "pastDescriptionCredit": "{count} mês(es) passado(s) · {delta} de crédito por unidade",
         "futureSection": "Regeneração de meses futuros",
         "futureDescription": "{count} mês(es) futuro(s) serão regenerados",
         "noChange": "Sem alteração no valor mensal",
-        "expandUnits": "Mostrar repartição por fração",
-        "collapseUnits": "Ocultar repartição por fração"
+        "expandUnits": "Mostrar detalhe por unidade",
+        "collapseUnits": "Ocultar detalhe por unidade"
       },
       "step3": {
         "title": "Confirmar Revisão",
-        "warning": "Esta ação não pode ser desfeita. Os encargos passados serão ajustados (ou emitidos créditos). Os encargos futuros não pagos serão eliminados e regenerados com os novos valores.",
+        "warning": "Esta ação não pode ser desfeita. As cobranças passadas serão ajustadas (ou créditos emitidos). As cobranças futuras não pagas serão eliminadas e regeneradas com os novos valores.",
         "applyButton": "Aplicar Revisão",
         "successTitle": "Revisão aplicada",
-        "successDescription": "{adj} ajuste(s) criado(s), {cred} crédito(s) emitido(s), {regen} encargo(s) futuro(s) regenerado(s)."
+        "successDescription": "{adj} ajuste(s) criado(s), {cred} crédito(s) emitido(s), {regen} cobrança(s) futura(s) regenerada(s)."
       },
       "validation": {
         "newAmountRequired": "O novo valor anual é obrigatório.",
@@ -1262,10 +1263,9 @@
         "reasonRequired": "O motivo é obrigatório.",
         "monthRange": "O mês efetivo deve estar entre 1 e 12."
       },
-      "stepIndicator": "Passo {current} de {total}: {label}",
-      "next": "Seguinte",
+      "cancel": "Cancelar",
       "back": "Voltar",
-      "cancel": "Cancelar"
+      "next": "Seguinte"
     }
   }
 }

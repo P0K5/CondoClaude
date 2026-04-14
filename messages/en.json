@@ -1212,6 +1212,7 @@
       "title": "Revise Annual Budget",
       "subtitle": "Create a revised version of the {year} budget",
       "notActive": "Only active budgets can be revised.",
+      "stepIndicator": "Step {current} of {total}: {label}",
       "steps": {
         "details": "Revision Details",
         "preview": "Preview Impact",
@@ -1241,7 +1242,7 @@
       "step2": {
         "title": "Preview Impact",
         "pastSection": "Past months adjustment",
-        "pastDescription": "{count} past month(s) · {delta} per unit",
+        "pastDescription": "{count} past month(s) · +{delta} per unit",
         "pastDescriptionCredit": "{count} past month(s) · {delta} credit per unit",
         "futureSection": "Future months regeneration",
         "futureDescription": "{count} future month(s) will be regenerated",
@@ -1262,10 +1263,9 @@
         "reasonRequired": "Reason is required.",
         "monthRange": "Effective month must be between 1 and 12."
       },
-      "stepIndicator": "Step {current} of {total}: {label}",
-      "next": "Next",
+      "cancel": "Cancel",
       "back": "Back",
-      "cancel": "Cancel"
+      "next": "Next"
     }
   }
 }
