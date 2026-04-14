@@ -18,7 +18,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { deleteBudgetDraftAction } from '../actions';
+import { deleteBudgetDraftAction, activateBudgetAction } from '../actions';
+import { useToast } from '@/components/ui/use-toast';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -85,6 +86,7 @@ interface BudgetDetailClientProps {
   versions: VersionSummary[];
   successorBudget: SuccessorBudget | null;
   locale: string;
+  activeUnitCount: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -194,14 +196,18 @@ export function BudgetDetailClient({
   versions,
   successorBudget,
   locale,
+  activeUnitCount,
 }: BudgetDetailClientProps) {
   const t = useTranslations('budgets');
   const tDetail = useTranslations('budgets.detail');
+  const { toast } = useToast();
 
   const router = useRouter();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [activateOpen, setActivateOpen] = useState(false);
+  const [activateLoading, setActivateLoading] = useState(false);
 
   // ---------------------------------------------------------------------------
   // Handlers
@@ -216,6 +222,32 @@ export function BudgetDetailClient({
       }
     } finally {
       setDeleteLoading(false);
+    }
+  };
+
+  const handleActivate = async () => {
+    setActivateLoading(true);
+    try {
+      const result = await activateBudgetAction(budget.id);
+      if (result.success) {
+        toast({
+          title: tDetail('activateDialog.successTitle'),
+          description: tDetail('activateDialog.successDescription', {
+            quotas: result.data.quotasCreated,
+            charges: result.data.chargesCreated,
+          }),
+        });
+        setActivateOpen(false);
+        router.push(`/${locale}/financial/budgets/${budget.id}`);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: result.error,
+        });
+      }
+    } finally {
+      setActivateLoading(false);
     }
   };
 
@@ -247,7 +279,7 @@ export function BudgetDetailClient({
           >
             {t('actions.deleteDraft')}
           </Button>
-          <Button size="sm" disabled aria-disabled="true">
+          <Button size="sm" onClick={() => setActivateOpen(true)}>
             {t('actions.approveActivate')}
           </Button>
         </>
@@ -482,6 +514,20 @@ export function BudgetDetailClient({
         confirmLabel={t('actions.deleteDraft')}
         onConfirm={handleDelete}
         isLoading={deleteLoading}
+      />
+
+      {/* Activate Confirm Dialog */}
+      <ConfirmDialog
+        open={activateOpen}
+        onOpenChange={setActivateOpen}
+        title={tDetail('activateDialog.title')}
+        description={tDetail('activateDialog.description', {
+          n: budget.installments,
+          m: budget.installments * 2 * activeUnitCount,
+        })}
+        confirmLabel={t('actions.approveActivate')}
+        onConfirm={handleActivate}
+        isLoading={activateLoading}
       />
     </div>
   );
