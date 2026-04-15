@@ -186,8 +186,6 @@ model Condominium {
   receiptSequences ReceiptSequence[]
   annualBudgets    AnnualBudget[]
   creditEntries    UnitCreditEntry[]
-
-  @@index([id])
 }
 
 model Unit {
