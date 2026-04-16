@@ -52,13 +52,13 @@ const NAV_SECTIONS: NavSection[] = [
       { key: "fees", href: "/financial/fees", icon: Receipt, labelKey: "fees" },
       {
         key: "payments",
-        href: "/admin/payments",
+        href: "/financial/payments",
         icon: CreditCard,
         labelKey: "payments",
       },
       {
         key: "expenses",
-        href: "/admin/expenses",
+        href: "/financial/expenses",
         icon: TrendingDown,
         labelKey: "expenses",
       },
