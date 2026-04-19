@@ -23,7 +23,7 @@ test.describe('Budget List', () => {
   })
 
   test('page loads with correct title', async ({ page }) => {
-    await expect(page.getByText('Orçamentos Anuais')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Orçamentos Anuais' })).toBeVisible()
   })
 
   test('create budget button is visible', async ({ page }) => {
@@ -260,12 +260,11 @@ async function fillBudgetStep1(page: import('@playwright/test').Page, data: Budg
   await page.locator('#fiscalYear').fill(data.fiscalYear)
   await page.locator('#ordinaryAnnualAmount').fill(data.annualAmount)
 
-  // Clear and fill installments
-  const installmentsInput = page.locator('#installments')
-  await installmentsInput.fill(data.installments)
+  // Select installments (it's a select element, not an input)
+  await page.locator('#installments').selectOption(data.installments)
 
-  const dueDayInput = page.locator('#dueDayOfMonth')
-  await dueDayInput.fill(data.dueDayOfMonth)
+  // Select due day (it's a select element)
+  await page.locator('#dueDayOfMonth').selectOption(data.dueDayOfMonth)
 }
 
 async function goToBudgetStep2(page: import('@playwright/test').Page) {

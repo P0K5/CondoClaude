@@ -19,12 +19,12 @@ test.describe('Fees List', () => {
 
   test('table has correct column headers', async ({ page }) => {
     const table = page.getByRole('table')
-    await expect(table.getByText('Descrição')).toBeVisible()
-    await expect(table.getByText('Tipo')).toBeVisible()
-    await expect(table.getByText('Total')).toBeVisible()
-    await expect(table.getByText('Coletado')).toBeVisible()
-    await expect(table.getByText('Estado de Cobrança')).toBeVisible()
-    await expect(table.getByText('Data de Vencimento')).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Descrição' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Tipo' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Total' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Coletado' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Estado de Cobrança' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Data de Vencimento' })).toBeVisible()
   })
 
   test('seeded fees are listed', async ({ page }) => {
@@ -88,8 +88,7 @@ test.describe('Fees — Search & Filter', () => {
   })
 
   test('filter by type ORDINARY shows only ordinary fees', async ({ page }) => {
-    const typeFilter = page.getByText('Todos os tipos')
-    await typeFilter.click()
+    await page.getByRole('button', { name: /Filter by.*type/i }).click()
     await page.getByRole('option', { name: 'Ordinária' }).click()
     await page.waitForURL(/type=ORDINARY/, { timeout: 5_000 })
 
@@ -98,8 +97,7 @@ test.describe('Fees — Search & Filter', () => {
   })
 
   test('filter by type EXTRAORDINARY shows only extraordinary fees', async ({ page }) => {
-    const typeFilter = page.getByText('Todos os tipos')
-    await typeFilter.click()
+    await page.getByRole('button', { name: /Filter by.*type/i }).click()
     await page.getByRole('option', { name: 'Extraordinária' }).click()
     await page.waitForURL(/type=EXTRAORDINARY/, { timeout: 5_000 })
 
@@ -108,8 +106,7 @@ test.describe('Fees — Search & Filter', () => {
   })
 
   test('filter by status "active" hides fully-collected fees', async ({ page }) => {
-    const statusFilter = page.getByText('Todos os estados')
-    await statusFilter.click()
+    await page.getByRole('button', { name: /Filter by.*status/i }).click()
     await page.getByRole('option', { name: 'Ativa' }).click()
 
     // Both fees should show (neither is 100% collected in seed)

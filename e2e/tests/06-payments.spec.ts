@@ -51,13 +51,13 @@ test.describe('Payments List', () => {
 
   test('table has correct column headers', async ({ page }) => {
     const table = page.getByRole('table')
-    await expect(table.getByText('Recibo #')).toBeVisible()
-    await expect(table.getByText('Fração')).toBeVisible()
-    await expect(table.getByText('Proprietário')).toBeVisible()
-    await expect(table.getByText('Valor')).toBeVisible()
-    await expect(table.getByText('Método de Pagamento')).toBeVisible()
-    await expect(table.getByText('Data')).toBeVisible()
-    await expect(table.getByText('Ações')).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Recibo #' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Fração' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Proprietário' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Valor' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Método de Pagamento' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Data' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Ações' })).toBeVisible()
   })
 
   test('all four seeded payments are listed', async ({ page }) => {
@@ -530,14 +530,18 @@ test.describe('Payment Detail Page', () => {
   })
 
   test('breadcrumb shows Financial > Payments > receipt number', async ({ page }) => {
-    await expect(page.getByText('Financeiro')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Pagamentos' })).toBeVisible()
+    // Get the breadcrumb nav specifically (avoid sidebar)
+    const breadcrumb = page.getByRole('navigation').filter({ hasText: /Financeiro/ })
+    await expect(breadcrumb.getByText('Financeiro')).toBeVisible()
+    await expect(breadcrumb.getByRole('link', { name: 'Pagamentos' })).toBeVisible()
     // The receipt number is the last breadcrumb segment
-    await expect(page.getByText('E2E-REC-1')).toBeVisible()
+    await expect(breadcrumb.getByText('E2E-REC-1')).toBeVisible()
   })
 
   test('"Pagamentos" breadcrumb link navigates back to the payments list', async ({ page }) => {
-    await page.getByRole('link', { name: 'Pagamentos' }).click()
+    // Click the breadcrumb link (in main nav, not sidebar)
+    const breadcrumb = page.getByRole('navigation').filter({ hasText: /Pagamentos/ })
+    await breadcrumb.getByRole('link', { name: 'Pagamentos' }).click()
     await expect(page).toHaveURL(/\/pt\/financial\/payments$/)
   })
 
@@ -626,7 +630,9 @@ test.describe.serial('Payment Lifecycle — Register & Verify', () => {
 
   test('step 1 — payment form loads for E2E-Garage-1', async ({ page }) => {
     await page.goto(NEW_PAYMENT_URL)
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    // Find and click the unit option containing "E2E-Garage-1"
+    await page.locator('#unit-select').click()
+    await page.getByRole('option', { name: /E2E-Garage-1/ }).click()
 
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })

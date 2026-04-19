@@ -130,7 +130,7 @@ test.describe('Owners — Search & Filter', () => {
   })
 
   test('filter by status active shows all active users', async ({ page }) => {
-    await page.getByText('Todos os estados').click()
+    await page.getByRole('button', { name: /Filter by.*status/i }).click()
     await page.getByRole('option', { name: 'Ativo' }).click()
     await page.waitForURL(/status=active/, { timeout: 5_000 })
 

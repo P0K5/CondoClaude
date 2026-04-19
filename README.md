@@ -29,6 +29,7 @@ CondoGest is a web-based platform for autonomous condominium administration unde
 - **Unit management** — create and manage condominium units, assign owners, track ownership history
 - **Owner management** — invite owners via magic link, manage profiles and unit assignments
 - **Fee management** — define ordinary and extraordinary quotas, generate per-unit charges
+- **Budget management** — annual budgets with distribution by permilage or equal split, mid-year revision wizard
 - **Payment registration** — register payments against charges, generate numbered PDF receipts, send receipt emails
 - **Audit logging** — full audit trail for financial operations
 
@@ -74,6 +75,8 @@ npm install
 
 # Set up environment variables
 cp .env.example .env.local
+# Edit .env.local: uncomment local PostgreSQL URLs for development/testing,
+# or configure Supabase credentials for production
 
 # Run Prisma migrations
 npx prisma migrate dev
@@ -82,15 +85,22 @@ npx prisma migrate dev
 npm run dev
 ```
 
+**Database:** Development uses local PostgreSQL (Docker) by default. Production uses Supabase. Both connection strings are in `.env.local` — uncomment your choice.
+
 ### Running tests
 
 ```bash
-# Seed E2E test data and run Playwright tests
-npm run seed:e2e
+# Run Playwright E2E tests (automatically seeds test data)
 npm run test:e2e
 
-# Interactive UI mode
+# Interactive UI mode for debugging
 npm run test:e2e:ui
+
+# Headed mode (shows browser)
+npm run test:e2e:headed
+
+# Debug mode (step through with inspector)
+npm run test:e2e:debug
 ```
 
 ## License

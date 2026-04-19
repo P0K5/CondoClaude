@@ -21,7 +21,7 @@ test.describe('Budget List after activation', () => {
   })
 
   test('budgets list page loads correctly', async ({ page }) => {
-    await expect(page.getByText('Orçamentos Anuais')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Orçamentos Anuais' })).toBeVisible()
     await expect(page.getByRole('table')).toBeVisible()
   })
 
@@ -51,7 +51,7 @@ test.describe('Budget Revision Wizard', () => {
 
     if (!hasActive) {
       // No active budget — skip UI validation, just confirm we can navigate to budgets
-      await expect(page.getByText('Orçamentos Anuais')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Orçamentos Anuais' })).toBeVisible()
       return
     }
 
