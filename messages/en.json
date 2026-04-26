@@ -648,12 +648,19 @@
     },
     "table": {
       "description": "Description",
-      "type": "Type",
+      "kind": "Fee Type",
       "total": "Total",
       "collected": "Collected",
       "status": "Collection Status",
       "dueDate": "Due Date",
       "actions": "Actions"
+    },
+    "kind": {
+      "BUDGET": "Budget",
+      "RESERVE_FUND": "Reserve Fund",
+      "EXTRAORDINARY": "Extraordinary",
+      "PENALTY": "Penalty",
+      "ADJUSTMENT": "Adjustment"
     },
     "types": {
       "ORDINARY": "Ordinary",
@@ -662,9 +669,9 @@
     },
     "filters": {
       "searchPlaceholder": "Search by description...",
-      "typeFilter": "Type",
+      "kindFilter": "Fee Type",
+      "allKinds": "All fee types",
       "statusFilter": "Status",
-      "allTypes": "All types",
       "allStatuses": "All statuses",
       "statusOptions": {
         "active": "Active",
@@ -977,6 +984,94 @@
       "resendNotYetConfigured": "Email service not yet configured",
       "unknownUser": "Unknown user",
       "unknownError": "Unknown error"
+    }
+  },
+  "expenses": {
+    "listing": {
+      "title": "Expenses",
+      "description": "Track condominium spending",
+      "createButton": "+ Add Expense",
+      "error": "Failed to load expenses. Please try again.",
+      "empty": {
+        "title": "No expenses yet",
+        "description": "Add your first expense to start tracking condominium spending."
+      },
+      "noResults": {
+        "title": "No results found",
+        "description": "No expenses match your current search or filters."
+      }
+    },
+    "table": {
+      "date": "Date",
+      "category": "Category",
+      "description": "Description",
+      "amount": "Amount",
+      "attachments": "Attachments",
+      "actions": "Actions"
+    },
+    "filters": {
+      "searchPlaceholder": "Search expenses...",
+      "categoryFilter": "Category",
+      "allCategories": "All categories",
+      "supplierFilter": "Supplier",
+      "allSuppliers": "All suppliers"
+    },
+    "kpi": {
+      "thisMonth": "This Month",
+      "thisYear": "This Year",
+      "topCategory": "Top Category"
+    },
+    "categories": {
+      "MAINTENANCE": "Maintenance",
+      "CLEANING": "Cleaning",
+      "INSURANCE": "Insurance",
+      "ELEVATOR": "Elevator",
+      "UTILITIES": "Utilities",
+      "ADMIN": "Administration",
+      "OTHER": "Other"
+    },
+    "form": {
+      "addTitle": "Add Expense",
+      "editTitle": "Edit Expense",
+      "addDescription": "Record a new condominium expense",
+      "editDescription": "Update expense details",
+      "category": "Category",
+      "categoryPlaceholder": "Select a category",
+      "description": "Description",
+      "descriptionPlaceholder": "E.g. Plumbing repair in common area",
+      "amount": "Amount (€)",
+      "date": "Date",
+      "supplier": "Supplier",
+      "supplierPlaceholder": "E.g. ABC Plumbing",
+      "invoiceNumber": "Invoice Number",
+      "invoiceNumberPlaceholder": "E.g. INV-2026-123",
+      "attachments": "Attachments",
+      "attachmentsHint": "(optional, max 10)",
+      "dropZoneText": "Drop files here or click to upload",
+      "dropZoneHint": "PDF, JPG, PNG, WEBP — max 10MB each",
+      "cancel": "Cancel",
+      "save": "Save Expense",
+      "saveEdit": "Save Changes",
+      "saving": "Saving...",
+      "duplicateWarning": "A similar expense was already recorded on {date}."
+    },
+    "detail": {
+      "description": "Description",
+      "amount": "Amount",
+      "date": "Date",
+      "supplier": "Supplier",
+      "invoiceNumber": "Invoice Number",
+      "registeredBy": "Registered by",
+      "attachments": "Attachments",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteTitle": "Delete Expense",
+      "deleteDescription": "Are you sure you want to delete this expense? This action cannot be undone."
+    },
+    "actions": {
+      "view": "View Details",
+      "edit": "Edit",
+      "delete": "Delete"
     }
   },
   "budgets": {

@@ -648,12 +648,19 @@
     },
     "table": {
       "description": "Descrição",
-      "type": "Tipo",
+      "kind": "Tipo de Quota",
       "total": "Total",
       "collected": "Coletado",
       "status": "Estado de Cobrança",
       "dueDate": "Data de Vencimento",
       "actions": "Ações"
+    },
+    "kind": {
+      "BUDGET": "Orçamento",
+      "RESERVE_FUND": "Fundo de Reserva",
+      "EXTRAORDINARY": "Extraordinária",
+      "PENALTY": "Penalização",
+      "ADJUSTMENT": "Ajuste"
     },
     "types": {
       "ORDINARY": "Ordinária",
@@ -662,9 +669,9 @@
     },
     "filters": {
       "searchPlaceholder": "Pesquisar por descrição...",
-      "typeFilter": "Tipo",
+      "kindFilter": "Tipo e Quota",
+      "allKinds": "Todos os tipos de quotas",
       "statusFilter": "Estado",
-      "allTypes": "Todos os tipos",
       "allStatuses": "Todos os estados",
       "statusOptions": {
         "active": "Ativa",
@@ -977,6 +984,94 @@
       "resendNotYetConfigured": "Serviço de e-mail ainda não configurado",
       "unknownUser": "Utilizador desconhecido",
       "unknownError": "Erro desconhecido"
+    }
+  },
+  "expenses": {
+    "listing": {
+      "title": "Despesas",
+      "description": "Acompanhar os gastos do condomínio",
+      "createButton": "+ Adicionar Despesa",
+      "error": "Falha ao carregar despesas. Por favor tente novamente.",
+      "empty": {
+        "title": "Sem despesas ainda",
+        "description": "Adicione a primeira despesa para começar a acompanhar os gastos."
+      },
+      "noResults": {
+        "title": "Sem resultados",
+        "description": "Nenhuma despesa corresponde à sua pesquisa ou filtros."
+      }
+    },
+    "table": {
+      "date": "Data",
+      "category": "Categoria",
+      "description": "Descrição",
+      "amount": "Valor",
+      "attachments": "Anexos",
+      "actions": "Ações"
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquisar despesas...",
+      "categoryFilter": "Categoria",
+      "allCategories": "Todas as categorias",
+      "supplierFilter": "Fornecedor",
+      "allSuppliers": "Todos os fornecedores"
+    },
+    "kpi": {
+      "thisMonth": "Este Mês",
+      "thisYear": "Este Ano",
+      "topCategory": "Categoria Principal"
+    },
+    "categories": {
+      "MAINTENANCE": "Manutenção",
+      "CLEANING": "Limpeza",
+      "INSURANCE": "Seguro",
+      "ELEVATOR": "Elevador",
+      "UTILITIES": "Utilidades",
+      "ADMIN": "Administração",
+      "OTHER": "Outro"
+    },
+    "form": {
+      "addTitle": "Adicionar Despesa",
+      "editTitle": "Editar Despesa",
+      "addDescription": "Registar uma nova despesa do condomínio",
+      "editDescription": "Atualizar detalhes da despesa",
+      "category": "Categoria",
+      "categoryPlaceholder": "Selecione uma categoria",
+      "description": "Descrição",
+      "descriptionPlaceholder": "Ex: Reparação de canalização em área comum",
+      "amount": "Valor (€)",
+      "date": "Data",
+      "supplier": "Fornecedor",
+      "supplierPlaceholder": "Ex: ABC Canalização",
+      "invoiceNumber": "Número de Fatura",
+      "invoiceNumberPlaceholder": "Ex: FAT-2026-123",
+      "attachments": "Anexos",
+      "attachmentsHint": "(opcional, máx. 10)",
+      "dropZoneText": "Arraste ficheiros aqui ou clique para carregar",
+      "dropZoneHint": "PDF, JPG, PNG, WEBP — máx. 10MB cada",
+      "cancel": "Cancelar",
+      "save": "Guardar Despesa",
+      "saveEdit": "Guardar Alterações",
+      "saving": "A guardar...",
+      "duplicateWarning": "Uma despesa semelhante já foi registada em {date}."
+    },
+    "detail": {
+      "description": "Descrição",
+      "amount": "Valor",
+      "date": "Data",
+      "supplier": "Fornecedor",
+      "invoiceNumber": "Número de Fatura",
+      "registeredBy": "Registado por",
+      "attachments": "Anexos",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "deleteTitle": "Eliminar Despesa",
+      "deleteDescription": "Tem a certeza que quer eliminar esta despesa? Esta ação não pode ser desfeita."
+    },
+    "actions": {
+      "view": "Ver Detalhes",
+      "edit": "Editar",
+      "delete": "Eliminar"
     }
   },
   "budgets": {
