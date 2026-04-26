@@ -58,7 +58,7 @@ const NAV_SECTIONS: NavSection[] = [
       },
       {
         key: "expenses",
-        href: "/admin/expenses",
+        href: "/financial/expenses",
         icon: TrendingDown,
         labelKey: "expenses",
       },
