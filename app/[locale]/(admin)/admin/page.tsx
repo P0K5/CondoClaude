@@ -170,7 +170,7 @@ export default async function AdminDashboard({
               icon={<Clock size={20} />}
               label={t('kpi.outstanding')}
               value={outstandingFormatted}
-              subtitle={`${outstandingCount} ${outstandingCount === 1 ? 'charge' : 'charges'}`}
+              subtitle={t('kpi.charges', { count: outstandingCount })}
               trend={
                 kpis.trends.outstanding !== 0
                   ? {
@@ -186,7 +186,7 @@ export default async function AdminDashboard({
               icon={<AlertCircle size={20} />}
               label={t('kpi.overdue')}
               value={overdueFormatted}
-              subtitle={`${overdueCount} ${overdueCount === 1 ? 'charge' : 'charges'}`}
+              subtitle={t('kpi.charges', { count: overdueCount })}
               trend={
                 kpis.trends.overdue !== 0
                   ? {
@@ -247,7 +247,7 @@ export default async function AdminDashboard({
             month: h.month,
             amount: Number(h.balance),
           }))}
-          reserveFundPercentage={10}
+          reserveFundPercentage={Number(reserveFund.reserveFundPercentage)}
           className="w-full"
         />
       </div>

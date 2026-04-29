@@ -353,6 +353,7 @@ interface TopDebtorsListProps {
 
 export function TopDebtorsList({ debtors, locale }: TopDebtorsListProps) {
   const t = useTranslations('dashboard.topDebtors');
+  const tKpi = useTranslations('dashboard.kpi');
 
   return (
     <div className="space-y-4">
@@ -376,7 +377,7 @@ export function TopDebtorsList({ debtors, locale }: TopDebtorsListProps) {
                     {formatEuroFull(debtor.totalOutstanding, locale)}
                   </span>
                   <span className="text-body-xs text-muted-foreground">
-                    ({debtor.chargeCount} {debtor.chargeCount === 1 ? 'charge' : 'charges'})
+                    ({tKpi('charges', { count: debtor.chargeCount })})
                   </span>
                   {debtor.allChargesArePenalty && (
                     <span
