@@ -17,6 +17,10 @@ interface KPICardProps {
    */
   value: string | number;
   /**
+   * Optional secondary metric displayed below the value (e.g., "14 charges")
+   */
+  subtitle?: string;
+  /**
    * Optional trend indicator
    */
   trend?: {
@@ -37,14 +41,20 @@ export function KPICard({
   icon,
   label,
   value,
+  subtitle,
   trend,
   className,
 }: KPICardProps) {
+  const trendText = trend
+    ? `, ${trend.direction === "up" ? "up" : "down"} ${Math.abs(trend.percentage)}% from last month`
+    : "";
+  const subtitleText = subtitle ? `, ${subtitle}` : "";
+
   return (
     <Card
       className={cn("p-6 flex items-center gap-4", className)}
       role="status"
-      aria-label={`${label}: ${value}`}
+      aria-label={`${label}: ${value}${subtitleText}${trendText}`}
     >
       {/* Icon container */}
       <div className="flex-shrink-0 p-3 bg-secondary rounded-md text-primary">
@@ -71,14 +81,19 @@ export function KPICard({
               aria-label={`Trend: ${trend.percentage}% ${trend.direction}`}
             >
               {trend.direction === "up" ? (
-                <TrendingUp size={16} />
+                <TrendingUp size={16} aria-hidden="true" />
               ) : (
-                <TrendingDown size={16} />
+                <TrendingDown size={16} aria-hidden="true" />
               )}
               <span className="tabular-nums">{Math.abs(trend.percentage)}%</span>
             </div>
           )}
         </div>
+
+        {/* Subtitle — secondary metric (e.g., "14 charges") */}
+        {subtitle && (
+          <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>
+        )}
       </div>
     </Card>
   );
