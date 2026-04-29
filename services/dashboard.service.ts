@@ -653,6 +653,7 @@ export async function getReserveFundStatus(
   balance: Prisma.Decimal;
   minimumRequired: Prisma.Decimal;
   monthlyContribution: Prisma.Decimal;
+  reserveFundPercentage: Prisma.Decimal;
   isCompliant: boolean;
   history: Array<{ month: string; balance: Prisma.Decimal }>;
 }> {
@@ -662,6 +663,7 @@ export async function getReserveFundStatus(
     balance: status.currentBalance,
     minimumRequired: status.minimumRequired,
     monthlyContribution: status.monthlyContribution,
+    reserveFundPercentage: status.reserveFundPercentage,
     isCompliant: status.isCompliant,
     history: status.monthlyHistory.map((h) => ({
       month: h.month,

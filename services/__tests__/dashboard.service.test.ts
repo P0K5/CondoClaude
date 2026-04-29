@@ -619,6 +619,10 @@ async function testReserveFundStatus() {
     assert(result.minimumRequired.equals(new Prisma.Decimal(3600)), `minimumRequired: ${result.minimumRequired.toString()}`);
     assert(result.isCompliant === true, 'compliant when 8450 ≥ 3600');
     assert(result.monthlyContribution.equals(new Prisma.Decimal(300)), 'monthly contribution');
+    assert(
+      result.reserveFundPercentage.equals(new Prisma.Decimal(10)),
+      `reserveFundPercentage plumbed through: ${result.reserveFundPercentage.toString()}`,
+    );
     assert(Array.isArray(result.history), 'history is array');
     // history elements have {month, balance} (not {month, amount}) per the dashboard shape
     if (result.history.length > 0) {
