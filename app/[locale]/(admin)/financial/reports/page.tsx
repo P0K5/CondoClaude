@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
+import { setRequestLocale, getTranslations } from 'next-intl/server';
 import { getServerSession } from '@/lib/auth/session';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ReportsClient } from './reports-client';
@@ -20,11 +20,13 @@ export default async function ReportsPage({ params }: ReportsPageProps) {
     redirect(`/${locale}/dashboard`);
   }
 
+  const t = await getTranslations({ locale, namespace: 'dashboard.reports' });
+
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title="Financial Reports"
-        description="Generate and export financial summaries"
+        title={t('title')}
+        description={t('description')}
       />
       <ReportsClient locale={locale} />
     </div>
