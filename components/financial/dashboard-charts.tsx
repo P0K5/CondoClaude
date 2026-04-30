@@ -457,10 +457,12 @@ export function ExpensesByCategoryChart({ data, locale }: ExpensesByCategoryChar
 
   if (data.length === 0) {
     return (
-      <div className="space-y-4">
-        <h3 className="text-heading-3 font-bold text-foreground">{t('title')}</h3>
-        <p className="text-body-sm text-muted-foreground">{t('total')}: {formatEuroFull(0, locale)}</p>
-      </div>
+      <figure aria-label={t('title')} className="space-y-4">
+        <figcaption className="text-heading-3 font-bold text-foreground">{t('title')}</figcaption>
+        <p className="text-body-sm text-muted-foreground">
+          {t('emptyState', { total: formatEuroFull(0, locale) })}
+        </p>
+      </figure>
     );
   }
 

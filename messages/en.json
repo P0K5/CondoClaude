@@ -217,10 +217,10 @@
     },
     "recentActivity": "Recent Activity",
     "quickActions": "Quick Actions",
-    "greeting": "Good {timeOfDay}, Admin",
-    "greetingMorning": "Good morning, Admin",
-    "greetingAfternoon": "Good afternoon, Admin",
-    "greetingEvening": "Good evening, Admin",
+    "greeting": "Good {timeOfDay}, {name}",
+    "greetingMorning": "Good morning, {name}",
+    "greetingAfternoon": "Good afternoon, {name}",
+    "greetingEvening": "Good evening, {name}",
     "lastUpdated": "Last updated: {time}",
     "refresh": "Refresh",
     "fiscalYear": "Fiscal Year",
@@ -269,7 +269,8 @@
       "tableCaption": "Data table: Expenses by Category",
       "category": "Category",
       "amount": "Amount",
-      "percentage": "%"
+      "percentage": "%",
+      "emptyState": "No expenses recorded for this period (Total: {total})"
     },
     "reserveFund": {
       "title": "Reserve Fund"
@@ -331,6 +332,7 @@
     "reports": {
       "title": "Financial Reports",
       "description": "Generate and export financial summaries",
+      "selectorTitle": "Report Selector",
       "selector": {
         "reportType": "Report Type",
         "startDate": "Start Date",
@@ -352,6 +354,7 @@
         "title": "Report Preview",
         "noPeriodData": "No data found for this period.",
         "balanceSheet": {
+          "title": "Balance Sheet",
           "revenue": "Revenue",
           "ordinaryFees": "Ordinary Fees Collected",
           "extraordinaryFees": "Extraordinary Fees Collected",
