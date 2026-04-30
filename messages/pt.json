@@ -217,10 +217,10 @@
     },
     "recentActivity": "Atividade Recente",
     "quickActions": "Ações Rápidas",
-    "greeting": "Bom {timeOfDay}, Administrador",
-    "greetingMorning": "Bom dia, Administrador",
-    "greetingAfternoon": "Boa tarde, Administrador",
-    "greetingEvening": "Boa noite, Administrador",
+    "greeting": "Bom {timeOfDay}, {name}",
+    "greetingMorning": "Bom dia, {name}",
+    "greetingAfternoon": "Boa tarde, {name}",
+    "greetingEvening": "Boa noite, {name}",
     "lastUpdated": "Última atualização: {time}",
     "refresh": "Atualizar",
     "fiscalYear": "Ano Fiscal",
@@ -269,7 +269,8 @@
       "tableCaption": "Tabela de dados: Despesas por Categoria",
       "category": "Categoria",
       "amount": "Valor",
-      "percentage": "%"
+      "percentage": "%",
+      "emptyState": "Sem despesas registadas neste período (Total: {total})"
     },
     "reserveFund": {
       "title": "Fundo de Reserva"
@@ -331,6 +332,7 @@
     "reports": {
       "title": "Relatórios Financeiros",
       "description": "Gere e exporte resumos financeiros",
+      "selectorTitle": "Seletor de Relatório",
       "selector": {
         "reportType": "Tipo de Relatório",
         "startDate": "Data de Início",
@@ -352,6 +354,7 @@
         "title": "Pré-visualização do Relatório",
         "noPeriodData": "Sem dados para este período.",
         "balanceSheet": {
+          "title": "Balanço Financeiro",
           "revenue": "Receitas",
           "ordinaryFees": "Quotas Ordinárias Cobradas",
           "extraordinaryFees": "Quotas Extraordinárias Cobradas",

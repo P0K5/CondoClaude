@@ -137,7 +137,7 @@ export default async function AdminDashboard({
       {/* Page Header */}
       <PageHeader
         title={t('title')}
-        description={t(greetingKey)}
+        description={t(greetingKey, { name: session.user.name ?? 'Admin' })}
         actions={
           <FiscalYearSelector fiscalYear={fiscalYear} locale={locale} />
         }
