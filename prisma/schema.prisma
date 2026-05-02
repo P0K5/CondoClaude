@@ -340,12 +340,35 @@ model AnnualBudget {
   /// Budget versions that supersede this one
   nextBudgets    AnnualBudget[] @relation("BudgetVersionChain")
   quotas         Quota[]
+  categories     BudgetCategory[]
 
   @@unique([condominiumId, fiscalYear, version])
   @@index([condominiumId])
   @@index([condominiumId, fiscalYear, status])
   // Partial unique index (one ACTIVE budget per condominiumId+fiscalYear) is added
   // as raw SQL in the migration: AnnualBudget_one_active_per_year
+}
+
+/// Budget category for categorizing expenses within a budget.
+/// Includes a system-created "Others" catch-all category.
+model BudgetCategory {
+  id            String   @id @default(uuid())
+  budgetId      String
+  name          String
+  group         String?
+  plannedAmount Decimal  @db.Decimal(12, 2)
+  sortOrder     Int      @default(0)
+  /// True for the auto-created "Others" catch-all category. Cannot be deleted or renamed.
+  isSystem      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  budget   AnnualBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  expenses Expense[]
+
+  @@index([budgetId])
+  @@index([budgetId, sortOrder])
 }
 
 /// Ledger entry recording a credit or debit on a unit's running balance.
@@ -474,28 +497,33 @@ model Payment {
 }
 
 model Expense {
-  id             String          @id @default(uuid())
-  condominiumId  String
-  category       ExpenseCategory
-  description    String
-  amount         Decimal         @db.Decimal(12, 2)
-  date           DateTime        @db.Date
-  supplier       String?
-  invoiceNumber  String?
-  attachmentUrl  String?
-  registeredById String
-  deletedAt      DateTime?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  id                String          @id @default(uuid())
+  condominiumId     String
+  category          ExpenseCategory
+  description       String
+  amount            Decimal         @db.Decimal(12, 2)
+  date              DateTime        @db.Date
+  supplier          String?
+  invoiceNumber     String?
+  attachmentUrl     String?
+  registeredById    String
+  budgetCategoryId  String?
+  /// Whether this expense is charged to the reserve fund (ADR-4: schema now, logic later)
+  chargedToReserve  Boolean         @default(false)
+  deletedAt         DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   // Relations
-  condominium  Condominium         @relation(fields: [condominiumId], references: [id])
-  registeredBy User                @relation("ExpenseRegisteredBy", fields: [registeredById], references: [id])
-  attachments  ExpenseAttachment[]
+  condominium     Condominium         @relation(fields: [condominiumId], references: [id])
+  registeredBy    User                @relation("ExpenseRegisteredBy", fields: [registeredById], references: [id])
+  budgetCategory  BudgetCategory?     @relation(fields: [budgetCategoryId], references: [id], onDelete: SetNull)
+  attachments     ExpenseAttachment[]
 
   @@index([condominiumId])
   @@index([condominiumId, category])
   @@index([condominiumId, deletedAt])
+  @@index([budgetCategoryId])
   @@index([date])
 }
 
