@@ -241,7 +241,7 @@ export function PaymentDetailClient({
             <h3 className="font-semibold mb-4">{t('chargeCovered.title')}</h3>
             <div className="space-y-3">
               {allPaymentsForReceipt.map((p) => {
-                const chargeLabel = getChargeLabel(p.charge.amount, p.amount);
+                const chargeLabel = getChargeLabel(Number(p.charge.amount), Number(p.amount));
                 return (
                   <div key={p.id} className="flex items-start justify-between p-3 rounded-lg bg-muted/50">
                     <div className="flex-1">

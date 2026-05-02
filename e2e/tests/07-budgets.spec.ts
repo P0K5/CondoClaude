@@ -263,8 +263,7 @@ async function fillBudgetStep1(page: import('@playwright/test').Page, data: Budg
   // Select installments (it's a select element, not an input)
   await page.locator('#installments').selectOption(data.installments)
 
-  // Select due day (it's a select element)
-  await page.locator('#dueDayOfMonth').selectOption(data.dueDayOfMonth)
+  await page.locator('#dueDayOfMonth').fill(data.dueDayOfMonth)
 }
 
 async function goToBudgetStep2(page: import('@playwright/test').Page) {

@@ -232,7 +232,7 @@ export async function resendReceiptAction(
     // Resend the receipt email
     const emailResult = await resendReceiptEmail(prisma, parsed.data.paymentId, 'pt');
     if (!emailResult.success) {
-      return { success: false, error: emailResult.error };
+      return { success: false, error: emailResult.error ?? 'Failed to resend receipt email' };
     }
 
     // Fetch the updated payment to get receiptSentAt

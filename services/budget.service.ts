@@ -135,7 +135,7 @@ export async function createBudgetDraft(
   });
   if (existing) {
     throw new Error(
-      `A budget already exists for condominium ${data.condominiumId}, fiscal year ${data.fiscalYear}, version ${version}.`,
+      `A budget already exists for fiscal year ${data.fiscalYear}, version ${version}.`,
     );
   }
 
@@ -488,7 +488,15 @@ export async function reviseBudget(
       throw new Error(`No active units found in condominium ${condominiumId}.`);
     }
 
-    // 4. Create new budget (ACTIVE immediately)
+    // 4. Mark current budget as SUPERSEDED first (partial unique index allows only
+    //    one ACTIVE budget per condominiumId+fiscalYear, so we must release it before
+    //    creating the replacement)
+    const updatedOldBudget = await tx.annualBudget.update({
+      where: { id: currentBudgetId },
+      data: { status: 'SUPERSEDED' },
+    });
+
+    // 5. Create new budget (ACTIVE immediately)
     const newBudget = await tx.annualBudget.create({
       data: {
         condominiumId,
@@ -507,12 +515,6 @@ export async function reviseBudget(
         approvedAt: new Date(),
         approvedBy,
       },
-    });
-
-    // 5. Mark current budget as SUPERSEDED
-    const updatedOldBudget = await tx.annualBudget.update({
-      where: { id: currentBudgetId },
-      data: { status: 'SUPERSEDED' },
     });
 
     let adjustmentChargesCreated = 0;

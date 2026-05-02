@@ -20,7 +20,7 @@ export default async function ReportsPage({ params }: ReportsPageProps) {
     redirect(`/${locale}/dashboard`);
   }
 
-  const t = await getTranslations({ locale, namespace: 'dashboard.reports' });
+  const t = await getTranslations({ locale, namespace: 'financial.reports' });
 
   return (
     <div className="flex flex-col h-full">

@@ -30,7 +30,7 @@ test.describe('Payments List', () => {
   })
 
   test('page loads with correct title and description', async ({ page }) => {
-    await expect(page.getByText('Pagamentos')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Pagamentos', level: 1 })).toBeVisible()
     await expect(page.getByText('Todos os pagamentos registados')).toBeVisible()
   })
 
@@ -73,7 +73,7 @@ test.describe('Payments List', () => {
   })
 
   test('owner names are shown in the table', async ({ page }) => {
-    await expect(page.getByRole('cell', { name: 'Ana Silva' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Ana Silva' }).first()).toBeVisible()
   })
 
   test('payment method is displayed in human-readable form', async ({ page }) => {
@@ -210,7 +210,7 @@ test.describe('Payment Form — Unit Selection', () => {
   })
 
   test('page loads with Register Payment header', async ({ page }) => {
-    await expect(page.getByText('Register Payment')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Register Payment', level: 1 })).toBeVisible()
     await expect(page.getByText('Record a payment from a unit owner')).toBeVisible()
   })
 
@@ -283,7 +283,7 @@ test.describe('Payment Form — Outstanding Charges', () => {
   })
 
   test('selecting a unit loads its outstanding charges', async ({ page }) => {
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
 
     // Skeletons disappear, charge checkboxes appear
     await expect(
@@ -292,7 +292,7 @@ test.describe('Payment Form — Outstanding Charges', () => {
   })
 
   test('all charges are pre-selected (checked) by default', async ({ page }) => {
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })
@@ -310,7 +310,7 @@ test.describe('Payment Form — Outstanding Charges', () => {
   })
 
   test('"Selected total" summary is shown below the charge list', async ({ page }) => {
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })
@@ -319,7 +319,7 @@ test.describe('Payment Form — Outstanding Charges', () => {
   })
 
   test('unchecking a charge updates the selected total', async ({ page }) => {
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })
@@ -338,7 +338,7 @@ test.describe('Payment Form — Outstanding Charges', () => {
   })
 
   test('amount field is auto-populated from selected charges total', async ({ page }) => {
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })
@@ -354,7 +354,7 @@ test.describe('Payment Form — Outstanding Charges', () => {
     // Enable "Show all units" to get units that may have no outstanding charges
     // (In the current seed all units have at least one outstanding charge,
     //  but the UI must handle this gracefully)
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })
@@ -369,7 +369,7 @@ test.describe('Payment Form — Payment Details', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(NEW_PAYMENT_URL)
     // Select a unit and wait for charges so the Amount field is populated
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })
@@ -461,7 +461,7 @@ test.describe('Payment Form — Receipt Preview & Actions', () => {
   })
 
   test('receipt preview shows the owner email after a unit is selected', async ({ page }) => {
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })
@@ -472,10 +472,10 @@ test.describe('Payment Form — Receipt Preview & Actions', () => {
 
   test('"Will be sent to" shows a dash when the unit has no owner', async ({ page }) => {
     // E2E-201 has outstanding charges but no current owner
-    await page.locator('#unit-select').selectOption({ label: /E2E-201/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-201' })
     await expect(page.getByText('Will be sent to:')).toBeVisible()
     // Owner email cell shows '—' when owner is absent
-    await expect(page.getByText('—')).toBeVisible()
+    await expect(page.getByText('—').first()).toBeVisible()
   })
 
   test('Register Payment button is disabled when no unit is selected', async ({ page }) => {
@@ -485,7 +485,7 @@ test.describe('Payment Form — Receipt Preview & Actions', () => {
   })
 
   test('Register Payment button is disabled when all charges are unchecked', async ({ page }) => {
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })
@@ -507,7 +507,7 @@ test.describe('Payment Form — Receipt Preview & Actions', () => {
   })
 
   test('Register Payment button becomes enabled once unit, charges, amount and date are set', async ({ page }) => {
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })
@@ -530,17 +530,16 @@ test.describe('Payment Detail Page', () => {
   })
 
   test('breadcrumb shows Financial > Payments > receipt number', async ({ page }) => {
-    // Get the breadcrumb nav specifically (avoid sidebar)
-    const breadcrumb = page.getByRole('navigation').filter({ hasText: /Financeiro/ })
+    // Filter by the receipt number text — unique to the breadcrumb nav, not in the sidebar
+    const breadcrumb = page.getByRole('navigation').filter({ hasText: /E2E-REC-1/ })
     await expect(breadcrumb.getByText('Financeiro')).toBeVisible()
     await expect(breadcrumb.getByRole('link', { name: 'Pagamentos' })).toBeVisible()
-    // The receipt number is the last breadcrumb segment
     await expect(breadcrumb.getByText('E2E-REC-1')).toBeVisible()
   })
 
   test('"Pagamentos" breadcrumb link navigates back to the payments list', async ({ page }) => {
-    // Click the breadcrumb link (in main nav, not sidebar)
-    const breadcrumb = page.getByRole('navigation').filter({ hasText: /Pagamentos/ })
+    // Filter by the receipt number text — unique to the breadcrumb nav, not in the sidebar
+    const breadcrumb = page.getByRole('navigation').filter({ hasText: /E2E-REC-1/ })
     await breadcrumb.getByRole('link', { name: 'Pagamentos' }).click()
     await expect(page).toHaveURL(/\/pt\/financial\/payments$/)
   })
@@ -630,9 +629,7 @@ test.describe.serial('Payment Lifecycle — Register & Verify', () => {
 
   test('step 1 — payment form loads for E2E-Garage-1', async ({ page }) => {
     await page.goto(NEW_PAYMENT_URL)
-    // Find and click the unit option containing "E2E-Garage-1"
-    await page.locator('#unit-select').click()
-    await page.getByRole('option', { name: /E2E-Garage-1/ }).click()
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
 
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
@@ -647,7 +644,7 @@ test.describe.serial('Payment Lifecycle — Register & Verify', () => {
     await page.goto(NEW_PAYMENT_URL)
 
     // 1. Select unit
-    await page.locator('#unit-select').selectOption({ label: /E2E-Garage-1/ })
+    await page.locator('#unit-select').selectOption({ label: 'E2E-Garage-1 — Ana Silva' })
     await expect(
       page.getByRole('group', { name: 'Outstanding charges' })
     ).toBeVisible({ timeout: 10_000 })

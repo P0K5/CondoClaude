@@ -130,8 +130,8 @@ test.describe('Owners — Search & Filter', () => {
   })
 
   test('filter by status active shows all active users', async ({ page }) => {
-    await page.getByRole('button', { name: /Filter by.*status/i }).click()
-    await page.getByRole('option', { name: 'Ativo' }).click()
+    await page.getByText('Todos os estados').click()
+    await page.getByRole('option', { name: 'Ativo', exact: true }).click()
     await page.waitForURL(/status=active/, { timeout: 5_000 })
 
     await expect(page.getByText('Ana Silva')).toBeVisible()
@@ -143,7 +143,7 @@ test.describe('Owners — Search & Filter', () => {
     page,
   }) => {
     await page.getByText('Todos os estados').click()
-    await page.getByRole('option', { name: 'Inativo' }).click()
+    await page.getByRole('option', { name: 'Inativo', exact: true }).click()
 
     await expect(page.getByText('Ana Silva')).not.toBeVisible()
     await expect(page.getByText('Bruno Costa')).not.toBeVisible()
@@ -272,7 +272,8 @@ test('invited user — shows Convidado badge and only Editar + Eliminar actions'
   await expect(page.getByRole('dialog')).not.toBeVisible({ timeout: 5_000 })
 
   // 2. Invited user shows Convidado status badge
-  await expect(page.getByText('Convidado')).toBeVisible()
+  const pendingRow = page.getByRole('row', { name: /E2E Pending User/ })
+  await expect(pendingRow.getByText('Convidado')).toBeVisible()
 
   // 3. Open dropdown — must show only Editar and Eliminar (not Alterar Função, not Desativar)
   const row = page.getByRole('row', { name: /E2E Pending User/ })
@@ -287,9 +288,10 @@ test('invited user — shows Convidado badge and only Editar + Eliminar actions'
   await page.getByRole('menuitem', { name: 'Eliminar' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByText('Eliminar Utilizador')).toBeVisible()
+  await page.getByPlaceholder('E2E Pending User').fill('E2E Pending User')
   await page.getByRole('button', { name: 'Eliminar' }).last().click()
 
-  await expect(page.getByText('E2E Pending User')).not.toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('row', { name: /E2E Pending User/ })).not.toBeVisible({ timeout: 10_000 })
 })
 
 // ─── Edit User Dialog ─────────────────────────────────────────────────────────
@@ -546,10 +548,11 @@ test.describe.serial('Owner Lifecycle — Deactivate / Activate / Delete', () =>
 
     await expect(page.getByRole('dialog')).toBeVisible()
     await expect(page.getByText('Eliminar Utilizador')).toBeVisible()
+    await page.getByPlaceholder('Bruno Costa').fill('Bruno Costa')
     await page.getByRole('button', { name: 'Eliminar' }).last().click()
 
     // 3. Bruno Costa no longer in the list
-    await expect(page.getByText('Bruno Costa')).not.toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('row', { name: /Bruno Costa/ })).not.toBeVisible({ timeout: 10_000 })
   })
 })
 

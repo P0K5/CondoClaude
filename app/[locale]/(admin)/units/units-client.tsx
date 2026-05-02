@@ -89,6 +89,7 @@ export function UnitsClient({
   const [editUnit, setEditUnit] = useState<UnitWithOwner | null>(null);
   const [confirmToggleUnit, setConfirmToggleUnit] = useState<UnitWithOwner | null>(null);
   const [confirmDeleteUnit, setConfirmDeleteUnit] = useState<UnitWithOwner | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -244,7 +245,7 @@ export function UnitsClient({
       )}
 
       {/* Delete confirmation dialog */}
-      <Dialog open={!!confirmDeleteUnit} onOpenChange={(open) => { if (!open) setConfirmDeleteUnit(null); }}>
+      <Dialog open={!!confirmDeleteUnit} onOpenChange={(open) => { if (!open) { setConfirmDeleteUnit(null); setDeleteConfirmText(''); } }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t('actions.delete')} {confirmDeleteUnit?.identifier}</DialogTitle>
@@ -253,13 +254,20 @@ export function UnitsClient({
             </DialogDescription>
           </DialogHeader>
           {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
+          <input
+            type="text"
+            className="w-full rounded-md border px-3 py-2 text-sm"
+            placeholder={confirmDeleteUnit?.identifier ?? ''}
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+          />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDeleteUnit(null)}>
+            <Button variant="outline" onClick={() => { setConfirmDeleteUnit(null); setDeleteConfirmText(''); }}>
               {t('form.cancel')}
             </Button>
             <Button
               variant="destructive"
-              disabled={deletePending}
+              disabled={deletePending || deleteConfirmText !== confirmDeleteUnit?.identifier}
               onClick={async () => {
                 if (!confirmDeleteUnit) return;
                 setDeletePending(true);
@@ -268,6 +276,7 @@ export function UnitsClient({
                 setDeletePending(false);
                 if (result.success) {
                   setConfirmDeleteUnit(null);
+                  setDeleteConfirmText('');
                   router.refresh();
                 } else {
                   setDeleteError(result.error);

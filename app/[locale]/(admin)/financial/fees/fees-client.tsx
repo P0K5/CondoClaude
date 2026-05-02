@@ -3,7 +3,6 @@
 import { useState, useRef, useMemo } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -36,24 +35,7 @@ import type { QuotaType } from '@prisma/client';
  */
 type QuotaKind = 'BUDGET' | 'RESERVE_FUND' | 'EXTRAORDINARY' | 'PENALTY' | 'ADJUSTMENT';
 
-/**
- * Filter pills for kind. Default hides Reserve Fund and Penalty/Adjustment
- * since they clutter the main view.
- */
-const KIND_PILLS: Array<{ value: string; kinds: QuotaKind[] | null }> = [
-  { value: 'all', kinds: null },
-  { value: 'BUDGET', kinds: ['BUDGET'] },
-  { value: 'RESERVE_FUND', kinds: ['RESERVE_FUND'] },
-  { value: 'EXTRAORDINARY', kinds: ['EXTRAORDINARY'] },
-  { value: 'PENALTY', kinds: ['PENALTY'] },
-  { value: 'ADJUSTMENT', kinds: ['ADJUSTMENT'] },
-];
-
-/**
- * Kinds hidden in the default (no explicit kind filter) view.
- * Users must select the "All" pill or a specific pill to see these.
- */
-const DEFAULT_HIDDEN_KINDS: QuotaKind[] = ['RESERVE_FUND', 'PENALTY', 'ADJUSTMENT'];
+const KIND_VALUES: QuotaKind[] = ['BUDGET', 'RESERVE_FUND', 'EXTRAORDINARY', 'PENALTY', 'ADJUSTMENT'];
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -136,45 +118,6 @@ function KindBadge({ kind, label }: { kind: QuotaKind; label: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// Kind filter pills
-// ---------------------------------------------------------------------------
-
-interface KindPillsProps {
-  activeKind: string;
-  onKindChange: (kind: string) => void;
-  t: ReturnType<typeof useTranslations>;
-}
-
-function KindFilterPills({ activeKind, onKindChange, t }: KindPillsProps) {
-  return (
-    <div className="flex flex-wrap gap-2 px-4 py-3 border-b border-border">
-      {KIND_PILLS.map(({ value }) => {
-        const isActive = activeKind === value;
-        const label = value === 'all'
-          ? t('filters.allKinds')
-          : t(`kind.${value}`);
-
-        return (
-          <button
-            key={value}
-            type="button"
-            onClick={() => onKindChange(value)}
-            className={[
-              'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium transition-colors',
-              isActive
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80',
-            ].join(' ')}
-          >
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
 
@@ -239,23 +182,24 @@ export function FeesClient({
     router.push(`/${locale}/financial/fees?${newParams.toString()}`);
   };
 
-  const handleKindChange = (kind: string) => {
-    const newParams = new URLSearchParams(params);
-    if (kind && kind !== 'all') newParams.set('kind', kind); else newParams.delete('kind');
-    newParams.set('page', '1');
-    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
-  };
-
   const handleReset = () => {
     setSearchInput('');
     router.push(`/${locale}/financial/fees`);
   };
 
   // ---------------------------------------------------------------------------
-  // Filter definitions (status only — kind handled via pills, type removed)
+  // Filter definitions
   // ---------------------------------------------------------------------------
 
   const filters: FilterDefinition[] = [
+    {
+      id: 'kind',
+      label: t('filters.kindFilter'),
+      options: [
+        { value: 'all', label: t('filters.allKinds') },
+        ...KIND_VALUES.map((k) => ({ value: k, label: t(`kind.${k}`) })),
+      ],
+    },
     {
       id: 'status',
       label: t('filters.statusFilter'),
@@ -268,10 +212,9 @@ export function FeesClient({
   ];
 
   const filterValues = {
+    kind: searchParams.kind || 'all',
     status: searchParams.status || 'all',
   };
-
-  const activeKind = searchParams.kind || 'default';
 
   const isFiltered =
     !!searchParams.search ||
@@ -288,14 +231,7 @@ export function FeesClient({
 
     // Kind filter
     const kindParam = searchParams.kind;
-    if (!kindParam || kindParam === 'all') {
-      // Default: hide Reserve Fund, Penalty, Adjustment
-      result = result.filter((q) => {
-        const kind = quotaTypeToKind(q.type);
-        return !DEFAULT_HIDDEN_KINDS.includes(kind);
-      });
-    } else {
-      // Show only the selected kind
+    if (kindParam && kindParam !== 'all') {
       result = result.filter((q) => quotaTypeToKind(q.type) === kindParam);
     }
 
@@ -339,13 +275,6 @@ export function FeesClient({
         onSearchChange={handleSearchChange}
         onReset={handleReset}
         searchPlaceholder={t('filters.searchPlaceholder')}
-      />
-
-      {/* Kind filter pills */}
-      <KindFilterPills
-        activeKind={searchParams.kind || 'default'}
-        onKindChange={handleKindChange}
-        t={t}
       />
 
       {/* Content */}

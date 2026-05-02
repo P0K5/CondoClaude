@@ -416,7 +416,7 @@ export function RevisionWizardClient({ budget, locale }: RevisionWizardClientPro
 
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState<WizardFormData>({
-    newOrdinaryAnnualAmount: '',
+    newOrdinaryAnnualAmount: budget.ordinaryAnnualAmount,
     effectiveFromMonth: String(currentMonth),
     reason: '',
   });
@@ -498,16 +498,20 @@ export function RevisionWizardClient({ budget, locale }: RevisionWizardClientPro
       });
 
       if (result.success) {
-        router.push(`/${locale}/financial/budgets/${result.data.newBudgetId}`);
+        // Use hard navigation to bypass Next.js App Router cache issues
+        // after a server-side mutation with revalidatePath.
+        window.location.href = `/${locale}/financial/budgets/${result.data.newBudgetId}`;
+        // Keep isSubmitting=true while the browser navigates away.
+        return;
       } else {
         setSubmitError(result.error);
       }
     } catch {
       setSubmitError('An unexpected error occurred. Please try again.');
-    } finally {
-      setIsSubmitting(false);
     }
-  }, [budget.id, formData, router, locale]);
+
+    setIsSubmitting(false);
+  }, [budget.id, formData, locale]);
 
   // ---------------------------------------------------------------------------
   // Render

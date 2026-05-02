@@ -40,6 +40,18 @@ export type ActionResult<T = void> =
   | { success: true; data: T }
   | { success: false; error: string };
 
+function toUserMessage(err: unknown): string {
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === 'P2002') return 'A record with these details already exists.';
+    if (err.code === 'P2025') return 'The requested record was not found.';
+    return 'A database error occurred. Please try again.';
+  }
+  if (err instanceof Prisma.PrismaClientValidationError) {
+    return 'Invalid data submitted. Please check your inputs.';
+  }
+  return err instanceof Error ? err.message : 'Unexpected error.';
+}
+
 // ---------------------------------------------------------------------------
 // createBudgetDraftAction
 // ---------------------------------------------------------------------------
@@ -104,7 +116,7 @@ export async function createBudgetDraftAction(
     revalidatePath('/financial/budgets');
     return { success: true, data: { budgetId: budget.id } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = toUserMessage(err);
     return { success: false, error: message };
   }
 }
@@ -201,7 +213,7 @@ export async function calculateBudgetDistributionAction(
 
     return { success: true, data: { distribution, inactiveCount } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = toUserMessage(err);
     return { success: false, error: message };
   }
 }
@@ -258,7 +270,7 @@ export async function updateBudgetDraftAction(
     revalidatePath(`/financial/budgets/${id}`);
     return { success: true, data: { budgetId: budget.id } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = toUserMessage(err);
     return { success: false, error: message };
   }
 }
@@ -276,7 +288,7 @@ export async function deleteBudgetDraftAction(
     revalidatePath('/financial/budgets');
     redirect('/financial/budgets');
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = toUserMessage(err);
     return { success: false, error: message };
   }
 }
@@ -301,7 +313,7 @@ export async function activateBudgetAction(
       },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = toUserMessage(err);
     return { success: false, error: message };
   }
 }
@@ -359,7 +371,7 @@ export async function reviseBudgetAction(
       },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = toUserMessage(err);
     return { success: false, error: message };
   }
 }

@@ -64,6 +64,16 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
     where: { condominiumId, isActive: true },
   });
 
+  // Resolve approvedBy user name
+  let approvedByName: string | null = null;
+  if (budget.approvedBy) {
+    const approver = await prisma.user.findUnique({
+      where: { id: budget.approvedBy },
+      select: { name: true },
+    });
+    approvedByName = approver?.name ?? null;
+  }
+
   // Serialise Decimal fields for client
   const serialisedBudget = {
     id: budget.id,
@@ -80,7 +90,7 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
     penaltyEnabled: budget.penaltyEnabled,
     notes: budget.notes,
     approvedAt: budget.approvedAt?.toISOString() ?? null,
-    approvedBy: budget.approvedBy,
+    approvedBy: approvedByName,
     previousBudgetId: budget.previousBudgetId,
     createdAt: budget.createdAt.toISOString(),
   };

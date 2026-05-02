@@ -80,34 +80,34 @@ test.describe('Fees — Search & Filter', () => {
 
   test('search by description filters results', async ({ page }) => {
     const search = page.getByPlaceholder('Pesquisar por descrição...')
-    await search.fill('Ordinária')
-    await page.waitForURL(/search=Ordinária/, { timeout: 5_000 })
+    await search.fill('Janeiro')
+    await page.waitForURL(/search=Janeiro/, { timeout: 5_000 })
 
     await expect(page.getByText('E2E - Quota Ordinária Janeiro')).toBeVisible()
     await expect(page.getByText('E2E - Quota Extraordinária')).not.toBeVisible()
   })
 
   test('filter by type ORDINARY shows only ordinary fees', async ({ page }) => {
-    await page.getByRole('button', { name: /Filter by.*type/i }).click()
-    await page.getByRole('option', { name: 'Ordinária' }).click()
-    await page.waitForURL(/type=ORDINARY/, { timeout: 5_000 })
+    await page.getByText('Todos os tipos de quotas').click()
+    await page.getByRole('option', { name: 'Orçamento' }).click()
+    await page.waitForURL(/kind=BUDGET/, { timeout: 5_000 })
 
     await expect(page.getByText('E2E - Quota Ordinária Janeiro')).toBeVisible()
     await expect(page.getByText('E2E - Quota Extraordinária')).not.toBeVisible()
   })
 
   test('filter by type EXTRAORDINARY shows only extraordinary fees', async ({ page }) => {
-    await page.getByRole('button', { name: /Filter by.*type/i }).click()
+    await page.getByText('Todos os tipos de quotas').click()
     await page.getByRole('option', { name: 'Extraordinária' }).click()
-    await page.waitForURL(/type=EXTRAORDINARY/, { timeout: 5_000 })
+    await page.waitForURL(/kind=EXTRAORDINARY/, { timeout: 5_000 })
 
     await expect(page.getByText('E2E - Quota Extraordinária')).toBeVisible()
     await expect(page.getByText('E2E - Quota Ordinária Janeiro')).not.toBeVisible()
   })
 
   test('filter by status "active" hides fully-collected fees', async ({ page }) => {
-    await page.getByRole('button', { name: /Filter by.*status/i }).click()
-    await page.getByRole('option', { name: 'Ativa' }).click()
+    await page.getByText('Todos os estados').click()
+    await page.getByRole('option', { name: 'Ativa', exact: true }).click()
 
     // Both fees should show (neither is 100% collected in seed)
     await expect(page.getByText('E2E - Quota Ordinária Janeiro')).toBeVisible()
@@ -115,7 +115,7 @@ test.describe('Fees — Search & Filter', () => {
   })
 
   test('reset button clears all filters', async ({ page }) => {
-    await page.goto('/pt/financial/fees?type=ORDINARY')
+    await page.goto('/pt/financial/fees?kind=BUDGET')
     const resetBtn = page.getByRole('button', { name: /Repor/ })
     await resetBtn.click()
     await expect(page).toHaveURL('/pt/financial/fees')
@@ -169,7 +169,7 @@ test.describe('Fee Creation Wizard', () => {
     await page.getByRole('button', { name: 'Seguinte' }).click()
 
     // Should show validation errors — stay on step 1
-    await expect(page.getByText(/obrigatório/i)).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText(/obrigatório/i).first()).toBeVisible({ timeout: 10_000 })
     // Still on step 1
     const step1 = page.locator('[aria-current="step"]')
     await expect(step1).toBeVisible()
@@ -234,7 +234,7 @@ test.describe('Fee Creation Wizard', () => {
     await expect(page.getByRole('table')).toBeVisible({ timeout: 15_000 })
 
     // Footer total row
-    await expect(page.getByText('Total')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('cell', { name: 'Total' })).toBeVisible({ timeout: 10_000 })
   })
 
   test('clicking Next without selecting method shows error', async ({ page }) => {

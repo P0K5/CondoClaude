@@ -166,8 +166,8 @@ test.describe('Units — Search & Filter', () => {
   })
 
   test('filter by status active shows all active units', async ({ page }) => {
-    await page.getByRole('button', { name: /Filter by.*status/i }).click()
-    await page.getByRole('option', { name: 'Ativo' }).click()
+    await page.getByText('Todos os estados').click()
+    await page.getByRole('option', { name: 'Ativo', exact: true }).click()
     await page.waitForURL(/status=active/, { timeout: 5_000 })
 
     // All seeded units are active
@@ -180,7 +180,7 @@ test.describe('Units — Search & Filter', () => {
     page,
   }) => {
     await page.getByText('Todos os estados').click()
-    await page.getByRole('option', { name: 'Inativo' }).click()
+    await page.getByRole('option', { name: 'Inativo', exact: true }).click()
 
     await expect(page.getByText('E2E-101')).not.toBeVisible()
     await expect(page.getByText('E2E-Shop-1')).not.toBeVisible()
@@ -390,9 +390,9 @@ test.describe('Unit Detail — Owner Management', () => {
   })
 
   test('can change owner on a unit that already has one', async ({ page }) => {
-    // E2E-Garage-1 has Ana Silva as owner — change to Bruno Costa
+    // E2E-201 gets Ana Silva assigned earlier in this suite — change to Bruno Costa
     await page.goto(UNITS_URL)
-    await page.getByRole('row', { name: /E2E-Garage-1/ }).click()
+    await page.getByRole('row', { name: /E2E-201/ }).click()
     await page.getByRole('button', { name: 'Alterar Proprietário' }).click()
 
     // Select Bruno Costa (Ana Silva is excluded from options as current owner)
@@ -677,10 +677,13 @@ test.describe.serial('Unit Lifecycle — Deactivate / Activate / Delete', () => 
     // 3. Delete it
     await page.getByRole('row', { name: /E2E-ToDelete/ }).getByRole('button').click()
     await page.getByRole('menuitem', { name: 'Eliminar' }).click()
+    // Wait for dialog, type confirmation, then click Eliminar
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByPlaceholder('E2E-ToDelete').fill('E2E-ToDelete')
     await page.getByRole('button', { name: 'Eliminar' }).last().click()
 
     // 4. Unit no longer in table
-    await expect(page.getByText('E2E-ToDelete')).not.toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('row', { name: /E2E-ToDelete/ })).not.toBeVisible({ timeout: 10_000 })
   })
 
   // ── Deactivate from detail page ──
@@ -689,8 +692,8 @@ test.describe.serial('Unit Lifecycle — Deactivate / Activate / Delete', () => 
     page,
   }) => {
     await page.goto(UNITS_URL)
-    // Navigate to E2E-Garage-1 detail page
-    await page.getByRole('row', { name: /E2E-Garage-1/ }).click()
+    // Navigate to E2E-Storage-1 detail page (already reactivated in previous serial tests)
+    await page.getByRole('row', { name: /E2E-Storage-1/ }).click()
     await expect(page).toHaveURL(/\/pt\/units\/[a-f0-9-]+/)
 
     // Open More Actions dropdown and click Desativar
@@ -706,7 +709,7 @@ test.describe.serial('Unit Lifecycle — Deactivate / Activate / Delete', () => 
 
     // Unit shows as Inativo in the list
     await expect(
-      page.getByRole('row', { name: /E2E-Garage-1/ }).getByText('Inativo')
+      page.getByRole('row', { name: /E2E-Storage-1/ }).getByText('Inativo')
     ).toBeVisible({ timeout: 10_000 })
   })
 })

@@ -274,8 +274,10 @@ export function BudgetDetailClient({
         </>
       )}
       {budget.status === 'ACTIVE' && (
-        <Button size="sm" disabled aria-disabled="true">
-          {t('actions.reviseBudget')}
+        <Button size="sm" asChild>
+          <Link href={`/${locale}/financial/budgets/${budget.id}/revise`}>
+            {t('actions.reviseBudget')}
+          </Link>
         </Button>
       )}
       {budget.status === 'SUPERSEDED' && (

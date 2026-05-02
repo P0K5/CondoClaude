@@ -18,7 +18,21 @@ try {
  * 2. Ensures the auth state directory exists (the auth.setup project fills it).
  */
 async function globalSetup() {
-  console.log('\n[E2E] Running E2E seed...')
+  console.log('\n[E2E] Applying pending migrations...')
+
+  try {
+    execSync('npx prisma migrate deploy', {
+      stdio: 'inherit',
+      cwd: path.resolve(__dirname, '..'),
+      env: { ...process.env },
+    })
+    console.log('[E2E] Migrations applied.\n')
+  } catch (err) {
+    console.error('[E2E] Migration failed:', err)
+    throw err
+  }
+
+  console.log('[E2E] Running E2E seed...')
 
   try {
     execSync('npx tsx prisma/seed-e2e.ts', {

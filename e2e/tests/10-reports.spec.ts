@@ -22,31 +22,31 @@ test.describe('Reports Page — Structure', () => {
   })
 
   test('page loads with correct heading', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: /Financial Reports/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Relatórios Financeiros/i })).toBeVisible()
   })
 
   test('page shows report selector panel', async ({ page }) => {
-    await expect(page.getByText('Report Selector')).toBeVisible()
+    await expect(page.getByText('Seletor de Relatório')).toBeVisible()
   })
 
   test('report type dropdown is visible', async ({ page }) => {
-    await expect(page.getByLabel('Select report type')).toBeVisible()
+    await expect(page.getByLabel('Tipo de Relatório')).toBeVisible()
   })
 
   test('start and end date inputs are present', async ({ page }) => {
-    await expect(page.getByLabel('Report start date')).toBeVisible()
-    await expect(page.getByLabel('Report end date')).toBeVisible()
+    await expect(page.getByLabel('Data de Início')).toBeVisible()
+    await expect(page.getByLabel('Data de Fim')).toBeVisible()
   })
 
   test('quick period buttons are visible', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'This Month' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'This Quarter' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'This Year' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Last Year' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Este Mês' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Este Trimestre' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Este Ano' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ano Passado' })).toBeVisible()
   })
 
   test('generate report button is visible', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Generate Report' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Gerar Relatório' })).toBeVisible()
   })
 })
 
@@ -58,16 +58,14 @@ test.describe('Reports Page — Report Type Selector', () => {
   })
 
   test('dropdown defaults to Balance Sheet', async ({ page }) => {
-    // The combobox should show "Balance Sheet" as the default
-    await expect(page.getByText('Balance Sheet').first()).toBeVisible()
+    await expect(page.getByText('Balanço Financeiro').first()).toBeVisible()
   })
 
   test('dropdown shows all three report type options', async ({ page }) => {
-    // Open the select dropdown
-    await page.getByLabel('Select report type').click()
-    await expect(page.getByRole('option', { name: 'Balance Sheet' })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'Payment List' })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'Expense List' })).toBeVisible()
+    await page.getByLabel('Tipo de Relatório').click()
+    await expect(page.getByRole('option', { name: 'Balanço Financeiro' })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'Lista de Pagamentos' })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'Lista de Despesas' })).toBeVisible()
   })
 })
 
@@ -79,22 +77,22 @@ test.describe('Reports Page — Quick Period Buttons', () => {
   })
 
   test('This Month button sets start date to first of current month', async ({ page }) => {
-    await page.getByRole('button', { name: 'This Month' }).click()
+    await page.getByRole('button', { name: 'Este Mês' }).click()
 
     const now = new Date()
     const expectedStart = new Date(now.getFullYear(), now.getMonth(), 1)
       .toISOString()
       .slice(0, 10)
 
-    const startInput = page.getByLabel('Report start date')
+    const startInput = page.getByLabel('Data de Início')
     await expect(startInput).toHaveValue(expectedStart)
   })
 
   test('Last Year button sets year to previous year', async ({ page }) => {
-    await page.getByRole('button', { name: 'Last Year' }).click()
+    await page.getByRole('button', { name: 'Ano Passado' }).click()
 
     const lastYear = new Date().getFullYear() - 1
-    const startInput = page.getByLabel('Report start date')
+    const startInput = page.getByLabel('Data de Início')
     await expect(startInput).toHaveValue(`${lastYear}-01-01`)
   })
 })
@@ -107,44 +105,41 @@ test.describe('Reports Page — Generate Balance Sheet', () => {
   })
 
   test('clicking Generate Report shows a preview section', async ({ page }) => {
-    // Use This Year range to ensure dates are valid
-    await page.getByRole('button', { name: 'This Year' }).click()
+    await page.getByRole('button', { name: 'Este Ano' }).click()
+    await page.getByRole('button', { name: 'Gerar Relatório' }).click()
 
-    await page.getByRole('button', { name: 'Generate Report' }).click()
-
-    // Wait for preview to appear (may take a moment for API call)
-    await expect(page.getByText('Report Preview')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Pré-visualização do Relatório')).toBeVisible({ timeout: 15_000 })
   })
 
   test('balance sheet preview shows Revenue and Expenses sections', async ({ page }) => {
-    await page.getByRole('button', { name: 'This Year' }).click()
-    await page.getByRole('button', { name: 'Generate Report' }).click()
+    await page.getByRole('button', { name: 'Este Ano' }).click()
+    await page.getByRole('button', { name: 'Gerar Relatório' }).click()
 
-    await expect(page.getByText('Report Preview')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText('Revenue')).toBeVisible()
-    await expect(page.getByText('Expenses')).toBeVisible()
+    await expect(page.getByText('Pré-visualização do Relatório')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Receitas').first()).toBeVisible()
+    await expect(page.getByText('Despesas').first()).toBeVisible()
   })
 
   test('export buttons appear after generating a report', async ({ page }) => {
-    await page.getByRole('button', { name: 'This Year' }).click()
-    await page.getByRole('button', { name: 'Generate Report' }).click()
+    await page.getByRole('button', { name: 'Este Ano' }).click()
+    await page.getByRole('button', { name: 'Gerar Relatório' }).click()
 
-    await expect(page.getByText('Report Preview')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByRole('button', { name: 'Export PDF' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible()
+    await expect(page.getByText('Pré-visualização do Relatório')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('button', { name: 'Exportar PDF' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Exportar CSV' })).toBeVisible()
   })
 
   test('validation: error shown when start >= end date', async ({ page }) => {
-    const startInput = page.getByLabel('Report start date')
-    const endInput = page.getByLabel('Report end date')
+    const startInput = page.getByLabel('Data de Início')
+    const endInput = page.getByLabel('Data de Fim')
 
     await startInput.fill('2026-06-01')
     await endInput.fill('2026-01-01') // end before start
 
-    await page.getByRole('button', { name: 'Generate Report' }).click()
+    await page.getByRole('button', { name: 'Gerar Relatório' }).click()
 
     await expect(page.getByRole('alert')).toBeVisible()
-    await expect(page.getByRole('alert')).toContainText(/start date must be before/i)
+    await expect(page.getByRole('alert')).toContainText(/data de início deve ser anterior/i)
   })
 })
 

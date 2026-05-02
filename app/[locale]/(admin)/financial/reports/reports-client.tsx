@@ -146,12 +146,12 @@ interface ReportsClientProps {
 }
 
 export function ReportsClient({ locale }: ReportsClientProps) {
-  const t = useTranslations('dashboard.reports');
-  const tSelector = useTranslations('dashboard.reports.selector');
-  const tTypes = useTranslations('dashboard.reports.types');
-  const tPreview = useTranslations('dashboard.reports.preview');
-  const tExport = useTranslations('dashboard.reports.export');
-  const tErrors = useTranslations('dashboard.reports.errors');
+  const t = useTranslations('financial.reports');
+  const tSelector = useTranslations('financial.reports.selector');
+  const tTypes = useTranslations('financial.reports.types');
+  const tPreview = useTranslations('financial.reports.preview');
+  const tExport = useTranslations('financial.reports.export');
+  const tErrors = useTranslations('financial.reports.errors');
 
   const [reportType, setReportType] = useState<ReportType>('balance-sheet');
   const [startDate, setStartDate] = useState<string>(thisYearRange().start);
@@ -319,7 +319,7 @@ export function ReportsClient({ locale }: ReportsClientProps) {
 // ---------------------------------------------------------------------------
 
 function BalanceSheetPreview({ data, locale }: { data: BalanceSheetData; locale: string }) {
-  const t = useTranslations('dashboard.reports.preview.balanceSheet');
+  const t = useTranslations('financial.reports.preview.balanceSheet');
   const tCategories = useTranslations('expenses.categories');
   const periodLabel = `${formatDate(data.startDate, locale)} – ${formatDate(data.endDate, locale)}`;
 
@@ -400,7 +400,7 @@ function ReportLineItem({ label, value, bold, large }: ReportLineItemProps) {
 // ---------------------------------------------------------------------------
 
 function PaymentListPreview({ data, locale }: { data: PaymentListItem[]; locale: string }) {
-  const t = useTranslations('dashboard.reports.preview.paymentList');
+  const t = useTranslations('financial.reports.preview.paymentList');
 
   if (data.length === 0) {
     return <p className="text-body-sm text-muted-foreground">{t('noData')}</p>;
@@ -451,7 +451,7 @@ function PaymentListPreview({ data, locale }: { data: PaymentListItem[]; locale:
 // ---------------------------------------------------------------------------
 
 function ExpenseListPreview({ data, locale }: { data: ExpenseListItem[]; locale: string }) {
-  const t = useTranslations('dashboard.reports.preview.expenseList');
+  const t = useTranslations('financial.reports.preview.expenseList');
   const tCategories = useTranslations('expenses.categories');
 
   function categoryLabel(cat: string): string {

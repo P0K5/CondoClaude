@@ -639,7 +639,7 @@ export function PaymentFormClient({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => router.back()}
+                onClick={() => router.push(`/${locale}/financial/payments`)}
                 disabled={isPending}
               >
                 Cancel

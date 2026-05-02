@@ -430,13 +430,13 @@ describe('PaymentFormClient', () => {
   });
 
   describe('cancel button', () => {
-    it('calls router.back() when cancel is clicked', () => {
+    it('navigates to the payments list when cancel is clicked', () => {
       render(<PaymentFormClient {...defaultProps} />);
 
       const cancelButton = screen.getByRole('button', { name: 'Cancel' });
       fireEvent.click(cancelButton);
 
-      expect(mockBack).toHaveBeenCalled();
+      expect(mockPush).toHaveBeenCalledWith('/pt/financial/payments');
     });
   });
 

@@ -116,6 +116,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
   const [toggleError, setToggleError] = useState<string | null>(null);
 
   const [confirmDeleteUser, setConfirmDeleteUser] = useState<UserWithUnits | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -232,6 +233,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
     setDeletePending(false);
     if (result.success) {
       setConfirmDeleteUser(null);
+      setDeleteConfirmText('');
       router.refresh();
     } else {
       setDeleteError(result.error);
@@ -518,9 +520,8 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
         </DialogContent>
       </Dialog>
 
-      {/* Deactivate / Activate Confirmation Dialog */}
       {/* Delete Confirmation Dialog */}
-      <Dialog open={!!confirmDeleteUser} onOpenChange={(open) => { if (!open) setConfirmDeleteUser(null); }}>
+      <Dialog open={!!confirmDeleteUser} onOpenChange={(open) => { if (!open) { setConfirmDeleteUser(null); setDeleteConfirmText(''); } }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t('deleteConfirm.title')}</DialogTitle>
@@ -529,11 +530,17 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
             </DialogDescription>
           </DialogHeader>
           {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
+          <Input
+            type="text"
+            placeholder={confirmDeleteUser?.name ?? confirmDeleteUser?.email ?? ''}
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+          />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDeleteUser(null)}>
+            <Button variant="outline" onClick={() => { setConfirmDeleteUser(null); setDeleteConfirmText(''); }}>
               {t('deleteConfirm.cancel')}
             </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deletePending}>
+            <Button variant="destructive" onClick={handleDelete} disabled={deletePending || deleteConfirmText !== (confirmDeleteUser?.name ?? confirmDeleteUser?.email ?? '')}>
               {t('deleteConfirm.confirm')}
             </Button>
           </DialogFooter>
