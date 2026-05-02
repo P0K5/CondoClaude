@@ -97,3 +97,13 @@ export {
   type UpdateTicketComment,
   type FilterTicketComment,
 } from './ticketComment';
+
+// BudgetCategory schemas and types
+export {
+  createBudgetCategorySchema,
+  updateBudgetCategorySchema,
+  reorderBudgetCategoriesSchema,
+  type CreateBudgetCategory,
+  type UpdateBudgetCategory,
+  type ReorderBudgetCategories,
+} from './budget-category';
