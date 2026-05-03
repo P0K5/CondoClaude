@@ -1304,6 +1304,76 @@
         "successDescription": "{quotas} quotas and {charges} charges created."
       }
     },
+    "categories": {
+      "stepTitle": "Planned Expenses",
+      "stepDescription": "Define expense categories to track spending against your budget",
+      "tableHeaders": {
+        "name": "Category Name",
+        "group": "Group",
+        "plannedAmount": "Planned Amount"
+      },
+      "addCategory": "+ Add Category",
+      "copyFrom": "Copy from {year}",
+      "copyFromButton": "Copy from",
+      "remove": "Remove",
+      "systemCategory": {
+        "name": "Others",
+        "badge": "system",
+        "tooltip": "System category — cannot be deleted or renamed"
+      },
+      "totals": {
+        "categoryTotal": "Category total",
+        "budgetTotal": "Budget total",
+        "difference": "Difference",
+        "runningTotal": "Total"
+      },
+      "banner": {
+        "noCategories": "No planned categories yet. All expenses will flow to Others.",
+        "mismatchWarning": "Category totals ({categoryTotal}) differ from budget total ({budgetTotal}). You can still proceed.",
+        "overBudget": "Total exceeds budget by {excess}. Reduce planned amounts before continuing.",
+        "fullyAllocated": "Budget fully allocated."
+      },
+      "skipGuidance": "You can skip this step and add categories later.",
+      "skipGuidanceDetail": "All expenses will be assigned to \"Others\" until categories are set.",
+      "emptyState": {
+        "title": "No expense categories yet",
+        "description": "Click '+ Add Category' to start planning."
+      },
+      "inlineEdit": {
+        "namePlaceholder": "Category name",
+        "groupPlaceholder": "Group (optional)",
+        "amountPlaceholder": "0.00",
+        "newGroup": "New group...",
+        "save": "Save",
+        "cancel": "Cancel"
+      },
+      "deleteConfirm": {
+        "prompt": "Delete {name}?",
+        "yes": "Yes",
+        "no": "No"
+      },
+      "copyDialog": {
+        "title": "Copy categories",
+        "description": "Copy {count} categories from {year}? This will replace your current categories.",
+        "confirm": "Copy",
+        "cancel": "Cancel"
+      },
+      "copySuccess": "{count} categories copied from {year}.",
+      "errors": {
+        "loadFailed": "Failed to load categories. Please try again.",
+        "saveFailed": "Failed to save category. Please try again.",
+        "deleteFailed": "Failed to delete category. Please try again.",
+        "reorderFailed": "Failed to reorder categories. Please try again.",
+        "copyFailed": "Failed to copy categories. Please try again."
+      },
+      "validation": {
+        "nameRequired": "Category name is required",
+        "nameTooLong": "Name must be at most 80 characters",
+        "nameDuplicate": "A category with this name already exists",
+        "amountRequired": "Planned amount is required",
+        "amountPositive": "Planned amount must be greater than 0"
+      }
+    },
     "wizard": {
       "title": "Create Annual Budget",
       "editTitle": "Edit Budget Draft",
@@ -1311,6 +1381,7 @@
       "steps": {
         "details": "Budget Details",
         "preview": "Distribution Preview",
+        "categories": "Planned Expenses",
         "review": "Review"
       },
       "next": "Next",

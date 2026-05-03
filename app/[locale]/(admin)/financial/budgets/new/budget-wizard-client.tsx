@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { DistributionMethod } from '@prisma/client';
@@ -23,6 +23,11 @@ import {
   updateBudgetDraftAction,
   calculateBudgetDistributionAction,
 } from '../actions';
+import {
+  createBudgetCategoryAction,
+  getPreviousBudgetsWithCategoriesAction,
+  getPreviousBudgetCategoriesForWizardAction,
+} from '../category-actions';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -51,13 +56,21 @@ interface StepErrors {
   [key: string]: string;
 }
 
+interface CategoryDraftItem {
+  draftId: string; // local-only, not a DB id
+  name: string;
+  group: string;
+  plannedAmount: string;
+}
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
 const DISTRIBUTION_METHODS: DistributionMethod[] = ['BY_PERMILAGE', 'EQUAL', 'CUSTOM'];
 
-const STEPS = ['details', 'preview', 'review'] as const;
+const CREATE_STEPS = ['details', 'preview', 'categories', 'review'] as const;
+const EDIT_STEPS = ['details', 'preview', 'review'] as const;
 
 const INSTALLMENT_OPTIONS = [1, 2, 3, 4, 6, 12];
 
@@ -78,16 +91,20 @@ function formatCurrency(amount: number): string {
 
 function StepIndicator({
   currentStep,
+  totalSteps,
   t,
 }: {
   currentStep: number;
+  totalSteps: number;
   t: ReturnType<typeof useTranslations>;
 }) {
-  const stepLabels = [
+  const allLabels = [
     t('steps.details'),
     t('steps.preview'),
+    t('steps.categories'),
     t('steps.review'),
   ];
+  const stepLabels: string[] = totalSteps === 4 ? allLabels : [allLabels[0]!, allLabels[1]!, allLabels[3]!];
 
   return (
     <div className="flex items-center justify-center py-6">
@@ -109,10 +126,10 @@ function StepIndicator({
                 )}
                 aria-label={t('stepIndicator', {
                   current: stepNumber,
-                  total: 3,
+                  total: stepLabels.length,
                   label,
                 })}
-                aria-current={isActive ? 'step' : undefined}
+                aria-current={isActive ? ('step' as const) : undefined}
               >
                 {isCompleted ? (
                   <svg
@@ -525,7 +542,322 @@ function StepDistributionPreview({
 }
 
 // ---------------------------------------------------------------------------
-// Step 3: Review & Save as Draft
+// Step 3: Planned Expenses (categories)
+// ---------------------------------------------------------------------------
+
+let _draftIdCounter = 0;
+function newDraftId() { return `draft-${++_draftIdCounter}`; }
+
+function StepPlannedExpenses({
+  categories,
+  budgetTotal,
+  condominiumId,
+  fiscalYear,
+  onCategoriesChange,
+  t,
+  tCat,
+}: {
+  categories: CategoryDraftItem[];
+  budgetTotal: number;
+  condominiumId: string;
+  fiscalYear: number;
+  onCategoriesChange: (cats: CategoryDraftItem[]) => void;
+  t: ReturnType<typeof useTranslations>;
+  tCat: ReturnType<typeof useTranslations>;
+}) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editGroup, setEditGroup] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [previousBudgets, setPreviousBudgets] = useState<Array<{ id: string; fiscalYear: number }> | null>(null);
+  const [isFetchingPrevious, setIsFetchingPrevious] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const hasFetchedRef = useRef(false);
+
+  // Fetch previous budgets with categories once on mount
+  const fetchPreviousBudgets = useCallback(async () => {
+    if (hasFetchedRef.current) return;
+    hasFetchedRef.current = true;
+    setIsFetchingPrevious(true);
+    try {
+      const result = await getPreviousBudgetsWithCategoriesAction(condominiumId, fiscalYear);
+      if (result.success) setPreviousBudgets(result.data.budgets);
+    } finally {
+      setIsFetchingPrevious(false);
+    }
+  }, [condominiumId, fiscalYear]);
+
+  // Trigger fetch on first render
+  useState(() => { fetchPreviousBudgets(); });
+
+  const categoryTotal = categories.reduce((sum, c) => sum + (parseFloat(c.plannedAmount) || 0), 0);
+  const diff = budgetTotal - categoryTotal;
+  const overBudget = categoryTotal > budgetTotal + 0.005;
+
+  // Unique groups already defined
+  const existingGroups = Array.from(new Set(categories.map((c) => c.group).filter(Boolean)));
+
+  function startAdd() {
+    const id = newDraftId();
+    onCategoriesChange([...categories, { draftId: id, name: '', group: '', plannedAmount: '' }]);
+    setEditingId(id);
+    setEditName('');
+    setEditGroup('');
+    setEditAmount('');
+    setEditError(null);
+  }
+
+  function startEdit(c: CategoryDraftItem) {
+    setEditingId(c.draftId);
+    setEditName(c.name);
+    setEditGroup(c.group);
+    setEditAmount(c.plannedAmount);
+    setEditError(null);
+  }
+
+  function saveEdit() {
+    if (!editName.trim()) {
+      setEditError(tCat('validation.nameRequired'));
+      return;
+    }
+    if (editName.trim().length > 80) {
+      setEditError(tCat('validation.nameTooLong'));
+      return;
+    }
+    const duplicate = categories.some(
+      (c) => c.draftId !== editingId && c.name.trim().toLowerCase() === editName.trim().toLowerCase(),
+    );
+    if (duplicate) {
+      setEditError(tCat('validation.nameDuplicate'));
+      return;
+    }
+    onCategoriesChange(
+      categories.map((c) =>
+        c.draftId === editingId
+          ? { ...c, name: editName.trim(), group: editGroup.trim(), plannedAmount: editAmount }
+          : c,
+      ),
+    );
+    setEditingId(null);
+    setEditError(null);
+  }
+
+  function cancelEdit() {
+    // Remove row if it was a new empty row
+    const target = categories.find((c) => c.draftId === editingId);
+    if (target && !target.name) {
+      onCategoriesChange(categories.filter((c) => c.draftId !== editingId));
+    }
+    setEditingId(null);
+    setEditError(null);
+  }
+
+  function removeCategory(draftId: string) {
+    onCategoriesChange(categories.filter((c) => c.draftId !== draftId));
+  }
+
+  async function handleCopyFrom(sourceBudgetId: string, year: number) {
+    setIsCopying(true);
+    setCopyError(null);
+    try {
+      const result = await getPreviousBudgetCategoriesForWizardAction(sourceBudgetId);
+      if (result.success) {
+        const copied = result.data.categories.map((c) => ({
+          draftId: newDraftId(),
+          name: c.name,
+          group: c.group ?? '',
+          plannedAmount: c.plannedAmount,
+        }));
+        onCategoriesChange(copied);
+      } else {
+        setCopyError(tCat('errors.copyFailed'));
+      }
+    } catch {
+      setCopyError(tCat('errors.copyFailed'));
+    } finally {
+      setIsCopying(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardContent className="p-6 space-y-4">
+        <div>
+          <p className="text-sm font-medium text-foreground">{tCat('stepDescription')}</p>
+          <p className="text-xs text-muted-foreground mt-1">{tCat('skipGuidance')}</p>
+        </div>
+
+        {/* Banner */}
+        {categories.length === 0 ? (
+          <div className="rounded-md bg-muted px-4 py-2 text-sm text-muted-foreground">
+            {tCat('banner.noCategories')}
+          </div>
+        ) : overBudget ? (
+          <div className="rounded-md bg-status-danger/10 border border-status-danger/30 px-4 py-2 text-sm text-status-danger">
+            {tCat('banner.overBudget', { excess: formatCurrency(Math.abs(diff)) })}
+          </div>
+        ) : Math.abs(diff) < 0.005 ? (
+          <div className="rounded-md bg-status-success/10 border border-status-success/30 px-4 py-2 text-sm text-status-success">
+            {tCat('banner.fullyAllocated')}
+          </div>
+        ) : (
+          <div className="rounded-md bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-700">
+            {tCat('banner.mismatchWarning', {
+              categoryTotal: formatCurrency(categoryTotal),
+              budgetTotal: formatCurrency(budgetTotal),
+            })}
+          </div>
+        )}
+
+        {/* Toolbar */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button type="button" size="sm" onClick={startAdd}>
+            {tCat('addCategory')}
+          </Button>
+          {!isFetchingPrevious && previousBudgets && previousBudgets.length > 0 && (
+            previousBudgets.map((b) => (
+              <Button
+                key={b.id}
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isCopying}
+                onClick={() => handleCopyFrom(b.id, b.fiscalYear)}
+              >
+                {tCat('copyFrom', { year: b.fiscalYear })}
+              </Button>
+            ))
+          )}
+        </div>
+
+        {copyError && (
+          <p className="text-sm text-status-danger">{copyError}</p>
+        )}
+
+        {/* Category table */}
+        {categories.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{tCat('tableHeaders.name')}</TableHead>
+                <TableHead>{tCat('tableHeaders.group')}</TableHead>
+                <TableHead className="text-right">{tCat('tableHeaders.plannedAmount')}</TableHead>
+                <TableHead className="w-24" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {categories.map((cat) =>
+                editingId === cat.draftId ? (
+                  <TableRow key={cat.draftId}>
+                    <TableCell>
+                      <Input
+                        autoFocus
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        placeholder={tCat('inlineEdit.namePlaceholder')}
+                        className="h-8 text-sm"
+                      />
+                      {editError && (
+                        <p className="text-xs text-status-danger mt-1">{editError}</p>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {existingGroups.length > 0 ? (
+                        <select
+                          value={editGroup}
+                          onChange={(e) => setEditGroup(e.target.value)}
+                          className="flex h-8 w-full rounded-md border border-input bg-background px-2 text-sm"
+                        >
+                          <option value="">{tCat('inlineEdit.groupPlaceholder')}</option>
+                          {existingGroups.map((g) => (
+                            <option key={g} value={g}>{g}</option>
+                          ))}
+                          <option value={editGroup && !existingGroups.includes(editGroup) ? editGroup : '__new__'}>
+                            {tCat('inlineEdit.newGroup')}
+                          </option>
+                        </select>
+                      ) : (
+                        <Input
+                          value={editGroup}
+                          onChange={(e) => setEditGroup(e.target.value)}
+                          placeholder={tCat('inlineEdit.groupPlaceholder')}
+                          className="h-8 text-sm"
+                        />
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="relative">
+                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">€</span>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={editAmount}
+                          onChange={(e) => setEditAmount(e.target.value)}
+                          placeholder={tCat('inlineEdit.amountPlaceholder')}
+                          className="h-8 text-sm pl-5 text-right"
+                        />
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-1">
+                        <Button type="button" size="sm" variant="ghost" onClick={saveEdit} className="h-7 px-2 text-xs">
+                          {tCat('inlineEdit.save')}
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-xs text-muted-foreground">
+                          {tCat('inlineEdit.cancel')}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  <TableRow key={cat.draftId} className="cursor-pointer hover:bg-muted/50" onClick={() => startEdit(cat)}>
+                    <TableCell className="font-medium text-sm">{cat.name || '—'}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{cat.group || '—'}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums text-sm">
+                      {cat.plannedAmount ? formatCurrency(parseFloat(cat.plannedAmount)) : '—'}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-status-danger hover:text-status-danger"
+                        onClick={(e) => { e.stopPropagation(); removeCategory(cat.draftId); }}
+                      >
+                        {t('actions.delete') ?? '×'}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ),
+              )}
+            </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell colSpan={2} className="font-semibold">
+                  {tCat('totals.categoryTotal')}
+                </TableCell>
+                <TableCell className="text-right font-semibold font-mono tabular-nums">
+                  {formatCurrency(categoryTotal)}
+                </TableCell>
+                <TableCell />
+              </TableRow>
+            </TableFooter>
+          </Table>
+        )}
+
+        <div className="text-xs text-muted-foreground">
+          {tCat('skipGuidanceDetail')}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Step 4: Review & Save as Draft
 // ---------------------------------------------------------------------------
 
 function StepReview({
@@ -664,12 +996,15 @@ export function BudgetWizardClient({
   existingBudget,
 }: BudgetWizardClientProps) {
   const t = useTranslations('budgets.wizard');
+  const tCat = useTranslations('budgets.categories');
   const router = useRouter();
 
   const currentYear = new Date().getFullYear();
   const isEditMode = existingBudget !== undefined;
+  const STEPS = isEditMode ? EDIT_STEPS : CREATE_STEPS;
 
   const [currentStep, setCurrentStep] = useState(0);
+  const [categoryDrafts, setCategoryDrafts] = useState<CategoryDraftItem[]>([]);
   const [formData, setFormData] = useState<WizardFormData>(() => {
     if (existingBudget) {
       return {
@@ -831,7 +1166,7 @@ export function BudgetWizardClient({
     } else {
       setCurrentStep((prev) => Math.min(prev + 1, STEPS.length - 1));
     }
-  }, [currentStep, validateStep1, formData, condominiumId, t]);
+  }, [currentStep, validateStep1, formData, condominiumId, t, STEPS.length]);
 
   const handleBack = useCallback(() => {
     setCurrentStep((prev) => Math.max(prev - 1, 0));
@@ -873,7 +1208,20 @@ export function BudgetWizardClient({
           ...sharedPayload,
         });
         if (result.success) {
-          router.push(`/${locale}/financial/budgets/${result.data.budgetId}`);
+          const budgetId = result.data.budgetId;
+          // Save planned expense categories (best-effort; budget is saved regardless)
+          const validCategories = categoryDrafts.filter((c) => c.name.trim());
+          for (let i = 0; i < validCategories.length; i++) {
+            const c = validCategories[i]!;
+            await createBudgetCategoryAction({
+              budgetId,
+              name: c.name.trim(),
+              group: c.group.trim() || undefined,
+              plannedAmount: parseFloat(c.plannedAmount) || 0,
+              sortOrder: i,
+            });
+          }
+          router.push(`/${locale}/financial/budgets/${budgetId}`);
         } else {
           setSubmitError(result.error);
         }
@@ -893,7 +1241,7 @@ export function BudgetWizardClient({
     <div className="flex flex-col h-full">
       <PageHeader title={isEditMode ? t('editTitle') : t('title')} />
 
-      <StepIndicator currentStep={currentStep} t={t} />
+      <StepIndicator currentStep={currentStep} totalSteps={STEPS.length} t={t} />
 
       {/* Step Content */}
       <div className="flex-1">
@@ -916,7 +1264,19 @@ export function BudgetWizardClient({
           />
         )}
 
-        {currentStep === 2 && (
+        {currentStep === 2 && !isEditMode && (
+          <StepPlannedExpenses
+            categories={categoryDrafts}
+            budgetTotal={parseFloat(formData.ordinaryAnnualAmount) || 0}
+            condominiumId={condominiumId}
+            fiscalYear={parseInt(formData.fiscalYear, 10) || new Date().getFullYear() + 1}
+            onCategoriesChange={setCategoryDrafts}
+            t={t}
+            tCat={tCat}
+          />
+        )}
+
+        {currentStep === STEPS.length - 1 && (
           <StepReview
             formData={formData}
             distribution={distribution}
