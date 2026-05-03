@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback, useTransition, type ChangeEvent } from 'react';
+import { useState, useRef, useCallback, useTransition, useEffect, type ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,8 +20,8 @@ import {
   Upload,
   AlertTriangle,
 } from 'lucide-react';
-import { createExpenseAction, updateExpenseAction } from '../actions';
-import type { SerializedExpense } from '../actions';
+import { createExpenseAction, updateExpenseAction, getActiveBudgetCategoriesAction } from '../actions';
+import type { SerializedExpense, BudgetCategoryOption } from '../actions';
 import { EXPENSE_CATEGORY_CONFIG } from '../expenses-client';
 
 // ---------------------------------------------------------------------------
@@ -92,6 +92,18 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
   );
   const [supplier, setSupplier] = useState(expense?.supplier ?? '');
   const [invoiceNumber, setInvoiceNumber] = useState(expense?.invoiceNumber ?? '');
+  const [budgetCategoryId, setBudgetCategoryId] = useState<string>(
+    expense?.budgetCategoryId ?? '',
+  );
+  const [budgetCategories, setBudgetCategories] = useState<BudgetCategoryOption[]>([]);
+
+  // Load budget categories for the selected date's fiscal year
+  useEffect(() => {
+    const fiscalYear = date ? new Date(date).getFullYear() : new Date().getFullYear();
+    getActiveBudgetCategoriesAction(fiscalYear).then((result) => {
+      if (result.success) setBudgetCategories(result.data);
+    });
+  }, [date]);
 
   // Attachment state
   const [newFiles, setNewFiles] = useState<UploadedFile[]>([]);
@@ -224,6 +236,7 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
     formData.set('date', date);
     if (supplier.trim()) formData.set('supplier', supplier.trim());
     if (invoiceNumber.trim()) formData.set('invoiceNumber', invoiceNumber.trim());
+    if (budgetCategoryId) formData.set('budgetCategoryId', budgetCategoryId);
     for (const f of newFiles) {
       formData.append('attachments', f.file);
     }
@@ -292,6 +305,32 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
                 </Select>
                 {errors['category'] && <p className="text-destructive text-sm">{errors['category']}</p>}
               </div>
+
+              {/* Budget Category (only when active budget categories exist) */}
+              {budgetCategories.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="budgetCategory">Budget Category</Label>
+                  <Select
+                    value={budgetCategoryId || 'none'}
+                    onValueChange={(v) => setBudgetCategoryId(v === 'none' ? '' : v)}
+                  >
+                    <SelectTrigger id="budgetCategory" aria-label="Budget category">
+                      <SelectValue placeholder="Auto-assign to Others" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Auto-assign to Others</SelectItem>
+                      {budgetCategories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.id}>
+                          {cat.group ? `${cat.group} / ${cat.name}` : cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Links this expense to your annual budget for tracking.
+                  </p>
+                </div>
+              )}
 
               {/* Description */}
               <div className="space-y-1.5">
