@@ -1327,6 +1327,76 @@
         "successDescription": "{quotas} quotas e {charges} cobranças criadas."
       }
     },
+    "categories": {
+      "stepTitle": "Despesas Planeadas",
+      "stepDescription": "Defina categorias de despesas para acompanhar os gastos face ao orçamento",
+      "tableHeaders": {
+        "name": "Nome da Categoria",
+        "group": "Grupo",
+        "plannedAmount": "Valor Planeado"
+      },
+      "addCategory": "+ Adicionar Categoria",
+      "copyFrom": "Copiar de {year}",
+      "copyFromButton": "Copiar de",
+      "remove": "Remover",
+      "systemCategory": {
+        "name": "Outros",
+        "badge": "sistema",
+        "tooltip": "Categoria de sistema — não pode ser eliminada nem renomeada"
+      },
+      "totals": {
+        "categoryTotal": "Total de categorias",
+        "budgetTotal": "Total do orçamento",
+        "difference": "Diferença",
+        "runningTotal": "Total"
+      },
+      "banner": {
+        "noCategories": "Sem categorias planeadas. Todas as despesas irão para Outros.",
+        "mismatchWarning": "O total das categorias ({categoryTotal}) difere do total do orçamento ({budgetTotal}). Pode continuar na mesma.",
+        "overBudget": "O total excede o orçamento em {excess}. Reduza os valores planeados antes de continuar.",
+        "fullyAllocated": "Orçamento totalmente alocado."
+      },
+      "skipGuidance": "Pode saltar este passo e adicionar categorias mais tarde.",
+      "skipGuidanceDetail": "Todas as despesas serão atribuídas a \"Outros\" até que as categorias sejam definidas.",
+      "emptyState": {
+        "title": "Sem categorias de despesas",
+        "description": "Clique em '+ Adicionar Categoria' para começar a planear."
+      },
+      "inlineEdit": {
+        "namePlaceholder": "Nome da categoria",
+        "groupPlaceholder": "Grupo (opcional)",
+        "amountPlaceholder": "0,00",
+        "newGroup": "Novo grupo...",
+        "save": "Guardar",
+        "cancel": "Cancelar"
+      },
+      "deleteConfirm": {
+        "prompt": "Eliminar {name}?",
+        "yes": "Sim",
+        "no": "Não"
+      },
+      "copyDialog": {
+        "title": "Copiar categorias",
+        "description": "Copiar {count} categorias de {year}? Isto irá substituir as categorias atuais.",
+        "confirm": "Copiar",
+        "cancel": "Cancelar"
+      },
+      "copySuccess": "{count} categorias copiadas de {year}.",
+      "errors": {
+        "loadFailed": "Falha ao carregar categorias. Tente novamente.",
+        "saveFailed": "Falha ao guardar categoria. Tente novamente.",
+        "deleteFailed": "Falha ao eliminar categoria. Tente novamente.",
+        "reorderFailed": "Falha ao reordenar categorias. Tente novamente.",
+        "copyFailed": "Falha ao copiar categorias. Tente novamente."
+      },
+      "validation": {
+        "nameRequired": "O nome da categoria é obrigatório",
+        "nameTooLong": "O nome não pode exceder 80 caracteres",
+        "nameDuplicate": "Já existe uma categoria com este nome",
+        "amountRequired": "O valor planeado é obrigatório",
+        "amountPositive": "O valor planeado deve ser maior que 0"
+      }
+    },
     "wizard": {
       "title": "Criar Orçamento Anual",
       "editTitle": "Editar Rascunho de Orçamento",
@@ -1334,6 +1404,7 @@
       "steps": {
         "details": "Detalhes do Orçamento",
         "preview": "Pré-visualização",
+        "categories": "Despesas Planeadas",
         "review": "Revisão"
       },
       "next": "Seguinte",
