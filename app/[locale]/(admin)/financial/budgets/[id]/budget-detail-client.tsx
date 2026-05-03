@@ -79,6 +79,41 @@ interface SuccessorBudget {
   status: 'DRAFT' | 'ACTIVE' | 'SUPERSEDED';
 }
 
+// ---------------------------------------------------------------------------
+// Execution monitoring types (serialised Decimal → string)
+// ---------------------------------------------------------------------------
+
+interface ExecutionCategory {
+  id: string;
+  name: string;
+  group: string | null;
+  isSystem: boolean;
+  plannedAmount: string;
+  actualSpent: string;
+  remaining: string;
+  percentUsed: number;
+}
+
+interface SerialisedExecution {
+  categories: ExecutionCategory[];
+  totals: { totalPlanned: string; totalSpent: string; totalRemaining: string; overallPercentUsed: number };
+}
+
+interface SerialisedIncome {
+  ordinary: { invoiced: string; collected: string; outstanding: string };
+  extraordinary: { invoiced: string; collected: string; outstanding: string };
+  reserveFund: { invoiced: string; collected: string; outstanding: string };
+  penalties: { charged: string; collected: string };
+  totalCollected: string;
+}
+
+interface SerialisedReserveFund {
+  openingBalance: string;
+  contributionsThisYear: string;
+  disbursements: string;
+  closingBalance: string;
+}
+
 interface BudgetDetailClientProps {
   budget: BudgetData;
   quotas: QuotaData[];
@@ -86,6 +121,9 @@ interface BudgetDetailClientProps {
   successorBudget: SuccessorBudget | null;
   locale: string;
   activeUnitCount: number;
+  executionData: SerialisedExecution | null;
+  incomeData: SerialisedIncome | null;
+  reserveFundData: SerialisedReserveFund | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -196,6 +234,9 @@ export function BudgetDetailClient({
   successorBudget,
   locale,
   activeUnitCount,
+  executionData,
+  incomeData,
+  reserveFundData,
 }: BudgetDetailClientProps) {
   const t = useTranslations('budgets');
   const tDetail = useTranslations('budgets.detail');
@@ -496,6 +537,16 @@ export function BudgetDetailClient({
         </Card>
       </div>
 
+      {/* Execution Monitoring — shown for ACTIVE budgets with categories only */}
+      {budget.status === 'ACTIVE' && executionData && executionData.categories.length > 0 && incomeData && reserveFundData && (
+        <ExecutionMonitoringSection
+          execution={executionData}
+          income={incomeData}
+          reserveFund={reserveFundData}
+          locale={locale}
+        />
+      )}
+
       {/* Delete Confirm Dialog */}
       <ConfirmDialog
         open={deleteOpen}
@@ -524,6 +575,225 @@ export function BudgetDetailClient({
         onConfirm={handleActivate}
         isLoading={activateLoading}
       />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Execution Monitoring Section
+// ---------------------------------------------------------------------------
+
+function progressBarColor(pct: number): string {
+  if (pct >= 90) return 'bg-red-500';
+  if (pct >= 75) return 'bg-amber-500';
+  return 'bg-green-500';
+}
+
+function formatEur(value: string | number): string {
+  return Number(value).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+}
+
+interface ExecutionMonitoringProps {
+  execution: SerialisedExecution;
+  income: SerialisedIncome;
+  reserveFund: SerialisedReserveFund;
+  locale: string;
+}
+
+function ExecutionMonitoringSection({ execution, income, reserveFund }: ExecutionMonitoringProps) {
+  const t = useTranslations('budgets.execution');
+
+  const netPosition =
+    Number(reserveFund.closingBalance) +
+    Number(income.totalCollected) -
+    Number(execution.totals.totalSpent);
+
+  // Group categories by group field; system categories go last
+  const groups = new Map<string, ExecutionCategory[]>();
+  for (const cat of execution.categories) {
+    const key = cat.isSystem ? '__system__' : (cat.group ?? '');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(cat);
+  }
+
+  return (
+    <div className="mt-6 space-y-6">
+      {/* ── Category Execution Table ────────────────────────────────────────── */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-heading-3">{t('categoryTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('category')}</TableHead>
+                  <TableHead className="text-right">{t('planned')}</TableHead>
+                  <TableHead className="text-right">{t('spent')}</TableHead>
+                  <TableHead className="text-right">{t('remaining')}</TableHead>
+                  <TableHead className="text-right">{t('percentUsed')}</TableHead>
+                  <TableHead className="min-w-28">{t('progress')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Array.from(groups.entries()).map(([groupKey, cats]) => (
+                  <>
+                    {groupKey !== '' && groupKey !== '__system__' && (
+                      <TableRow key={`grp-${groupKey}`} className="bg-muted/50">
+                        <TableCell colSpan={6} className="py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                          {groupKey}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {cats.map((cat) => {
+                      const variance = Number(cat.plannedAmount) - Number(cat.actualSpent);
+                      const showBar = !(cat.isSystem && Number(cat.plannedAmount) === 0);
+                      return (
+                        <TableRow key={cat.id} className={cat.isSystem ? 'bg-muted/30' : ''}>
+                          <TableCell className={cn('font-medium', cat.isSystem && 'text-muted-foreground italic')}>
+                            {cat.name}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">{formatEur(cat.plannedAmount)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{formatEur(cat.actualSpent)}</TableCell>
+                          <TableCell className={cn('text-right tabular-nums', variance < 0 && 'text-destructive')}>
+                            {formatEur(String(variance))}
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground tabular-nums">
+                            {showBar ? `${cat.percentUsed.toFixed(1)}%` : '—'}
+                          </TableCell>
+                          <TableCell>
+                            {showBar && (
+                              <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                                <div
+                                  className={cn('h-full rounded-full transition-all', progressBarColor(cat.percentUsed))}
+                                  style={{ width: `${Math.min(cat.percentUsed, 100)}%` }}
+                                  role="progressbar"
+                                  aria-valuenow={cat.percentUsed}
+                                  aria-valuemin={0}
+                                  aria-valuemax={100}
+                                />
+                              </div>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </>
+                ))}
+                <TableRow className="border-t-2 font-semibold">
+                  <TableCell>{t('total')}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatEur(execution.totals.totalPlanned)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatEur(execution.totals.totalSpent)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatEur(execution.totals.totalRemaining)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{execution.totals.overallPercentUsed.toFixed(1)}%</TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* ── Income + Reserve Fund (2-col desktop, 1-col mobile) ─────────────── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Income Summary */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-heading-3">{t('incomeTitle')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('source')}</TableHead>
+                  <TableHead className="text-right">{t('invoiced')}</TableHead>
+                  <TableHead className="text-right">{t('collected')}</TableHead>
+                  <TableHead className="text-right">{t('outstanding')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {[
+                  { label: t('ordinary'), ...income.ordinary },
+                  { label: t('extraordinary'), ...income.extraordinary },
+                  { label: t('reserveFundLabel'), ...income.reserveFund },
+                ].map((row) => (
+                  <TableRow key={row.label}>
+                    <TableCell>{row.label}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatEur(row.invoiced)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatEur(row.collected)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatEur(row.outstanding)}</TableCell>
+                  </TableRow>
+                ))}
+                <TableRow>
+                  <TableCell>{t('penalties')}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatEur(income.penalties.charged)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatEur(income.penalties.collected)}</TableCell>
+                  <TableCell className="text-right text-muted-foreground">—</TableCell>
+                </TableRow>
+                <TableRow className="border-t-2 font-semibold">
+                  <TableCell>{t('totalCollected')}</TableCell>
+                  <TableCell />
+                  <TableCell className="text-right tabular-nums">{formatEur(income.totalCollected)}</TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {/* Reserve Fund */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-heading-3">{t('reserveFundTitle')}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm tabular-nums">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t('openingBalance')}</span>
+              <span>{formatEur(reserveFund.openingBalance)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t('contributions')}</span>
+              <span>{formatEur(reserveFund.contributionsThisYear)}</span>
+            </div>
+            <div className="flex justify-between text-muted-foreground">
+              <span>{t('disbursements')}</span>
+              <span>{formatEur(reserveFund.disbursements)}</span>
+            </div>
+            <div className="flex justify-between border-t pt-2 font-semibold">
+              <span>{t('closingBalance')}</span>
+              <span>{formatEur(reserveFund.closingBalance)}</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── Overall Execution Summary ────────────────────────────────────────── */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-heading-3">{t('summaryTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm tabular-nums">
+          <div>
+            <p className="text-muted-foreground text-xs">{t('totalPlanned')}</p>
+            <p className="font-semibold text-base">{formatEur(execution.totals.totalPlanned)}</p>
+          </div>
+          <div>
+            <p className="text-muted-foreground text-xs">{t('totalSpent')}</p>
+            <p className="font-semibold text-base">{formatEur(execution.totals.totalSpent)}</p>
+          </div>
+          <div>
+            <p className="text-muted-foreground text-xs">{t('totalCollected')}</p>
+            <p className="font-semibold text-base">{formatEur(income.totalCollected)}</p>
+          </div>
+          <div>
+            <p className="text-muted-foreground text-xs">{t('netPosition')}</p>
+            <p className={cn('font-semibold text-base', netPosition < 0 && 'text-destructive')}>
+              {formatEur(String(netPosition))}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
