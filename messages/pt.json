@@ -343,12 +343,14 @@
         "thisYear": "Este Ano",
         "lastYear": "Ano Passado",
         "generate": "Gerar Relatório",
-        "generating": "A gerar…"
+        "generating": "A gerar…",
+        "fiscalYear": "Ano Fiscal"
       },
       "types": {
         "balanceSheet": "Balanço Financeiro",
         "paymentList": "Lista de Pagamentos",
-        "expenseList": "Lista de Despesas"
+        "expenseList": "Lista de Despesas",
+        "budgetExecution": "Execução Orçamental"
       },
       "preview": {
         "title": "Pré-visualização do Relatório",
@@ -385,6 +387,34 @@
           "description": "Descrição",
           "amount": "Valor",
           "noData": "Sem despesas neste período."
+        },
+        "budgetExecution": {
+          "noCategories": "Nenhuma categoria orçamental definida para este ano fiscal.",
+          "categoryTitle": "Categorias de Despesa",
+          "category": "Categoria",
+          "planned": "Planeado",
+          "actual": "Real",
+          "variance": "Variação",
+          "percentUsed": "% Utilizado",
+          "progress": "Progresso",
+          "total": "Total",
+          "incomeTitle": "Resumo de Receitas",
+          "source": "Fonte",
+          "invoiced": "Faturado",
+          "collected": "Cobrado",
+          "outstanding": "Em Dívida",
+          "ordinary": "Quotas Ordinárias",
+          "extraordinary": "Quotas Extraordinárias",
+          "reserveFund": "Fundo de Reserva",
+          "penalties": "Penalidades",
+          "totalCollected": "Total Cobrado",
+          "reserveFundTitle": "Fundo de Reserva",
+          "openingBalance": "Saldo Inicial",
+          "contributions": "Contribuições do Ano",
+          "closingBalance": "Saldo Final",
+          "summaryTitle": "Posição Líquida",
+          "totalSpent": "Total de Despesas",
+          "netPosition": "Posição Líquida"
         }
       },
       "export": {
@@ -787,8 +817,8 @@
     "kind": {
       "BUDGET": "Orçamento",
       "RESERVE_FUND": "Fundo de Reserva",
-      "EXTRAORDINARY": "Extraordinária",
-      "PENALTY": "Penalização",
+      "EXTRAORDINARY": "Extraordinário",
+      "PENALTY": "Penalidade",
       "ADJUSTMENT": "Ajuste"
     },
     "types": {
@@ -1019,13 +1049,6 @@
           "warning": "Isto criará {n} prestação(ões) × {m} cobrança(s) para frações ativas."
         }
       }
-    },
-    "kind": {
-      "BUDGET": "Orçamento",
-      "RESERVE_FUND": "Fundo de Reserva",
-      "EXTRAORDINARY": "Extraordinário",
-      "PENALTY": "Penalidade",
-      "ADJUSTMENT": "Ajuste"
     }
   },
   "payments": {

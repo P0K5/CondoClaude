@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label';
 // Types
 // ---------------------------------------------------------------------------
 
-type ReportType = 'balance-sheet' | 'payment-list' | 'expense-list';
+type ReportType = 'balance-sheet' | 'payment-list' | 'expense-list' | 'budget-execution';
 
 interface BalanceSheetData {
   revenue: {
@@ -57,10 +57,43 @@ interface ExpenseListItem {
   amount: string;
 }
 
+interface BudgetExecutionCategoryItem {
+  id: string;
+  name: string;
+  group: string | null;
+  isSystem: boolean;
+  plannedAmount: string;
+  actualSpent: string;
+  remaining: string;
+  percentUsed: number;
+}
+
+interface BudgetExecutionData {
+  fiscalYear: number;
+  execution: {
+    categories: BudgetExecutionCategoryItem[];
+    totals: { totalPlanned: string; totalSpent: string; totalRemaining: string; overallPercentUsed: number };
+  };
+  income: {
+    ordinary: { invoiced: string; collected: string; outstanding: string };
+    extraordinary: { invoiced: string; collected: string; outstanding: string };
+    reserveFund: { invoiced: string; collected: string; outstanding: string };
+    penalties: { charged: string; collected: string };
+    totalCollected: string;
+  };
+  reserveFund: {
+    openingBalance: string;
+    contributionsThisYear: string;
+    disbursements: string;
+    closingBalance: string;
+  };
+}
+
 type ReportData =
   | { type: 'balance-sheet'; data: BalanceSheetData }
   | { type: 'payment-list'; data: PaymentListItem[] }
-  | { type: 'expense-list'; data: ExpenseListItem[] };
+  | { type: 'expense-list'; data: ExpenseListItem[] }
+  | { type: 'budget-execution'; data: BudgetExecutionData };
 
 // ---------------------------------------------------------------------------
 // Locale-aware formatters
@@ -156,6 +189,7 @@ export function ReportsClient({ locale }: ReportsClientProps) {
   const [reportType, setReportType] = useState<ReportType>('balance-sheet');
   const [startDate, setStartDate] = useState<string>(thisYearRange().start);
   const [endDate, setEndDate] = useState<string>(thisYearRange().end);
+  const [fiscalYear, setFiscalYear] = useState<string>(String(new Date().getFullYear()));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reportData, setReportData] = useState<ReportData | null>(null);
@@ -166,13 +200,20 @@ export function ReportsClient({ locale }: ReportsClientProps) {
   }
 
   async function handleGenerate() {
-    if (!startDate || !endDate) {
-      setError(tErrors('selectDates'));
-      return;
-    }
-    if (startDate >= endDate) {
-      setError(tErrors('startBeforeEnd'));
-      return;
+    if (reportType === 'budget-execution') {
+      if (!fiscalYear || isNaN(parseInt(fiscalYear, 10))) {
+        setError(tErrors('selectDates'));
+        return;
+      }
+    } else {
+      if (!startDate || !endDate) {
+        setError(tErrors('selectDates'));
+        return;
+      }
+      if (startDate >= endDate) {
+        setError(tErrors('startBeforeEnd'));
+        return;
+      }
     }
 
     setLoading(true);
@@ -180,7 +221,9 @@ export function ReportsClient({ locale }: ReportsClientProps) {
     setReportData(null);
 
     try {
-      const url = `/api/reports/balance?type=${reportType}&startDate=${startDate}&endDate=${endDate}&format=json`;
+      const url = reportType === 'budget-execution'
+        ? `/api/reports/balance?type=budget-execution&fiscalYear=${fiscalYear}&format=json`
+        : `/api/reports/balance?type=${reportType}&startDate=${startDate}&endDate=${endDate}&format=json`;
       const res = await fetch(url);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -192,8 +235,10 @@ export function ReportsClient({ locale }: ReportsClientProps) {
         setReportData({ type: 'balance-sheet', data: json as BalanceSheetData });
       } else if (reportType === 'payment-list') {
         setReportData({ type: 'payment-list', data: json as PaymentListItem[] });
-      } else {
+      } else if (reportType === 'expense-list') {
         setReportData({ type: 'expense-list', data: json as ExpenseListItem[] });
+      } else {
+        setReportData({ type: 'budget-execution', data: json as BudgetExecutionData });
       }
     } catch (err) {
       setError((err as Error).message ?? tErrors('fetchFailed'));
@@ -203,7 +248,9 @@ export function ReportsClient({ locale }: ReportsClientProps) {
   }
 
   function handleExport(format: 'pdf' | 'csv') {
-    const url = `/api/reports/balance?type=${reportType}&startDate=${startDate}&endDate=${endDate}&format=${format}`;
+    const url = reportType === 'budget-execution'
+      ? `/api/reports/balance?type=budget-execution&fiscalYear=${fiscalYear}&format=${format}`
+      : `/api/reports/balance?type=${reportType}&startDate=${startDate}&endDate=${endDate}&format=${format}`;
     window.open(url, '_blank');
   }
 
@@ -227,50 +274,70 @@ export function ReportsClient({ locale }: ReportsClientProps) {
                 <SelectItem value="balance-sheet">{tTypes('balanceSheet')}</SelectItem>
                 <SelectItem value="payment-list">{tTypes('paymentList')}</SelectItem>
                 <SelectItem value="expense-list">{tTypes('expenseList')}</SelectItem>
+                <SelectItem value="budget-execution">{tTypes('budgetExecution')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="start-date">{tSelector('startDate')}</Label>
-            <Input
-              id="start-date"
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              aria-label={tSelector('startDate')}
-            />
-          </div>
+          {reportType === 'budget-execution' ? (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="fiscal-year">{tSelector('fiscalYear')}</Label>
+              <Input
+                id="fiscal-year"
+                type="number"
+                min={2020}
+                max={2099}
+                value={fiscalYear}
+                onChange={(e) => setFiscalYear(e.target.value)}
+                aria-label={tSelector('fiscalYear')}
+              />
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="start-date">{tSelector('startDate')}</Label>
+                <Input
+                  id="start-date"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  aria-label={tSelector('startDate')}
+                />
+              </div>
 
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="end-date">{tSelector('endDate')}</Label>
-            <Input
-              id="end-date"
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              aria-label={tSelector('endDate')}
-            />
-          </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="end-date">{tSelector('endDate')}</Label>
+                <Input
+                  id="end-date"
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  aria-label={tSelector('endDate')}
+                />
+              </div>
+            </>
+          )}
         </div>
 
-        <div className="flex flex-wrap gap-2 mb-4">
-          <span className="text-body-sm text-muted-foreground self-center">
-            {tSelector('quickPeriod')}
-          </span>
-          <Button variant="outline" size="sm" onClick={() => applyRange(thisMonthRange())} type="button">
-            {tSelector('thisMonth')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => applyRange(thisQuarterRange())} type="button">
-            {tSelector('thisQuarter')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => applyRange(thisYearRange())} type="button">
-            {tSelector('thisYear')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => applyRange(lastYearRange())} type="button">
-            {tSelector('lastYear')}
-          </Button>
-        </div>
+        {reportType !== 'budget-execution' && (
+          <div className="flex flex-wrap gap-2 mb-4">
+            <span className="text-body-sm text-muted-foreground self-center">
+              {tSelector('quickPeriod')}
+            </span>
+            <Button variant="outline" size="sm" onClick={() => applyRange(thisMonthRange())} type="button">
+              {tSelector('thisMonth')}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => applyRange(thisQuarterRange())} type="button">
+              {tSelector('thisQuarter')}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => applyRange(thisYearRange())} type="button">
+              {tSelector('thisYear')}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => applyRange(lastYearRange())} type="button">
+              {tSelector('lastYear')}
+            </Button>
+          </div>
+        )}
 
         <Button onClick={handleGenerate} disabled={loading}>
           {loading ? tSelector('generating') : tSelector('generate')}
@@ -298,6 +365,10 @@ export function ReportsClient({ locale }: ReportsClientProps) {
 
           {reportData.type === 'expense-list' && (
             <ExpenseListPreview data={reportData.data} locale={locale} />
+          )}
+
+          {reportData.type === 'budget-execution' && (
+            <BudgetExecutionPreview data={reportData.data} locale={locale} />
           )}
 
           <div className="flex gap-3 mt-6 pt-4 border-t border-border">
@@ -492,6 +563,185 @@ function ExpenseListPreview({ data, locale }: { data: ExpenseListItem[]; locale:
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Budget Execution Preview
+// ---------------------------------------------------------------------------
+
+function BudgetExecutionPreview({ data, locale }: { data: BudgetExecutionData; locale: string }) {
+  const t = useTranslations('financial.reports.preview.budgetExecution');
+
+  const cats = data.execution.categories;
+  const inc = data.income;
+  const rf = data.reserveFund;
+
+  const netPosition = Number(rf.closingBalance) + Number(inc.totalCollected) - Number(data.execution.totals.totalSpent);
+
+  function progressColor(pct: number): string {
+    if (pct >= 90) return 'bg-red-500';
+    if (pct >= 75) return 'bg-amber-500';
+    return 'bg-green-500';
+  }
+
+  if (cats.length === 0) {
+    return <p className="text-body-sm text-muted-foreground">{t('noCategories')}</p>;
+  }
+
+  // Group categories
+  const groups = new Map<string, typeof cats>();
+  for (const cat of cats) {
+    const key = cat.isSystem ? '__system__' : (cat.group ?? '');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(cat);
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Category Execution Table */}
+      <div>
+        <p className="text-body font-semibold mb-3">{t('categoryTitle')}</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" role="table">
+            <thead>
+              <tr className="border-b border-border text-left text-muted-foreground">
+                <th className="py-2 pr-3 font-semibold" scope="col">{t('category')}</th>
+                <th className="py-2 pr-3 font-semibold text-right" scope="col">{t('planned')}</th>
+                <th className="py-2 pr-3 font-semibold text-right" scope="col">{t('actual')}</th>
+                <th className="py-2 pr-3 font-semibold text-right" scope="col">{t('variance')}</th>
+                <th className="py-2 pr-3 font-semibold text-right" scope="col">{t('percentUsed')}</th>
+                <th className="py-2 font-semibold" scope="col">{t('progress')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from(groups.entries()).map(([groupKey, groupCats]) => (
+                <>
+                  {groupKey !== '' && groupKey !== '__system__' && (
+                    <tr key={`grp-${groupKey}`} className="bg-muted/50">
+                      <td colSpan={6} className="py-1.5 px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                        {groupKey}
+                      </td>
+                    </tr>
+                  )}
+                  {groupCats.map((cat) => {
+                    const variance = Number(cat.plannedAmount) - Number(cat.actualSpent);
+                    const showBar = !(cat.isSystem && Number(cat.plannedAmount) === 0);
+                    return (
+                      <tr key={cat.id} className={cat.isSystem ? 'bg-muted/30' : 'border-b border-border last:border-0'}>
+                        <td className={`py-2 pr-3 ${cat.isSystem ? 'text-muted-foreground italic' : ''}`}>
+                          {cat.name}
+                        </td>
+                        <td className="py-2 pr-3 text-right" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {formatEur(cat.plannedAmount, locale)}
+                        </td>
+                        <td className="py-2 pr-3 text-right" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {formatEur(cat.actualSpent, locale)}
+                        </td>
+                        <td className={`py-2 pr-3 text-right ${variance < 0 ? 'text-destructive' : ''}`} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {formatEur(String(variance), locale)}
+                        </td>
+                        <td className="py-2 pr-3 text-right text-muted-foreground">
+                          {showBar ? `${cat.percentUsed.toFixed(1)}%` : '—'}
+                        </td>
+                        <td className="py-2 min-w-24">
+                          {showBar && (
+                            <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${progressColor(cat.percentUsed)}`}
+                                style={{ width: `${Math.min(cat.percentUsed, 100)}%` }}
+                                role="progressbar"
+                                aria-valuenow={cat.percentUsed}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                              />
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </>
+              ))}
+              {/* Totals row */}
+              <tr className="border-t-2 border-foreground font-semibold">
+                <td className="py-2 pr-3">{t('total')}</td>
+                <td className="py-2 pr-3 text-right">{formatEur(data.execution.totals.totalPlanned, locale)}</td>
+                <td className="py-2 pr-3 text-right">{formatEur(data.execution.totals.totalSpent, locale)}</td>
+                <td className="py-2 pr-3 text-right">{formatEur(data.execution.totals.totalRemaining, locale)}</td>
+                <td className="py-2 pr-3 text-right">{data.execution.totals.overallPercentUsed.toFixed(1)}%</td>
+                <td className="py-2"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Income Summary */}
+      <div>
+        <p className="text-body font-semibold mb-3">{t('incomeTitle')}</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" role="table">
+            <thead>
+              <tr className="border-b border-border text-left text-muted-foreground">
+                <th className="py-2 pr-3 font-semibold" scope="col">{t('source')}</th>
+                <th className="py-2 pr-3 font-semibold text-right" scope="col">{t('invoiced')}</th>
+                <th className="py-2 pr-3 font-semibold text-right" scope="col">{t('collected')}</th>
+                <th className="py-2 font-semibold text-right" scope="col">{t('outstanding')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                { source: t('ordinary'), ...inc.ordinary },
+                { source: t('extraordinary'), ...inc.extraordinary },
+                { source: t('reserveFund'), invoiced: inc.reserveFund.invoiced, collected: inc.reserveFund.collected, outstanding: inc.reserveFund.outstanding },
+                { source: t('penalties'), invoiced: inc.penalties.charged, collected: inc.penalties.collected, outstanding: '0' },
+              ].map((row) => (
+                <tr key={row.source} className="border-b border-border last:border-0">
+                  <td className="py-2 pr-3">{row.source}</td>
+                  <td className="py-2 pr-3 text-right" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatEur(row.invoiced, locale)}</td>
+                  <td className="py-2 pr-3 text-right" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatEur(row.collected, locale)}</td>
+                  <td className="py-2 text-right" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {row.source === t('penalties') ? '—' : formatEur(row.outstanding, locale)}
+                  </td>
+                </tr>
+              ))}
+              <tr className="border-t-2 border-foreground font-semibold">
+                <td className="py-2 pr-3">{t('totalCollected')}</td>
+                <td className="py-2 pr-3"></td>
+                <td className="py-2 pr-3 text-right">{formatEur(inc.totalCollected, locale)}</td>
+                <td className="py-2"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Reserve Fund + Net Position */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="rounded-lg border border-border p-4">
+          <p className="text-body-sm font-semibold mb-3">{t('reserveFundTitle')}</p>
+          <div className="space-y-1 text-sm font-mono" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <ReportLineItem label={t('openingBalance')} value={formatEur(rf.openingBalance, locale)} />
+            <ReportLineItem label={t('contributions')} value={formatEur(rf.contributionsThisYear, locale)} />
+            <div className="border-t border-border pt-1 mt-1">
+              <ReportLineItem label={t('closingBalance')} value={formatEur(rf.closingBalance, locale)} bold />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border p-4">
+          <p className="text-body-sm font-semibold mb-3">{t('summaryTitle')}</p>
+          <div className="space-y-1 text-sm font-mono" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <ReportLineItem label={t('totalCollected')} value={formatEur(inc.totalCollected, locale)} />
+            <ReportLineItem label={t('totalSpent')} value={formatEur(data.execution.totals.totalSpent, locale)} />
+            <div className="border-t-2 border-foreground pt-1 mt-1">
+              <ReportLineItem label={t('netPosition')} value={formatEur(String(netPosition), locale)} bold large />
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

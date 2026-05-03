@@ -343,12 +343,14 @@
         "thisYear": "This Year",
         "lastYear": "Last Year",
         "generate": "Generate Report",
-        "generating": "Generating…"
+        "generating": "Generating…",
+        "fiscalYear": "Fiscal Year"
       },
       "types": {
         "balanceSheet": "Balance Sheet",
         "paymentList": "Payment List",
-        "expenseList": "Expense List"
+        "expenseList": "Expense List",
+        "budgetExecution": "Budget Execution"
       },
       "preview": {
         "title": "Report Preview",
@@ -385,6 +387,34 @@
           "description": "Description",
           "amount": "Amount",
           "noData": "No expenses found in this period."
+        },
+        "budgetExecution": {
+          "noCategories": "No budget categories defined for this fiscal year.",
+          "categoryTitle": "Expense Categories",
+          "category": "Category",
+          "planned": "Planned",
+          "actual": "Actual",
+          "variance": "Variance",
+          "percentUsed": "% Used",
+          "progress": "Progress",
+          "total": "Total",
+          "incomeTitle": "Income Summary",
+          "source": "Source",
+          "invoiced": "Invoiced",
+          "collected": "Collected",
+          "outstanding": "Outstanding",
+          "ordinary": "Ordinary Quotas",
+          "extraordinary": "Extraordinary Fees",
+          "reserveFund": "Reserve Fund",
+          "penalties": "Penalties",
+          "totalCollected": "Total Collected",
+          "reserveFundTitle": "Reserve Fund",
+          "openingBalance": "Opening Balance",
+          "contributions": "Contributions This Year",
+          "closingBalance": "Closing Balance",
+          "summaryTitle": "Net Position",
+          "totalSpent": "Total Expenses",
+          "netPosition": "Net Position"
         }
       },
       "export": {
@@ -1019,13 +1049,6 @@
           "warning": "This will create {n} installment(s) × {m} charge(s) for active units."
         }
       }
-    },
-    "kind": {
-      "BUDGET": "Budget",
-      "RESERVE_FUND": "Reserve Fund",
-      "EXTRAORDINARY": "Extraordinary",
-      "PENALTY": "Penalty",
-      "ADJUSTMENT": "Adjustment"
     }
   },
   "payments": {

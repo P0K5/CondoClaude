@@ -30,9 +30,14 @@ import {
   getBalanceSheet,
   getPaymentList,
   getExpenseList,
+  getBudgetExecutionReport,
 } from '@/services/reports.service';
 import { BalanceSheetPDF } from '@/components/pdf/balance-sheet-template';
 import type { BalanceSheetPDFProps } from '@/components/pdf/balance-sheet-template';
+import {
+  BudgetExecutionPDF,
+  type BudgetExecutionPDFProps,
+} from '@/components/pdf/budget-execution-template';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { renderToStream } = require('@react-pdf/renderer') as {
   renderToStream: (doc: unknown) => Promise<NodeJS.ReadableStream>;
@@ -43,7 +48,7 @@ import React from 'react';
 // Helpers
 // ---------------------------------------------------------------------------
 
-const REPORT_TYPES = ['balance-sheet', 'payment-list', 'expense-list'] as const;
+const REPORT_TYPES = ['balance-sheet', 'payment-list', 'expense-list', 'budget-execution'] as const;
 type ReportType = (typeof REPORT_TYPES)[number];
 
 /**
@@ -140,6 +145,7 @@ export async function GET(request: Request) {
   const type = searchParams.get('type') as ReportType | null;
   const startDateStr = searchParams.get('startDate');
   const endDateStr = searchParams.get('endDate');
+  const fiscalYearStr = searchParams.get('fiscalYear');
   const format = searchParams.get('format') ?? 'json';
 
   // 3. Validate params
@@ -152,13 +158,6 @@ export async function GET(request: Request) {
     );
   }
 
-  if (!startDateStr || !endDateStr) {
-    return new Response(
-      JSON.stringify({ error: 'startDate and endDate are required' }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
   if (!['json', 'pdf', 'csv'].includes(format)) {
     return new Response(
       JSON.stringify({ error: 'format must be json, pdf, or csv' }),
@@ -166,21 +165,40 @@ export async function GET(request: Request) {
     );
   }
 
-  const startDate = new Date(startDateStr);
-  const endDate = new Date(endDateStr);
-
-  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-    return new Response(
-      JSON.stringify({ error: 'Invalid date format. Use ISO 8601 (YYYY-MM-DD)' }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } },
-    );
+  // budget-execution uses fiscalYear; other types use startDate/endDate
+  if (type === 'budget-execution') {
+    if (!fiscalYearStr || isNaN(parseInt(fiscalYearStr, 10))) {
+      return new Response(
+        JSON.stringify({ error: 'fiscalYear (YYYY) is required for budget-execution reports' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+  } else {
+    if (!startDateStr || !endDateStr) {
+      return new Response(
+        JSON.stringify({ error: 'startDate and endDate are required' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
   }
 
-  if (startDate >= endDate) {
-    return new Response(
-      JSON.stringify({ error: 'startDate must be before endDate' }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } },
-    );
+  const startDate = startDateStr ? new Date(startDateStr) : new Date();
+  const endDate = endDateStr ? new Date(endDateStr) : new Date();
+
+  if (type !== 'budget-execution') {
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid date format. Use ISO 8601 (YYYY-MM-DD)' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+
+    if (startDate >= endDate) {
+      return new Response(
+        JSON.stringify({ error: 'startDate must be before endDate' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
   }
 
   // 4. Fetch data and return response based on type + format
@@ -417,6 +435,173 @@ export async function GET(request: Request) {
           JSON.stringify({ error: 'PDF export for expense-list not yet implemented' }),
           { status: 501, headers: { 'Content-Type': 'application/json' } },
         );
+      }
+    }
+
+    if (type === 'budget-execution') {
+      const fiscalYear = parseInt(fiscalYearStr!, 10);
+      const data = await getBudgetExecutionReport(prisma, condominiumId, fiscalYear);
+
+      const fa = (v: { toString(): string }) => formatAmount(v);
+      const variance = (p: string, a: string) =>
+        formatAmount({ toString: () => (Number(p) - Number(a)).toString() });
+
+      if (format === 'json') {
+        return new Response(
+          JSON.stringify({
+            fiscalYear,
+            execution: {
+              categories: data.execution.categories.map((c) => ({
+                id: c.id,
+                name: c.name,
+                group: c.group,
+                isSystem: c.isSystem,
+                plannedAmount: c.plannedAmount.toString(),
+                actualSpent: c.actualSpent.toString(),
+                remaining: c.remaining.toString(),
+                percentUsed: c.percentUsed,
+              })),
+              totals: {
+                totalPlanned: data.execution.totals.totalPlanned.toString(),
+                totalSpent: data.execution.totals.totalSpent.toString(),
+                totalRemaining: data.execution.totals.totalRemaining.toString(),
+                overallPercentUsed: data.execution.totals.overallPercentUsed,
+              },
+            },
+            income: {
+              ordinary: {
+                invoiced: data.income.ordinary.invoiced.toString(),
+                collected: data.income.ordinary.collected.toString(),
+                outstanding: data.income.ordinary.outstanding.toString(),
+              },
+              extraordinary: {
+                invoiced: data.income.extraordinary.invoiced.toString(),
+                collected: data.income.extraordinary.collected.toString(),
+                outstanding: data.income.extraordinary.outstanding.toString(),
+              },
+              reserveFund: {
+                invoiced: data.income.reserveFund.invoiced.toString(),
+                collected: data.income.reserveFund.collected.toString(),
+                outstanding: data.income.reserveFund.outstanding.toString(),
+              },
+              penalties: {
+                charged: data.income.penalties.charged.toString(),
+                collected: data.income.penalties.collected.toString(),
+              },
+              totalCollected: data.income.totalCollected.toString(),
+            },
+            reserveFund: {
+              openingBalance: data.reserveFund.openingBalance.toString(),
+              contributionsThisYear: data.reserveFund.contributionsThisYear.toString(),
+              disbursements: data.reserveFund.disbursements.toString(),
+              closingBalance: data.reserveFund.closingBalance.toString(),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      if (format === 'pdf') {
+        const condo = await prisma.condominium.findUnique({
+          where: { id: condominiumId },
+          select: { name: true, address: true, nif: true },
+        });
+
+        const inc = data.income;
+        const rf = data.reserveFund;
+        const ex = data.execution;
+
+        const totalPlanned = fa(ex.totals.totalPlanned);
+        const totalActual = fa(ex.totals.totalSpent);
+        const totalVarianceVal = ex.totals.totalPlanned.sub(ex.totals.totalSpent);
+        const totalVarianceStr = formatAmount(totalVarianceVal);
+        const netPosition = rf.closingBalance.add(inc.totalCollected).sub(ex.totals.totalSpent);
+
+        const pdfProps: BudgetExecutionPDFProps = {
+          condominiumName: condo?.name ?? '',
+          condominiumAddress: condo?.address ?? '',
+          condominiumNif: condo?.nif ?? undefined,
+          fiscalYear,
+          generatedDate: formatDate(new Date()),
+          categoryLines: ex.categories.map((c) => ({
+            name: c.name,
+            group: c.group,
+            isSystem: c.isSystem,
+            planned: fa(c.plannedAmount),
+            actual: fa(c.actualSpent),
+            variance: formatAmount(c.plannedAmount.sub(c.actualSpent)),
+            percentUsed: c.percentUsed,
+          })),
+          totalPlanned,
+          totalActual,
+          totalVariance: totalVarianceStr,
+          incomeLines: [
+            { source: 'Ordinary Quotas', invoiced: fa(inc.ordinary.invoiced), collected: fa(inc.ordinary.collected), outstanding: fa(inc.ordinary.outstanding) },
+            { source: 'Extraordinary Fees', invoiced: fa(inc.extraordinary.invoiced), collected: fa(inc.extraordinary.collected), outstanding: fa(inc.extraordinary.outstanding) },
+            { source: 'Reserve Fund', invoiced: fa(inc.reserveFund.invoiced), collected: fa(inc.reserveFund.collected), outstanding: fa(inc.reserveFund.outstanding) },
+            { source: 'Penalties', invoiced: fa(inc.penalties.charged), collected: fa(inc.penalties.collected), outstanding: '—' },
+          ],
+          totalCollected: fa(inc.totalCollected),
+          reserveFundOpening: fa(rf.openingBalance),
+          reserveFundContributions: fa(rf.contributionsThisYear),
+          reserveFundClosing: fa(rf.closingBalance),
+          netPosition: formatAmount(netPosition),
+        };
+
+        const element = React.createElement(BudgetExecutionPDF, pdfProps);
+        const stream = await renderToStream(element);
+
+        return new Response(stream as unknown as ReadableStream, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': `attachment; filename="budget-execution-${fiscalYear}.pdf"`,
+          },
+        });
+      }
+
+      if (format === 'csv') {
+        const ex = data.execution;
+        const inc = data.income;
+        const rf = data.reserveFund;
+
+        const lines: string[] = [
+          // Categories section
+          [csvField('Section'), csvField('Category'), csvField('Group'), csvField('IsSystem'), csvField('Planned (EUR)'), csvField('Actual (EUR)'), csvField('Variance (EUR)'), csvField('% Used')].join(CSV_SEP),
+          ...ex.categories.map((c) =>
+            [
+              csvField('EXPENSES'),
+              csvField(c.name),
+              csvField(c.group),
+              csvField(c.isSystem ? 'Y' : 'N'),
+              csvField(c.plannedAmount.toFixed(2)),
+              csvField(c.actualSpent.toFixed(2)),
+              csvField(c.plannedAmount.sub(c.actualSpent).toFixed(2)),
+              csvField(c.isSystem && c.plannedAmount.isZero() ? '—' : `${c.percentUsed.toFixed(1)}%`),
+            ].join(CSV_SEP)
+          ),
+          [csvField('EXPENSES'), csvField('TOTAL'), csvField(''), csvField(''), csvField(ex.totals.totalPlanned.toFixed(2)), csvField(ex.totals.totalSpent.toFixed(2)), csvField(ex.totals.totalRemaining.toFixed(2)), csvField(`${ex.totals.overallPercentUsed.toFixed(1)}%`)].join(CSV_SEP),
+          '',
+          // Income section
+          [csvField('INCOME'), csvField('Ordinary Quotas'), csvField(''), csvField(''), csvField(inc.ordinary.invoiced.toFixed(2)), csvField(inc.ordinary.collected.toFixed(2)), csvField(inc.ordinary.outstanding.toFixed(2)), csvField('')].join(CSV_SEP),
+          [csvField('INCOME'), csvField('Extraordinary Fees'), csvField(''), csvField(''), csvField(inc.extraordinary.invoiced.toFixed(2)), csvField(inc.extraordinary.collected.toFixed(2)), csvField(inc.extraordinary.outstanding.toFixed(2)), csvField('')].join(CSV_SEP),
+          [csvField('INCOME'), csvField('Reserve Fund'), csvField(''), csvField(''), csvField(inc.reserveFund.invoiced.toFixed(2)), csvField(inc.reserveFund.collected.toFixed(2)), csvField(inc.reserveFund.outstanding.toFixed(2)), csvField('')].join(CSV_SEP),
+          [csvField('INCOME'), csvField('Penalties'), csvField(''), csvField(''), csvField(inc.penalties.charged.toFixed(2)), csvField(inc.penalties.collected.toFixed(2)), csvField(''), csvField('')].join(CSV_SEP),
+          [csvField('INCOME'), csvField('Total Collected'), csvField(''), csvField(''), csvField(''), csvField(inc.totalCollected.toFixed(2)), csvField(''), csvField('')].join(CSV_SEP),
+          '',
+          // Reserve fund section
+          [csvField('RESERVE FUND'), csvField('Opening Balance'), csvField(''), csvField(''), csvField(rf.openingBalance.toFixed(2)), csvField(''), csvField(''), csvField('')].join(CSV_SEP),
+          [csvField('RESERVE FUND'), csvField('Contributions This Year'), csvField(''), csvField(''), csvField(rf.contributionsThisYear.toFixed(2)), csvField(''), csvField(''), csvField('')].join(CSV_SEP),
+          [csvField('RESERVE FUND'), csvField('Closing Balance'), csvField(''), csvField(''), csvField(rf.closingBalance.toFixed(2)), csvField(''), csvField(''), csvField('')].join(CSV_SEP),
+        ];
+
+        return new Response(UTF8_BOM + lines.join('\n'), {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': `attachment; filename="budget-execution-${fiscalYear}.csv"`,
+          },
+        });
       }
     }
 
