@@ -16,6 +16,14 @@
 import { Prisma } from '@prisma/client';
 import type { PrismaClient } from '@prisma/client';
 import { getReserveFundStatus } from './reserve-fund.service';
+import {
+  getBudgetExecution,
+  getBudgetIncomeTracking,
+  getReserveFundYearSummary,
+  type BudgetExecutionResult,
+  type BudgetIncomeTracking,
+  type ReserveFundYearSummary,
+} from './budget-execution.service';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -318,4 +326,69 @@ export async function getExpenseList(
     description: e.description,
     amount: e.amount,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// getBudgetExecutionReport
+// ---------------------------------------------------------------------------
+
+export interface BudgetExecutionReport {
+  condominiumId: string;
+  fiscalYear: number;
+  execution: BudgetExecutionResult;
+  income: BudgetIncomeTracking;
+  reserveFund: ReserveFundYearSummary;
+}
+
+/**
+ * Returns a combined budget execution report for the given condominium and fiscal year.
+ *
+ * Combines:
+ *  - getBudgetExecution  — per-category planned vs. actual spending
+ *  - getBudgetIncomeTracking — invoiced vs. collected income by quota type
+ *  - getReserveFundYearSummary — opening/closing reserve fund balance
+ *
+ * If no active/superseded budget exists for the fiscal year, returns empty
+ * execution data (zero categories) while still returning income and reserve fund data.
+ */
+export async function getBudgetExecutionReport(
+  prisma: PrismaClient,
+  condominiumId: string,
+  fiscalYear: number,
+): Promise<BudgetExecutionReport> {
+  // Find the active (or most recent superseded) budget for this condo + fiscal year
+  const budget = await prisma.annualBudget.findFirst({
+    where: {
+      condominiumId,
+      fiscalYear,
+      status: { in: ['ACTIVE', 'SUPERSEDED'] },
+    },
+    orderBy: { version: 'desc' },
+    select: { id: true },
+  });
+
+  // Fetch all three data sections in parallel
+  const [execution, income, reserveFund] = await Promise.all([
+    budget
+      ? getBudgetExecution(prisma, budget.id)
+      : Promise.resolve({
+          categories: [],
+          totals: {
+            totalPlanned: new Prisma.Decimal(0),
+            totalSpent: new Prisma.Decimal(0),
+            totalRemaining: new Prisma.Decimal(0),
+            overallPercentUsed: 0,
+          },
+        }),
+    getBudgetIncomeTracking(prisma, condominiumId, fiscalYear),
+    getReserveFundYearSummary(prisma, condominiumId, fiscalYear),
+  ]);
+
+  return {
+    condominiumId,
+    fiscalYear,
+    execution,
+    income,
+    reserveFund,
+  };
 }
