@@ -4,6 +4,14 @@ import { getServerSession } from '@/lib/auth/session';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { getBudget, listBudgets } from '@/services/budget.service';
+import {
+  getBudgetExecution,
+  getBudgetIncomeTracking,
+  getReserveFundYearSummary,
+  type BudgetExecutionResult,
+  type BudgetIncomeTracking,
+  type ReserveFundYearSummary,
+} from '@/services/budget-execution.service';
 import { BudgetDetailClient } from './budget-detail-client';
 
 interface BudgetDetailPageProps {
@@ -72,6 +80,19 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
       select: { name: true },
     });
     approvedByName = approver?.name ?? null;
+  }
+
+  // Fetch execution monitoring data in parallel (only for ACTIVE budgets)
+  let executionData: BudgetExecutionResult | null = null;
+  let incomeData: BudgetIncomeTracking | null = null;
+  let reserveFundData: ReserveFundYearSummary | null = null;
+
+  if (budget.status === 'ACTIVE') {
+    [executionData, incomeData, reserveFundData] = await Promise.all([
+      getBudgetExecution(prisma, id),
+      getBudgetIncomeTracking(prisma, condominiumId, budget.fiscalYear),
+      getReserveFundYearSummary(prisma, condominiumId, budget.fiscalYear),
+    ]);
   }
 
   // Serialise Decimal fields for client
@@ -144,6 +165,62 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
       }
     : null;
 
+  // Serialise execution data (Decimal → string for client boundary)
+  const serialisedExecution = executionData
+    ? {
+        categories: executionData.categories.map((cat) => ({
+          id: cat.id,
+          name: cat.name,
+          group: cat.group,
+          isSystem: cat.isSystem,
+          plannedAmount: cat.plannedAmount.toString(),
+          actualSpent: cat.actualSpent.toString(),
+          remaining: cat.remaining.toString(),
+          percentUsed: cat.percentUsed,
+        })),
+        totals: {
+          totalPlanned: executionData.totals.totalPlanned.toString(),
+          totalSpent: executionData.totals.totalSpent.toString(),
+          totalRemaining: executionData.totals.totalRemaining.toString(),
+          overallPercentUsed: executionData.totals.overallPercentUsed,
+        },
+      }
+    : null;
+
+  const serialisedIncome = incomeData
+    ? {
+        ordinary: {
+          invoiced: incomeData.ordinary.invoiced.toString(),
+          collected: incomeData.ordinary.collected.toString(),
+          outstanding: incomeData.ordinary.outstanding.toString(),
+        },
+        extraordinary: {
+          invoiced: incomeData.extraordinary.invoiced.toString(),
+          collected: incomeData.extraordinary.collected.toString(),
+          outstanding: incomeData.extraordinary.outstanding.toString(),
+        },
+        reserveFund: {
+          invoiced: incomeData.reserveFund.invoiced.toString(),
+          collected: incomeData.reserveFund.collected.toString(),
+          outstanding: incomeData.reserveFund.outstanding.toString(),
+        },
+        penalties: {
+          charged: incomeData.penalties.charged.toString(),
+          collected: incomeData.penalties.collected.toString(),
+        },
+        totalCollected: incomeData.totalCollected.toString(),
+      }
+    : null;
+
+  const serialisedReserveFund = reserveFundData
+    ? {
+        openingBalance: reserveFundData.openingBalance.toString(),
+        contributionsThisYear: reserveFundData.contributionsThisYear.toString(),
+        disbursements: reserveFundData.disbursements.toString(),
+        closingBalance: reserveFundData.closingBalance.toString(),
+      }
+    : null;
+
   return (
     <BudgetDetailClient
       budget={serialisedBudget}
@@ -152,6 +229,9 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
       successorBudget={serialisedSuccessor}
       locale={locale}
       activeUnitCount={activeUnitCount}
+      executionData={serialisedExecution}
+      incomeData={serialisedIncome}
+      reserveFundData={serialisedReserveFund}
     />
   );
 }
