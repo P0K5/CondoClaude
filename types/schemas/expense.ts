@@ -17,6 +17,7 @@ export const expenseCreateSchema = z.object({
   }),
   supplier: z.string().optional().nullable(),
   invoiceNumber: z.string().optional().nullable(),
+  budgetCategoryId: z.string().optional().nullable(),
 });
 
 // Update schema — all fields optional for partial updates

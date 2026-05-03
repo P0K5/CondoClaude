@@ -13,6 +13,7 @@ import {
 } from '@/services/expense.service';
 import { expenseCreateSchema, expenseUpdateSchema, expenseFilterSchema } from '@/types/schemas/expense';
 import type { ExpenseFilter, PaginationParams, PaginatedExpenses, ExpenseWithDetails, ExpenseStats, ExpenseResult } from '@/services/expense.service';
+import { prisma } from '@/lib/prisma';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -55,6 +56,8 @@ export interface SerializedExpense {
   updatedAt: string;
   registeredBy: { id: string; name: string | null; email: string | null };
   attachments: SerializedExpenseAttachment[];
+  budgetCategoryId: string | null;
+  budgetCategory: { id: string; name: string; group: string | null } | null;
 }
 
 export interface SerializedExpenseResult {
@@ -96,6 +99,8 @@ function serializeExpense(e: ExpenseWithDetails): SerializedExpense {
       filename: a.filename,
       mimeType: a.mimeType,
     })),
+    budgetCategoryId: e.budgetCategoryId,
+    budgetCategory: e.budgetCategory,
   };
 }
 
@@ -130,6 +135,7 @@ export async function createExpenseAction(
       date: formData.get('date') as string,
       supplier: formData.get('supplier') as string | null || null,
       invoiceNumber: formData.get('invoiceNumber') as string | null || null,
+      budgetCategoryId: (formData.get('budgetCategoryId') as string | null) || null,
     };
 
     const parsed = expenseCreateSchema.safeParse(raw);
@@ -174,6 +180,9 @@ export async function updateExpenseAction(
       date: formData.get('date') as string | undefined,
       supplier: formData.get('supplier') as string | null || undefined,
       invoiceNumber: formData.get('invoiceNumber') as string | null || undefined,
+      budgetCategoryId: formData.has('budgetCategoryId')
+        ? ((formData.get('budgetCategoryId') as string | null) || null)
+        : undefined,
     };
 
     // Remove undefined fields before parsing
@@ -302,6 +311,43 @@ export async function listSuppliersAction(): Promise<ActionResult<string[]>> {
     const user = await requireAdmin();
     const suppliers = await listSuppliers(user.condominiumId);
     return { success: true, data: suppliers };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Unknown error.' };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// getActiveBudgetCategoriesAction
+// — returns non-system categories from the active budget for the given year,
+//   used to populate the budget category dropdown in the expense form.
+// ---------------------------------------------------------------------------
+
+export interface BudgetCategoryOption {
+  id: string;
+  name: string;
+  group: string | null;
+}
+
+export async function getActiveBudgetCategoriesAction(
+  fiscalYear: number,
+): Promise<ActionResult<BudgetCategoryOption[]>> {
+  try {
+    const user = await requireAdmin();
+
+    const activeBudget = await prisma.annualBudget.findFirst({
+      where: { condominiumId: user.condominiumId, fiscalYear, status: 'ACTIVE' },
+      select: { id: true },
+    });
+
+    if (!activeBudget) return { success: true, data: [] };
+
+    const categories = await prisma.budgetCategory.findMany({
+      where: { budgetId: activeBudget.id, isSystem: false },
+      orderBy: { sortOrder: 'asc' },
+      select: { id: true, name: true, group: true },
+    });
+
+    return { success: true, data: categories };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : 'Unknown error.' };
   }

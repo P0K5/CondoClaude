@@ -87,6 +87,22 @@ function CategoryBadge({ category }: { category: string }) {
   );
 }
 
+function BudgetCategoryBadge({
+  budgetCategory,
+}: {
+  budgetCategory: { id: string; name: string; group: string | null } | null;
+}) {
+  if (!budgetCategory) {
+    return <span className="text-xs text-muted-foreground italic">—</span>;
+  }
+  return (
+    <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+      {budgetCategory.group ? `${budgetCategory.group} / ` : ''}
+      {budgetCategory.name}
+    </span>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
@@ -284,6 +300,7 @@ export function ExpensesClient({
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead>Category</TableHead>
+                  <TableHead>Budget Category</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead className="text-center">
@@ -302,6 +319,9 @@ export function ExpensesClient({
                     <TableCell className="text-sm">{formatDate(expense.date)}</TableCell>
                     <TableCell>
                       <CategoryBadge category={expense.category} />
+                    </TableCell>
+                    <TableCell>
+                      <BudgetCategoryBadge budgetCategory={expense.budgetCategory} />
                     </TableCell>
                     <TableCell className="max-w-xs truncate text-sm">{expense.description}</TableCell>
                     <TableCell className="text-right font-medium tabular-nums">

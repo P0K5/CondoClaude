@@ -25,6 +25,7 @@ export type ExpenseWithDetails = Prisma.ExpenseGetPayload<{
   include: {
     registeredBy: { select: { id: true; name: true; email: true } };
     attachments: true;
+    budgetCategory: { select: { id: true; name: true; group: true } };
   };
 }>;
 
@@ -58,6 +59,7 @@ export interface CreateExpenseData {
   supplier?: string | null;
   invoiceNumber?: string | null;
   registeredById: string;
+  budgetCategoryId?: string | null;
 }
 
 export interface UpdateExpenseData {
@@ -67,6 +69,7 @@ export interface UpdateExpenseData {
   date?: Date;
   supplier?: string | null;
   invoiceNumber?: string | null;
+  budgetCategoryId?: string | null;
 }
 
 export interface DuplicateWarning {
@@ -154,6 +157,7 @@ async function uploadAttachments(
 const includeDetails = {
   registeredBy: { select: { id: true, name: true, email: true } },
   attachments: true,
+  budgetCategory: { select: { id: true, name: true, group: true } },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -182,6 +186,23 @@ export async function createExpense(
     throw new Error(`Maximum ${MAX_ATTACHMENTS} attachments per expense.`);
   }
 
+  // Auto-assign to "Others" system category if no category given and an active budget exists
+  let resolvedBudgetCategoryId = input.budgetCategoryId ?? null;
+  if (!resolvedBudgetCategoryId) {
+    const fiscalYear = input.date.getFullYear();
+    const activeBudget = await prisma.annualBudget.findFirst({
+      where: { condominiumId: input.condominiumId, fiscalYear, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (activeBudget) {
+      const othersCategory = await prisma.budgetCategory.findFirst({
+        where: { budgetId: activeBudget.id, isSystem: true },
+        select: { id: true },
+      });
+      if (othersCategory) resolvedBudgetCategoryId = othersCategory.id;
+    }
+  }
+
   const expense = await prisma.expense.create({
     data: {
       condominiumId: input.condominiumId,
@@ -192,6 +213,7 @@ export async function createExpense(
       supplier: input.supplier ?? null,
       invoiceNumber: input.invoiceNumber ?? null,
       registeredById: input.registeredById,
+      budgetCategoryId: resolvedBudgetCategoryId,
       attachments: {
         create: uploadedFiles.map((f) => ({
           url: f.url,
@@ -332,6 +354,7 @@ export async function updateExpense(
       ...(input.date !== undefined ? { date: input.date } : {}),
       ...('supplier' in input ? { supplier: input.supplier ?? null } : {}),
       ...('invoiceNumber' in input ? { invoiceNumber: input.invoiceNumber ?? null } : {}),
+      ...('budgetCategoryId' in input ? { budgetCategoryId: input.budgetCategoryId ?? null } : {}),
       attachments: {
         ...(removeAttachmentIds && removeAttachmentIds.length > 0
           ? { deleteMany: { id: { in: removeAttachmentIds } } }
