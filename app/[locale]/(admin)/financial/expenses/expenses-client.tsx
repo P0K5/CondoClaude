@@ -2,7 +2,7 @@
 
 import { useState, useRef, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -40,29 +40,21 @@ import { deleteExpenseAction } from './actions';
 import type { SerializedPaginatedExpenses, SerializedExpense, SerializedExpenseStats } from './actions';
 
 // ---------------------------------------------------------------------------
-// Category config
+// Category config (icons and colors only — labels come from translations)
 // ---------------------------------------------------------------------------
 
 export const EXPENSE_CATEGORY_CONFIG: Record<
   string,
-  { label: string; Icon: React.ComponentType<{ size?: number; className?: string }>; colorClass: string }
+  { Icon: React.ComponentType<{ size?: number; className?: string }>; colorClass: string }
 > = {
-  MAINTENANCE: { label: 'Maintenance', Icon: Wrench, colorClass: 'text-amber-500' },
-  CLEANING: { label: 'Cleaning', Icon: Sparkles, colorClass: 'text-blue-500' },
-  INSURANCE: { label: 'Insurance', Icon: Shield, colorClass: 'text-primary' },
-  ELEVATOR: { label: 'Elevator', Icon: ArrowUpDown, colorClass: 'text-muted-foreground' },
-  UTILITIES: { label: 'Utilities', Icon: Zap, colorClass: 'text-amber-500' },
-  ADMIN: { label: 'Administration', Icon: Briefcase, colorClass: 'text-primary' },
-  OTHER: { label: 'Other', Icon: MoreHorizontal, colorClass: 'text-muted-foreground' },
+  MAINTENANCE: { Icon: Wrench, colorClass: 'text-amber-500' },
+  CLEANING: { Icon: Sparkles, colorClass: 'text-blue-500' },
+  INSURANCE: { Icon: Shield, colorClass: 'text-primary' },
+  ELEVATOR: { Icon: ArrowUpDown, colorClass: 'text-muted-foreground' },
+  UTILITIES: { Icon: Zap, colorClass: 'text-amber-500' },
+  ADMIN: { Icon: Briefcase, colorClass: 'text-primary' },
+  OTHER: { Icon: MoreHorizontal, colorClass: 'text-muted-foreground' },
 };
-
-const CATEGORY_OPTIONS = [
-  { value: 'all', label: 'All categories' },
-  ...Object.entries(EXPENSE_CATEGORY_CONFIG).map(([value, cfg]) => ({
-    value,
-    label: cfg.label,
-  })),
-];
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -77,8 +69,19 @@ function formatDate(iso: string) {
 }
 
 function CategoryBadge({ category }: { category: string }) {
+  const t = useTranslations('expenses');
   const cfg = EXPENSE_CATEGORY_CONFIG[category] ?? EXPENSE_CATEGORY_CONFIG['OTHER']!;
-  const { Icon, label, colorClass } = cfg;
+  const { Icon, colorClass } = cfg;
+  const labels: Record<string, string> = {
+    MAINTENANCE: t('categories.MAINTENANCE'),
+    CLEANING: t('categories.CLEANING'),
+    INSURANCE: t('categories.INSURANCE'),
+    ELEVATOR: t('categories.ELEVATOR'),
+    UTILITIES: t('categories.UTILITIES'),
+    ADMIN: t('categories.ADMIN'),
+    OTHER: t('categories.OTHER'),
+  };
+  const label = labels[category] ?? labels['OTHER']!;
   return (
     <span className="flex items-center gap-1.5">
       <Icon size={14} className={colorClass} />
@@ -133,6 +136,7 @@ export function ExpensesClient({
   searchParams,
 }: ExpensesClientProps) {
   const locale = useLocale();
+  const t = useTranslations('expenses');
   const router = useRouter();
   const params = useSearchParams();
   const [isPending, startTransition] = useTransition();
@@ -201,23 +205,41 @@ export function ExpensesClient({
   };
 
   // ---------------------------------------------------------------------------
-  // Filter definitions
+  // Filter definitions (built with translations)
   // ---------------------------------------------------------------------------
 
+  const categoryLabels: Record<string, string> = {
+    MAINTENANCE: t('categories.MAINTENANCE'),
+    CLEANING: t('categories.CLEANING'),
+    INSURANCE: t('categories.INSURANCE'),
+    ELEVATOR: t('categories.ELEVATOR'),
+    UTILITIES: t('categories.UTILITIES'),
+    ADMIN: t('categories.ADMIN'),
+    OTHER: t('categories.OTHER'),
+  };
+
+  const categoryOptions = [
+    { value: 'all', label: t('filters.allCategories') },
+    ...Object.keys(EXPENSE_CATEGORY_CONFIG).map((value) => ({
+      value,
+      label: categoryLabels[value] ?? value,
+    })),
+  ];
+
   const supplierOptions = [
-    { value: 'all', label: 'All suppliers' },
+    { value: 'all', label: t('filters.allSuppliers') },
     ...suppliers.map((s) => ({ value: s, label: s })),
   ];
 
   const filters: FilterDefinition[] = [
     {
       id: 'category',
-      label: 'Category',
-      options: CATEGORY_OPTIONS,
+      label: t('filters.categoryFilter'),
+      options: categoryOptions,
     },
     {
       id: 'supplier',
-      label: 'Supplier',
+      label: t('filters.supplierFilter'),
       options: supplierOptions,
     },
   ];
@@ -234,13 +256,17 @@ export function ExpensesClient({
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center py-12 px-4 flex-1">
-        <p className="text-status-danger">Failed to load expenses. Please try again.</p>
+        <p className="text-status-danger">{t('listing.error')}</p>
       </div>
     );
   }
 
   const topCfg = statsData?.topCategory
     ? (EXPENSE_CATEGORY_CONFIG[statsData.topCategory.category] ?? EXPENSE_CATEGORY_CONFIG['OTHER']!)
+    : null;
+
+  const topCategoryLabel = statsData?.topCategory
+    ? (categoryLabels[statsData.topCategory.category] ?? statsData.topCategory.category)
     : null;
 
   return (
@@ -250,20 +276,20 @@ export function ExpensesClient({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <KPICard
             icon={<TrendingDown size={20} />}
-            label="This Month"
+            label={t('kpi.thisMonth')}
             value={fmt(statsData.thisMonth.total)}
           />
           <KPICard
             icon={<Calendar size={20} />}
-            label="This Year"
+            label={t('kpi.thisYear')}
             value={fmt(statsData.thisYear.total)}
           />
           <KPICard
             icon={topCfg ? <topCfg.Icon size={20} className={topCfg.colorClass} /> : <Tag size={20} />}
-            label="Top Category"
+            label={t('kpi.topCategory')}
             value={
               statsData.topCategory
-                ? `${topCfg?.label ?? statsData.topCategory.category} — ${statsData.topCategory.percentage}%`
+                ? `${topCategoryLabel} — ${statsData.topCategory.percentage}%`
                 : '—'
             }
           />
@@ -274,7 +300,7 @@ export function ExpensesClient({
       <FilterBar
         searchValue={searchInput}
         onSearchChange={handleSearchChange}
-        searchPlaceholder="Search expenses..."
+        searchPlaceholder={t('filters.searchPlaceholder')}
         filters={filters}
         values={filterValues}
         onFilterChange={handleFilterChange}
@@ -285,11 +311,11 @@ export function ExpensesClient({
       {data.expenses.length === 0 ? (
         <EmptyState
           icon={<TrendingDown size={32} />}
-          title={searchParams.search || searchParams.category || searchParams.supplier ? 'No results found' : 'No expenses yet'}
+          title={searchParams.search || searchParams.category || searchParams.supplier ? t('listing.noResults.title') : t('listing.empty.title')}
           description={
             searchParams.search || searchParams.category || searchParams.supplier
-              ? 'No expenses match your current search or filters.'
-              : 'Add your first expense to start tracking condominium spending.'
+              ? t('listing.noResults.description')
+              : t('listing.empty.description')
           }
         />
       ) : (
@@ -298,11 +324,11 @@ export function ExpensesClient({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Budget Category</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>{t('table.date')}</TableHead>
+                  <TableHead>{t('table.category')}</TableHead>
+                  <TableHead>{t('table.budgetCategory')}</TableHead>
+                  <TableHead>{t('table.description')}</TableHead>
+                  <TableHead className="text-right">{t('table.amount')}</TableHead>
                   <TableHead className="text-center">
                     <Paperclip size={14} className="mx-auto" />
                   </TableHead>
@@ -341,18 +367,18 @@ export function ExpensesClient({
                           <DropdownMenuItem
                             onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}`)}
                           >
-                            View Details
+                            {t('actions.view')}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}/edit`)}
                           >
-                            Edit
+                            {t('actions.edit')}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive"
                             onClick={() => setDeleteTarget(expense)}
                           >
-                            Delete
+                            {t('actions.delete')}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -367,8 +393,11 @@ export function ExpensesClient({
           {data.totalPages > 1 && (
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>
-                Showing {(currentPage - 1) * data.pageSize + 1}–
-                {Math.min(currentPage * data.pageSize, data.total)} of {data.total}
+                {t('listing.pagination', {
+                  from: (currentPage - 1) * data.pageSize + 1,
+                  to: Math.min(currentPage * data.pageSize, data.total),
+                  total: data.total,
+                })}
               </span>
               <div className="flex gap-2">
                 <Button
@@ -377,7 +406,7 @@ export function ExpensesClient({
                   disabled={currentPage <= 1 || isPending}
                   onClick={() => handlePageChange(currentPage - 1)}
                 >
-                  Previous
+                  {t('listing.previous')}
                 </Button>
                 <Button
                   variant="outline"
@@ -385,7 +414,7 @@ export function ExpensesClient({
                   disabled={currentPage >= data.totalPages || isPending}
                   onClick={() => handlePageChange(currentPage + 1)}
                 >
-                  Next
+                  {t('listing.next')}
                 </Button>
               </div>
             </div>
@@ -397,9 +426,9 @@ export function ExpensesClient({
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-        title="Delete Expense"
-        description={`Are you sure you want to delete "${deleteTarget?.description}"? This action cannot be undone.`}
-        confirmLabel="Delete"
+        title={t('detail.deleteTitle')}
+        description={t('listing.deleteDescription', { name: deleteTarget?.description ?? '' })}
+        confirmLabel={t('actions.delete')}
         onConfirm={handleDelete}
         isLoading={isDeleting}
       />

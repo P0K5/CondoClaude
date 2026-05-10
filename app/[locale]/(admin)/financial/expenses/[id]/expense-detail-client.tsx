@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -85,15 +86,26 @@ interface ExpenseDetailClientProps {
 // ---------------------------------------------------------------------------
 
 export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProps) {
+  const t = useTranslations('expenses');
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [lightboxAlt, setLightboxAlt] = useState('');
 
   const cfg = EXPENSE_CATEGORY_CONFIG[expense.category] ?? EXPENSE_CATEGORY_CONFIG['OTHER']!;
-  const { Icon, label, colorClass } = cfg;
+  const { Icon, colorClass } = cfg;
+
+  const categoryLabels: Record<string, string> = {
+    MAINTENANCE: t('categories.MAINTENANCE'),
+    CLEANING: t('categories.CLEANING'),
+    INSURANCE: t('categories.INSURANCE'),
+    ELEVATOR: t('categories.ELEVATOR'),
+    UTILITIES: t('categories.UTILITIES'),
+    ADMIN: t('categories.ADMIN'),
+    OTHER: t('categories.OTHER'),
+  };
+  const categoryLabel = categoryLabels[expense.category] ?? categoryLabels['OTHER']!;
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -123,7 +135,7 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
           <div className="flex items-start justify-between gap-4 mb-6">
             <div className="flex items-center gap-2">
               <Icon size={20} className={colorClass} />
-              <span className="font-semibold text-lg">{label}</span>
+              <span className="font-semibold text-lg">{categoryLabel}</span>
             </div>
             <div className="flex gap-2">
               <Button
@@ -132,7 +144,7 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
                 onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}/edit`)}
               >
                 <Edit size={14} className="mr-1.5" />
-                Edit
+                {t('detail.edit')}
               </Button>
               <Button
                 variant="outline"
@@ -141,34 +153,34 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
                 onClick={() => setShowDeleteDialog(true)}
               >
                 <Trash2 size={14} className="mr-1.5" />
-                Delete
+                {t('detail.delete')}
               </Button>
             </div>
           </div>
 
           <dl className="grid gap-y-4">
             <div>
-              <dt className="text-sm text-muted-foreground">Description</dt>
+              <dt className="text-sm text-muted-foreground">{t('detail.description')}</dt>
               <dd className="mt-0.5 font-medium">{expense.description}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">Amount</dt>
+              <dt className="text-sm text-muted-foreground">{t('detail.amount')}</dt>
               <dd className="mt-0.5 font-semibold text-lg tabular-nums">{fmt(expense.amount)}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">Date</dt>
+              <dt className="text-sm text-muted-foreground">{t('detail.date')}</dt>
               <dd className="mt-0.5">{formatDate(expense.date)}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">Supplier</dt>
+              <dt className="text-sm text-muted-foreground">{t('detail.supplier')}</dt>
               <dd className="mt-0.5">{expense.supplier ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">Invoice Number</dt>
+              <dt className="text-sm text-muted-foreground">{t('detail.invoiceNumber')}</dt>
               <dd className="mt-0.5">{expense.invoiceNumber ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">Registered by</dt>
+              <dt className="text-sm text-muted-foreground">{t('detail.registeredBy')}</dt>
               <dd className="mt-0.5">
                 {expense.registeredBy.name ?? expense.registeredBy.email},{' '}
                 {formatDateTime(expense.createdAt)}
@@ -182,7 +194,7 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
       {expense.attachments.length > 0 && (
         <Card>
           <CardContent className="pt-6">
-            <h2 className="font-semibold mb-4">Attachments</h2>
+            <h2 className="font-semibold mb-4">{t('detail.attachments')}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {expense.attachments.map((att) => {
                 const isImage = att.mimeType?.startsWith('image/') ?? false;
@@ -252,9 +264,9 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
       <ConfirmDialog
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
-        title="Delete Expense"
-        description={`Are you sure you want to delete "${expense.description}"? This action cannot be undone.`}
-        confirmLabel="Delete"
+        title={t('detail.deleteTitle')}
+        description={t('detail.deleteDescription', { name: expense.description })}
+        confirmLabel={t('detail.delete')}
         onConfirm={handleDelete}
         isLoading={isDeleting}
       />

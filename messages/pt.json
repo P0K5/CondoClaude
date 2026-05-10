@@ -1151,11 +1151,16 @@
       "noResults": {
         "title": "Sem resultados",
         "description": "Nenhuma despesa corresponde à sua pesquisa ou filtros."
-      }
+      },
+      "pagination": "A mostrar {from}–{to} de {total}",
+      "previous": "Anterior",
+      "next": "Seguinte",
+      "deleteDescription": "Tem a certeza que quer eliminar \"{name}\"? Esta ação não pode ser desfeita."
     },
     "table": {
       "date": "Data",
       "category": "Categoria",
+      "budgetCategory": "Categoria do Orçamento",
       "description": "Descrição",
       "amount": "Valor",
       "attachments": "Anexos",
@@ -1205,7 +1210,18 @@
       "save": "Guardar Despesa",
       "saveEdit": "Guardar Alterações",
       "saving": "A guardar...",
-      "duplicateWarning": "Uma despesa semelhante já foi registada em {date}."
+      "duplicateWarning": "Uma despesa semelhante já foi registada em {date}.",
+      "budgetCategory": "Categoria do Orçamento",
+      "budgetCategoryPlaceholder": "Auto-atribuir a Outros",
+      "budgetCategoryHint": "Liga esta despesa ao orçamento anual para acompanhamento.",
+      "optional": "(opcional)",
+      "validation": {
+        "categoryRequired": "A categoria é obrigatória.",
+        "descriptionMin": "A descrição deve ter pelo menos 3 caracteres.",
+        "amountPositive": "O valor deve ser um número positivo.",
+        "dateRequired": "A data é obrigatória.",
+        "dateFuture": "A data não pode ser no futuro."
+      }
     },
     "detail": {
       "description": "Descrição",
@@ -1218,7 +1234,7 @@
       "edit": "Editar",
       "delete": "Eliminar",
       "deleteTitle": "Eliminar Despesa",
-      "deleteDescription": "Tem a certeza que quer eliminar esta despesa? Esta ação não pode ser desfeita."
+      "deleteDescription": "Tem a certeza que quer eliminar \"{name}\"? Esta ação não pode ser desfeita."
     },
     "actions": {
       "view": "Ver Detalhes",
@@ -1356,7 +1372,7 @@
         "overBudget": "O total excede o orçamento em {excess}. Reduza os valores planeados antes de continuar.",
         "fullyAllocated": "Orçamento totalmente alocado."
       },
-      "skipGuidance": "Pode saltar este passo e adicionar categorias mais tarde.",
+      "skipGuidance": "As categorias de despesas planeadas são opcionais.",
       "skipGuidanceDetail": "Todas as despesas serão atribuídas a \"Outros\" até que as categorias sejam definidas.",
       "emptyState": {
         "title": "Sem categorias de despesas",
@@ -1402,9 +1418,9 @@
       "editTitle": "Editar Rascunho de Orçamento",
       "stepIndicator": "Passo {current} de {total}: {label}",
       "steps": {
-        "details": "Detalhes do Orçamento",
+        "budget": "Orçamento",
+        "distribution": "Distribuição",
         "preview": "Pré-visualização",
-        "categories": "Despesas Planeadas",
         "review": "Revisão"
       },
       "next": "Seguinte",
@@ -1474,6 +1490,9 @@
       "errors": {
         "fetchDistribution": "Falha ao calcular a distribuição. Tente novamente.",
         "saveDraft": "Falha ao guardar o rascunho do orçamento. Tente novamente."
+      },
+      "actions": {
+        "delete": "Eliminar"
       },
       "fiscalYear": "Ano Fiscal",
       "ordinaryAnnualAmount": "Valor Anual Ordinário (€)",

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useTransition, useEffect, type ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -80,6 +81,7 @@ function isImageFile(file: File) {
 
 export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
   const isEdit = !!expense;
+  const t = useTranslations('expenses');
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -209,12 +211,12 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
 
   function validate(): boolean {
     const errs: Record<string, string> = {};
-    if (!category) errs['category'] = 'Category is required.';
-    if (!description || description.trim().length < 3) errs['description'] = 'Description must be at least 3 characters.';
+    if (!category) errs['category'] = t('form.validation.categoryRequired');
+    if (!description || description.trim().length < 3) errs['description'] = t('form.validation.descriptionMin');
     const amtNum = parseFloat(amount.toString().replace(',', '.'));
-    if (!amount || isNaN(amtNum) || amtNum <= 0) errs['amount'] = 'Amount must be a positive number.';
-    if (!date) errs['date'] = 'Date is required.';
-    else if (new Date(date) > new Date()) errs['date'] = 'Date cannot be in the future.';
+    if (!amount || isNaN(amtNum) || amtNum <= 0) errs['amount'] = t('form.validation.amountPositive');
+    if (!date) errs['date'] = t('form.validation.dateRequired');
+    else if (new Date(date) > new Date()) errs['date'] = t('form.validation.dateFuture');
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }
@@ -258,7 +260,7 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
 
         if (result.data.duplicateWarning) {
           const warnDate = new Date(result.data.duplicateWarning.existingDate).toLocaleDateString('pt-PT');
-          setDuplicateWarning(`A similar expense was already recorded on ${warnDate}.`);
+          setDuplicateWarning(t('form.duplicateWarning', { date: warnDate }));
         }
 
         router.push(`/${locale}/financial/expenses`);
@@ -269,14 +271,28 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
   };
 
   // ---------------------------------------------------------------------------
+  // Category labels
+  // ---------------------------------------------------------------------------
+
+  const categoryLabels: Record<string, string> = {
+    MAINTENANCE: t('categories.MAINTENANCE'),
+    CLEANING: t('categories.CLEANING'),
+    INSURANCE: t('categories.INSURANCE'),
+    ELEVATOR: t('categories.ELEVATOR'),
+    UTILITIES: t('categories.UTILITIES'),
+    ADMIN: t('categories.ADMIN'),
+    OTHER: t('categories.OTHER'),
+  };
+
+  // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
 
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title={isEdit ? 'Edit Expense' : 'Add Expense'}
-        description={isEdit ? 'Update expense details' : 'Record a new condominium expense'}
+        title={isEdit ? t('form.editTitle') : t('form.addTitle')}
+        description={isEdit ? t('form.editDescription') : t('form.addDescription')}
       />
 
       <div className="flex-1 p-6">
@@ -286,18 +302,18 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
               {/* Category */}
               <div className="space-y-1.5">
                 <Label htmlFor="category">
-                  Category <span className="text-destructive">*</span>
+                  {t('form.category')} <span className="text-destructive">*</span>
                 </Label>
                 <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger id="category" aria-label="Expense category">
-                    <SelectValue placeholder="Select a category" />
+                  <SelectTrigger id="category" aria-label={t('form.category')}>
+                    <SelectValue placeholder={t('form.categoryPlaceholder')} />
                   </SelectTrigger>
                   <SelectContent>
                     {Object.entries(EXPENSE_CATEGORY_CONFIG).map(([value, cfg]) => (
                       <SelectItem key={value} value={value}>
                         <span className="flex items-center gap-2">
                           <cfg.Icon size={14} className={cfg.colorClass} />
-                          {cfg.label}
+                          {categoryLabels[value] ?? value}
                         </span>
                       </SelectItem>
                     ))}
@@ -309,16 +325,16 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
               {/* Budget Category (only when active budget categories exist) */}
               {budgetCategories.length > 0 && (
                 <div className="space-y-1.5">
-                  <Label htmlFor="budgetCategory">Budget Category</Label>
+                  <Label htmlFor="budgetCategory">{t('form.budgetCategory')}</Label>
                   <Select
                     value={budgetCategoryId || 'none'}
                     onValueChange={(v) => setBudgetCategoryId(v === 'none' ? '' : v)}
                   >
-                    <SelectTrigger id="budgetCategory" aria-label="Budget category">
-                      <SelectValue placeholder="Auto-assign to Others" />
+                    <SelectTrigger id="budgetCategory" aria-label={t('form.budgetCategory')}>
+                      <SelectValue placeholder={t('form.budgetCategoryPlaceholder')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Auto-assign to Others</SelectItem>
+                      <SelectItem value="none">{t('form.budgetCategoryPlaceholder')}</SelectItem>
                       {budgetCategories.map((cat) => (
                         <SelectItem key={cat.id} value={cat.id}>
                           {cat.group ? `${cat.group} / ${cat.name}` : cat.name}
@@ -327,7 +343,7 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    Links this expense to your annual budget for tracking.
+                    {t('form.budgetCategoryHint')}
                   </p>
                 </div>
               )}
@@ -335,13 +351,13 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
               {/* Description */}
               <div className="space-y-1.5">
                 <Label htmlFor="description">
-                  Description <span className="text-destructive">*</span>
+                  {t('form.description')} <span className="text-destructive">*</span>
                 </Label>
                 <textarea
                   id="description"
                   value={description}
                   onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
-                  placeholder="E.g. Plumbing repair in common area"
+                  placeholder={t('form.descriptionPlaceholder')}
                   rows={2}
                   className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 />
@@ -351,7 +367,7 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
               {/* Amount */}
               <div className="space-y-1.5">
                 <Label htmlFor="amount">
-                  Amount (€) <span className="text-destructive">*</span>
+                  {t('form.amount')} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="amount"
@@ -369,7 +385,7 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
               {/* Date */}
               <div className="space-y-1.5">
                 <Label htmlFor="date">
-                  Date <span className="text-destructive">*</span>
+                  {t('form.date')} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="date"
@@ -384,33 +400,33 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
               {/* Supplier */}
               <div className="space-y-1.5">
                 <Label htmlFor="supplier">
-                  Supplier <span className="text-muted-foreground text-sm">(optional)</span>
+                  {t('form.supplier')} <span className="text-muted-foreground text-sm">{t('form.optional')}</span>
                 </Label>
                 <Input
                   id="supplier"
                   value={supplier}
                   onChange={(e: ChangeEvent<HTMLInputElement>) => setSupplier(e.target.value)}
-                  placeholder="E.g. ABC Plumbing"
+                  placeholder={t('form.supplierPlaceholder')}
                 />
               </div>
 
               {/* Invoice Number */}
               <div className="space-y-1.5">
                 <Label htmlFor="invoiceNumber">
-                  Invoice Number <span className="text-muted-foreground text-sm">(optional)</span>
+                  {t('form.invoiceNumber')} <span className="text-muted-foreground text-sm">{t('form.optional')}</span>
                 </Label>
                 <Input
                   id="invoiceNumber"
                   value={invoiceNumber}
                   onChange={(e: ChangeEvent<HTMLInputElement>) => setInvoiceNumber(e.target.value)}
-                  placeholder="E.g. INV-2026-123"
+                  placeholder={t('form.invoiceNumberPlaceholder')}
                 />
               </div>
 
               {/* Attachments */}
               <div className="space-y-2">
                 <Label>
-                  Attachments <span className="text-muted-foreground text-sm">(optional, max 10)</span>
+                  {t('form.attachments')} <span className="text-muted-foreground text-sm">{t('form.attachmentsHint')}</span>
                 </Label>
 
                 {/* Existing attachments (edit mode) */}
@@ -501,10 +517,10 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
                   >
                     <Upload size={20} className="mx-auto mb-2 text-muted-foreground" />
                     <p className="text-sm text-muted-foreground">
-                      Drop files here or click to upload
+                      {t('form.dropZoneText')}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      PDF, JPG, PNG, WEBP — max 10MB each
+                      {t('form.dropZoneHint')}
                     </p>
                   </div>
                 )}
@@ -548,10 +564,10 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
               onClick={() => router.back()}
               disabled={isPending}
             >
-              Cancel
+              {t('form.cancel')}
             </Button>
             <Button type="submit" disabled={isPending}>
-              {isPending ? 'Saving...' : isEdit ? 'Save Changes' : 'Save Expense'}
+              {isPending ? t('form.saving') : isEdit ? t('form.saveEdit') : t('form.save')}
             </Button>
           </div>
         </form>

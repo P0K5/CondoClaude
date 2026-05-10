@@ -69,8 +69,8 @@ interface CategoryDraftItem {
 
 const DISTRIBUTION_METHODS: DistributionMethod[] = ['BY_PERMILAGE', 'EQUAL', 'CUSTOM'];
 
-const CREATE_STEPS = ['details', 'preview', 'categories', 'review'] as const;
-const EDIT_STEPS = ['details', 'preview', 'review'] as const;
+const CREATE_STEPS = ['budget', 'distribution', 'preview', 'review'] as const;
+const EDIT_STEPS = ['budget', 'distribution', 'review'] as const;
 
 const INSTALLMENT_OPTIONS = [1, 2, 3, 4, 6, 12];
 
@@ -99,12 +99,13 @@ function StepIndicator({
   t: ReturnType<typeof useTranslations>;
 }) {
   const allLabels = [
-    t('steps.details'),
+    t('steps.budget'),
+    t('steps.distribution'),
     t('steps.preview'),
-    t('steps.categories'),
     t('steps.review'),
   ];
-  const stepLabels: string[] = totalSteps === 4 ? allLabels : [allLabels[0]!, allLabels[1]!, allLabels[3]!];
+  const stepLabels: string[] =
+    totalSteps === 4 ? allLabels : [allLabels[0]!, allLabels[1]!, allLabels[3]!];
 
   return (
     <div className="flex items-center justify-center py-6">
@@ -115,7 +116,6 @@ function StepIndicator({
 
         return (
           <div key={index} className="flex items-center">
-            {/* Circle */}
             <div className="flex flex-col items-center">
               <div
                 className={cn(
@@ -163,7 +163,6 @@ function StepIndicator({
               </span>
             </div>
 
-            {/* Connector line */}
             {index < stepLabels.length - 1 && (
               <div
                 className={cn(
@@ -180,10 +179,10 @@ function StepIndicator({
 }
 
 // ---------------------------------------------------------------------------
-// Step 1: Budget Details
+// Step 1: Budget Setup — fiscal year + annual amount
 // ---------------------------------------------------------------------------
 
-function StepBudgetDetails({
+function StepBudgetSetup({
   formData,
   errors,
   onChange,
@@ -197,47 +196,6 @@ function StepBudgetDetails({
   return (
     <Card>
       <CardContent className="p-6 space-y-6">
-        {/* Distribution Method — card-style radios */}
-        <div>
-          <label className="block text-sm font-medium text-foreground mb-3">
-            {t('distributionMethod')} *
-          </label>
-          <div
-            className="grid grid-cols-1 sm:grid-cols-3 gap-3"
-            role="radiogroup"
-            aria-label={t('distributionMethod')}
-          >
-            {DISTRIBUTION_METHODS.map((method) => (
-              <button
-                key={method}
-                type="button"
-                role="radio"
-                aria-checked={formData.distributionMethod === method}
-                className={cn(
-                  'flex flex-col items-start p-4 rounded-lg border-2 transition-colors text-left cursor-pointer',
-                  formData.distributionMethod === method
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-primary/50',
-                )}
-                onClick={() => onChange('distributionMethod', method)}
-              >
-                <span className="text-sm font-semibold text-foreground">
-                  {t(`methods.${method}`)}
-                </span>
-                <span className="text-xs text-muted-foreground mt-1">
-                  {t(`methods.${method}_description`)}
-                </span>
-              </button>
-            ))}
-          </div>
-          {errors.distributionMethod && (
-            <p className="text-sm text-status-danger mt-1">
-              {errors.distributionMethod}
-            </p>
-          )}
-        </div>
-
-        {/* Fiscal Year + Annual Amount */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label
@@ -289,6 +247,300 @@ function StepBudgetDetails({
             )}
           </div>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Step 1B: Planned Expenses — rendered below StepBudgetSetup in create mode
+// ---------------------------------------------------------------------------
+
+let _draftIdCounter = 0;
+function newDraftId() {
+  return `draft-${++_draftIdCounter}`;
+}
+
+function StepPlannedExpenses({
+  categories,
+  budgetTotal,
+  condominiumId,
+  fiscalYear,
+  onCategoriesChange,
+  t,
+  tCat,
+}: {
+  categories: CategoryDraftItem[];
+  budgetTotal: number;
+  condominiumId: string;
+  fiscalYear: number;
+  onCategoriesChange: React.Dispatch<React.SetStateAction<CategoryDraftItem[]>>;
+  t: ReturnType<typeof useTranslations>;
+  tCat: ReturnType<typeof useTranslations>;
+}) {
+  const [previousBudgets, setPreviousBudgets] = useState<
+    Array<{ id: string; fiscalYear: number }> | null
+  >(null);
+  const [isFetchingPrevious, setIsFetchingPrevious] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const hasFetchedRef = useRef(false);
+
+  const fetchPreviousBudgets = useCallback(async () => {
+    if (hasFetchedRef.current) return;
+    hasFetchedRef.current = true;
+    setIsFetchingPrevious(true);
+    try {
+      const result = await getPreviousBudgetsWithCategoriesAction(condominiumId, fiscalYear);
+      if (result.success) setPreviousBudgets(result.data.budgets);
+    } finally {
+      setIsFetchingPrevious(false);
+    }
+  }, [condominiumId, fiscalYear]);
+
+  useState(() => {
+    fetchPreviousBudgets();
+  });
+
+  const categoryTotal = categories.reduce(
+    (sum, c) => sum + (parseFloat(c.plannedAmount) || 0),
+    0,
+  );
+  const diff = budgetTotal - categoryTotal;
+  const overBudget = categoryTotal > budgetTotal + 0.005;
+
+  const existingGroups = Array.from(
+    new Set(categories.map((c) => c.group).filter(Boolean)),
+  );
+
+  function startAdd() {
+    const id = newDraftId();
+    onCategoriesChange((prev) => [...prev, { draftId: id, name: '', group: '', plannedAmount: '' }]);
+  }
+
+  function updateCategory(draftId: string, field: keyof Omit<CategoryDraftItem, 'draftId'>, value: string) {
+    onCategoriesChange((prev) =>
+      prev.map((c) => (c.draftId === draftId ? { ...c, [field]: value } : c)),
+    );
+  }
+
+  function removeCategory(draftId: string) {
+    onCategoriesChange((prev) => prev.filter((c) => c.draftId !== draftId));
+  }
+
+  async function handleCopyFrom(sourceBudgetId: string, year: number) {
+    setIsCopying(true);
+    setCopyError(null);
+    try {
+      const result = await getPreviousBudgetCategoriesForWizardAction(sourceBudgetId);
+      if (result.success) {
+        const copied = result.data.categories.map((c) => ({
+          draftId: newDraftId(),
+          name: c.name,
+          group: c.group ?? '',
+          plannedAmount: c.plannedAmount,
+        }));
+        onCategoriesChange(copied);
+      } else {
+        setCopyError(tCat('errors.copyFailed'));
+      }
+    } catch {
+      setCopyError(tCat('errors.copyFailed'));
+    } finally {
+      setIsCopying(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardContent className="p-6 space-y-4">
+        <div>
+          <p className="text-sm font-medium text-foreground">{tCat('stepDescription')}</p>
+          <p className="text-xs text-muted-foreground mt-1">{tCat('skipGuidance')}</p>
+        </div>
+
+        {categories.length === 0 ? (
+          <div className="rounded-md bg-muted px-4 py-2 text-sm text-muted-foreground">
+            {tCat('banner.noCategories')}
+          </div>
+        ) : overBudget ? (
+          <div className="rounded-md bg-status-danger/10 border border-status-danger/30 px-4 py-2 text-sm text-status-danger">
+            {tCat('banner.overBudget', { excess: formatCurrency(Math.abs(diff)) })}
+          </div>
+        ) : Math.abs(diff) < 0.005 ? (
+          <div className="rounded-md bg-status-success/10 border border-status-success/30 px-4 py-2 text-sm text-status-success">
+            {tCat('banner.fullyAllocated')}
+          </div>
+        ) : (
+          <div className="rounded-md bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-700">
+            {tCat('banner.mismatchWarning', {
+              categoryTotal: formatCurrency(categoryTotal),
+              budgetTotal: formatCurrency(budgetTotal),
+            })}
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button type="button" size="sm" onClick={startAdd}>
+            {tCat('addCategory')}
+          </Button>
+          {!isFetchingPrevious &&
+            previousBudgets &&
+            previousBudgets.length > 0 &&
+            previousBudgets.map((b) => (
+              <Button
+                key={b.id}
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isCopying}
+                onClick={() => handleCopyFrom(b.id, b.fiscalYear)}
+              >
+                {tCat('copyFrom', { year: b.fiscalYear })}
+              </Button>
+            ))}
+        </div>
+
+        {copyError && <p className="text-sm text-status-danger">{copyError}</p>}
+
+        {categories.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{tCat('tableHeaders.name')}</TableHead>
+                <TableHead>{tCat('tableHeaders.group')}</TableHead>
+                <TableHead className="text-right">{tCat('tableHeaders.plannedAmount')}</TableHead>
+                <TableHead className="w-16" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {categories.map((cat) => (
+                <TableRow key={cat.draftId}>
+                  <TableCell>
+                    <Input
+                      value={cat.name}
+                      onChange={(e) => updateCategory(cat.draftId, 'name', e.target.value)}
+                      placeholder={tCat('inlineEdit.namePlaceholder')}
+                      className="h-8 text-sm"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      list={`groups-${cat.draftId}`}
+                      value={cat.group}
+                      onChange={(e) => updateCategory(cat.draftId, 'group', e.target.value)}
+                      placeholder={tCat('inlineEdit.groupPlaceholder')}
+                      className="h-8 text-sm"
+                    />
+                    <datalist id={`groups-${cat.draftId}`}>
+                      {existingGroups.map((g) => (
+                        <option key={g} value={g} />
+                      ))}
+                    </datalist>
+                  </TableCell>
+                  <TableCell>
+                    <div className="relative">
+                      <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
+                        €
+                      </span>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={cat.plannedAmount}
+                        onChange={(e) => updateCategory(cat.draftId, 'plannedAmount', e.target.value)}
+                        placeholder={tCat('inlineEdit.amountPlaceholder')}
+                        className="h-8 text-sm pl-5 text-right"
+                      />
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs text-status-danger hover:text-status-danger"
+                      onClick={() => removeCategory(cat.draftId)}
+                    >
+                      {t('actions.delete')}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell colSpan={2} className="font-semibold">
+                  {tCat('totals.categoryTotal')}
+                </TableCell>
+                <TableCell className="text-right font-semibold font-mono tabular-nums">
+                  {formatCurrency(categoryTotal)}
+                </TableCell>
+                <TableCell />
+              </TableRow>
+            </TableFooter>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Step 2: Distribution Method + Collection Settings
+// ---------------------------------------------------------------------------
+
+function StepDistributionAndCollection({
+  formData,
+  errors,
+  onChange,
+  t,
+}: {
+  formData: WizardFormData;
+  errors: StepErrors;
+  onChange: (field: keyof WizardFormData, value: string | boolean) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  return (
+    <Card>
+      <CardContent className="p-6 space-y-6">
+        {/* Distribution Method */}
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-3">
+            {t('distributionMethod')} *
+          </label>
+          <div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+            role="radiogroup"
+            aria-label={t('distributionMethod')}
+          >
+            {DISTRIBUTION_METHODS.map((method) => (
+              <button
+                key={method}
+                type="button"
+                role="radio"
+                aria-checked={formData.distributionMethod === method}
+                className={cn(
+                  'flex flex-col items-start p-4 rounded-lg border-2 transition-colors text-left cursor-pointer',
+                  formData.distributionMethod === method
+                    ? 'border-primary bg-primary/5'
+                    : 'border-border hover:border-primary/50',
+                )}
+                onClick={() => onChange('distributionMethod', method)}
+              >
+                <span className="text-sm font-semibold text-foreground">
+                  {t(`methods.${method}`)}
+                </span>
+                <span className="text-xs text-muted-foreground mt-1">
+                  {t(`methods.${method}_description`)}
+                </span>
+              </button>
+            ))}
+          </div>
+          {errors.distributionMethod && (
+            <p className="text-sm text-status-danger mt-1">{errors.distributionMethod}</p>
+          )}
+        </div>
 
         {/* Installments + Due Day */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -333,9 +585,7 @@ function StepBudgetDetails({
               placeholder="10"
             />
             {errors.dueDayOfMonth && (
-              <p className="text-sm text-status-danger mt-1">
-                {errors.dueDayOfMonth}
-              </p>
+              <p className="text-sm text-status-danger mt-1">{errors.dueDayOfMonth}</p>
             )}
           </div>
         </div>
@@ -363,13 +613,9 @@ function StepBudgetDetails({
               %
             </span>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            {t('reserveFundHelp')}
-          </p>
+          <p className="text-xs text-muted-foreground mt-1">{t('reserveFundHelp')}</p>
           {errors.reserveFundPercentage && (
-            <p className="text-sm text-status-danger mt-1">
-              {errors.reserveFundPercentage}
-            </p>
+            <p className="text-sm text-status-danger mt-1">{errors.reserveFundPercentage}</p>
           )}
         </div>
 
@@ -389,9 +635,7 @@ function StepBudgetDetails({
             >
               {t('penaltyEnabled')}
             </label>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {t('penaltyEnabledHelp')}
-            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">{t('penaltyEnabledHelp')}</p>
           </div>
         </div>
 
@@ -418,8 +662,97 @@ function StepBudgetDetails({
 }
 
 // ---------------------------------------------------------------------------
-// Step 2: Distribution Preview
+// Step 3: Distribution Preview (owner breakdown)
 // ---------------------------------------------------------------------------
+
+function DistributionTable({
+  distribution,
+  inactiveCount,
+  isLoading,
+  error,
+  t,
+}: {
+  distribution: DistributionRow[];
+  inactiveCount: number;
+  isLoading: boolean;
+  error: string | null;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const totalAnnual = distribution.reduce((sum, row) => sum + parseFloat(row.annualShare), 0);
+  const totalMonthly = distribution.reduce((sum, row) => sum + parseFloat(row.monthlyShare), 0);
+  const totalRf = distribution.reduce((sum, row) => sum + parseFloat(row.rfMonthly), 0);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return <p className="text-sm text-status-danger">{error}</p>;
+  }
+
+  if (distribution.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
+        <p className="text-muted-foreground font-medium">{t('preview.noActiveUnits')}</p>
+        <p className="text-sm text-muted-foreground">{t('preview.noActiveUnitsHelp')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('preview.unit')}</TableHead>
+            <TableHead className="text-right">{t('preview.annualShare')}</TableHead>
+            <TableHead className="text-right">{t('preview.monthlyShare')}</TableHead>
+            <TableHead className="text-right">{t('preview.rfMonthly')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {distribution.map((row) => (
+            <TableRow key={row.unitId}>
+              <TableCell className="font-medium">{row.identifier}</TableCell>
+              <TableCell className="text-right font-mono tabular-nums">
+                {formatCurrency(parseFloat(row.annualShare))}
+              </TableCell>
+              <TableCell className="text-right font-mono tabular-nums">
+                {formatCurrency(parseFloat(row.monthlyShare))}
+              </TableCell>
+              <TableCell className="text-right font-mono tabular-nums">
+                {formatCurrency(parseFloat(row.rfMonthly))}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+        <TableFooter>
+          <TableRow>
+            <TableCell className="font-semibold">{t('preview.total')}</TableCell>
+            <TableCell className="text-right font-semibold font-mono tabular-nums">
+              {formatCurrency(totalAnnual)}
+            </TableCell>
+            <TableCell className="text-right font-semibold font-mono tabular-nums">
+              {formatCurrency(totalMonthly)}
+            </TableCell>
+            <TableCell className="text-right font-semibold font-mono tabular-nums">
+              {formatCurrency(totalRf)}
+            </TableCell>
+          </TableRow>
+        </TableFooter>
+      </Table>
+      {inactiveCount > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t('preview.inactiveNote', { count: inactiveCount })}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function StepDistributionPreview({
   distribution,
@@ -434,423 +767,17 @@ function StepDistributionPreview({
   error: string | null;
   t: ReturnType<typeof useTranslations>;
 }) {
-  const totalAnnual = distribution.reduce(
-    (sum, row) => sum + parseFloat(row.annualShare),
-    0,
-  );
-  const totalMonthly = distribution.reduce(
-    (sum, row) => sum + parseFloat(row.monthlyShare),
-    0,
-  );
-  const totalRf = distribution.reduce(
-    (sum, row) => sum + parseFloat(row.rfMonthly),
-    0,
-  );
-
-  if (isLoading) {
-    return (
-      <Card>
-        <CardContent className="p-6 flex items-center justify-center py-16">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card>
-        <CardContent className="p-6">
-          <p className="text-sm text-status-danger">{error}</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (distribution.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
-            <span className="text-4xl text-muted-foreground">&#8203;</span>
-            <p className="text-muted-foreground font-medium">
-              {t('preview.noActiveUnits')}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t('preview.noActiveUnitsHelp')}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
     <Card>
       <CardContent className="p-6 space-y-4">
         <p className="text-sm text-muted-foreground">{t('preview.description')}</p>
-
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('preview.unit')}</TableHead>
-              <TableHead className="text-right">{t('preview.annualShare')}</TableHead>
-              <TableHead className="text-right">{t('preview.monthlyShare')}</TableHead>
-              <TableHead className="text-right">{t('preview.rfMonthly')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {distribution.map((row) => (
-              <TableRow key={row.unitId}>
-                <TableCell className="font-medium">{row.identifier}</TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
-                  {formatCurrency(parseFloat(row.annualShare))}
-                </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
-                  {formatCurrency(parseFloat(row.monthlyShare))}
-                </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
-                  {formatCurrency(parseFloat(row.rfMonthly))}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableCell className="font-semibold">{t('preview.total')}</TableCell>
-              <TableCell className="text-right font-semibold font-mono tabular-nums">
-                {formatCurrency(totalAnnual)}
-              </TableCell>
-              <TableCell className="text-right font-semibold font-mono tabular-nums">
-                {formatCurrency(totalMonthly)}
-              </TableCell>
-              <TableCell className="text-right font-semibold font-mono tabular-nums">
-                {formatCurrency(totalRf)}
-              </TableCell>
-            </TableRow>
-          </TableFooter>
-        </Table>
-
-        {inactiveCount > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {t('preview.inactiveNote', { count: inactiveCount })}
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Step 3: Planned Expenses (categories)
-// ---------------------------------------------------------------------------
-
-let _draftIdCounter = 0;
-function newDraftId() { return `draft-${++_draftIdCounter}`; }
-
-function StepPlannedExpenses({
-  categories,
-  budgetTotal,
-  condominiumId,
-  fiscalYear,
-  onCategoriesChange,
-  t,
-  tCat,
-}: {
-  categories: CategoryDraftItem[];
-  budgetTotal: number;
-  condominiumId: string;
-  fiscalYear: number;
-  onCategoriesChange: (cats: CategoryDraftItem[]) => void;
-  t: ReturnType<typeof useTranslations>;
-  tCat: ReturnType<typeof useTranslations>;
-}) {
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState('');
-  const [editGroup, setEditGroup] = useState('');
-  const [editAmount, setEditAmount] = useState('');
-  const [editError, setEditError] = useState<string | null>(null);
-  const [previousBudgets, setPreviousBudgets] = useState<Array<{ id: string; fiscalYear: number }> | null>(null);
-  const [isFetchingPrevious, setIsFetchingPrevious] = useState(false);
-  const [isCopying, setIsCopying] = useState(false);
-  const [copyError, setCopyError] = useState<string | null>(null);
-  const hasFetchedRef = useRef(false);
-
-  // Fetch previous budgets with categories once on mount
-  const fetchPreviousBudgets = useCallback(async () => {
-    if (hasFetchedRef.current) return;
-    hasFetchedRef.current = true;
-    setIsFetchingPrevious(true);
-    try {
-      const result = await getPreviousBudgetsWithCategoriesAction(condominiumId, fiscalYear);
-      if (result.success) setPreviousBudgets(result.data.budgets);
-    } finally {
-      setIsFetchingPrevious(false);
-    }
-  }, [condominiumId, fiscalYear]);
-
-  // Trigger fetch on first render
-  useState(() => { fetchPreviousBudgets(); });
-
-  const categoryTotal = categories.reduce((sum, c) => sum + (parseFloat(c.plannedAmount) || 0), 0);
-  const diff = budgetTotal - categoryTotal;
-  const overBudget = categoryTotal > budgetTotal + 0.005;
-
-  // Unique groups already defined
-  const existingGroups = Array.from(new Set(categories.map((c) => c.group).filter(Boolean)));
-
-  function startAdd() {
-    const id = newDraftId();
-    onCategoriesChange([...categories, { draftId: id, name: '', group: '', plannedAmount: '' }]);
-    setEditingId(id);
-    setEditName('');
-    setEditGroup('');
-    setEditAmount('');
-    setEditError(null);
-  }
-
-  function startEdit(c: CategoryDraftItem) {
-    setEditingId(c.draftId);
-    setEditName(c.name);
-    setEditGroup(c.group);
-    setEditAmount(c.plannedAmount);
-    setEditError(null);
-  }
-
-  function saveEdit() {
-    if (!editName.trim()) {
-      setEditError(tCat('validation.nameRequired'));
-      return;
-    }
-    if (editName.trim().length > 80) {
-      setEditError(tCat('validation.nameTooLong'));
-      return;
-    }
-    const duplicate = categories.some(
-      (c) => c.draftId !== editingId && c.name.trim().toLowerCase() === editName.trim().toLowerCase(),
-    );
-    if (duplicate) {
-      setEditError(tCat('validation.nameDuplicate'));
-      return;
-    }
-    onCategoriesChange(
-      categories.map((c) =>
-        c.draftId === editingId
-          ? { ...c, name: editName.trim(), group: editGroup.trim(), plannedAmount: editAmount }
-          : c,
-      ),
-    );
-    setEditingId(null);
-    setEditError(null);
-  }
-
-  function cancelEdit() {
-    // Remove row if it was a new empty row
-    const target = categories.find((c) => c.draftId === editingId);
-    if (target && !target.name) {
-      onCategoriesChange(categories.filter((c) => c.draftId !== editingId));
-    }
-    setEditingId(null);
-    setEditError(null);
-  }
-
-  function removeCategory(draftId: string) {
-    onCategoriesChange(categories.filter((c) => c.draftId !== draftId));
-  }
-
-  async function handleCopyFrom(sourceBudgetId: string, year: number) {
-    setIsCopying(true);
-    setCopyError(null);
-    try {
-      const result = await getPreviousBudgetCategoriesForWizardAction(sourceBudgetId);
-      if (result.success) {
-        const copied = result.data.categories.map((c) => ({
-          draftId: newDraftId(),
-          name: c.name,
-          group: c.group ?? '',
-          plannedAmount: c.plannedAmount,
-        }));
-        onCategoriesChange(copied);
-      } else {
-        setCopyError(tCat('errors.copyFailed'));
-      }
-    } catch {
-      setCopyError(tCat('errors.copyFailed'));
-    } finally {
-      setIsCopying(false);
-    }
-  }
-
-  return (
-    <Card>
-      <CardContent className="p-6 space-y-4">
-        <div>
-          <p className="text-sm font-medium text-foreground">{tCat('stepDescription')}</p>
-          <p className="text-xs text-muted-foreground mt-1">{tCat('skipGuidance')}</p>
-        </div>
-
-        {/* Banner */}
-        {categories.length === 0 ? (
-          <div className="rounded-md bg-muted px-4 py-2 text-sm text-muted-foreground">
-            {tCat('banner.noCategories')}
-          </div>
-        ) : overBudget ? (
-          <div className="rounded-md bg-status-danger/10 border border-status-danger/30 px-4 py-2 text-sm text-status-danger">
-            {tCat('banner.overBudget', { excess: formatCurrency(Math.abs(diff)) })}
-          </div>
-        ) : Math.abs(diff) < 0.005 ? (
-          <div className="rounded-md bg-status-success/10 border border-status-success/30 px-4 py-2 text-sm text-status-success">
-            {tCat('banner.fullyAllocated')}
-          </div>
-        ) : (
-          <div className="rounded-md bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-700">
-            {tCat('banner.mismatchWarning', {
-              categoryTotal: formatCurrency(categoryTotal),
-              budgetTotal: formatCurrency(budgetTotal),
-            })}
-          </div>
-        )}
-
-        {/* Toolbar */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button type="button" size="sm" onClick={startAdd}>
-            {tCat('addCategory')}
-          </Button>
-          {!isFetchingPrevious && previousBudgets && previousBudgets.length > 0 && (
-            previousBudgets.map((b) => (
-              <Button
-                key={b.id}
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={isCopying}
-                onClick={() => handleCopyFrom(b.id, b.fiscalYear)}
-              >
-                {tCat('copyFrom', { year: b.fiscalYear })}
-              </Button>
-            ))
-          )}
-        </div>
-
-        {copyError && (
-          <p className="text-sm text-status-danger">{copyError}</p>
-        )}
-
-        {/* Category table */}
-        {categories.length > 0 && (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{tCat('tableHeaders.name')}</TableHead>
-                <TableHead>{tCat('tableHeaders.group')}</TableHead>
-                <TableHead className="text-right">{tCat('tableHeaders.plannedAmount')}</TableHead>
-                <TableHead className="w-24" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {categories.map((cat) =>
-                editingId === cat.draftId ? (
-                  <TableRow key={cat.draftId}>
-                    <TableCell>
-                      <Input
-                        autoFocus
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        placeholder={tCat('inlineEdit.namePlaceholder')}
-                        className="h-8 text-sm"
-                      />
-                      {editError && (
-                        <p className="text-xs text-status-danger mt-1">{editError}</p>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {existingGroups.length > 0 ? (
-                        <select
-                          value={editGroup}
-                          onChange={(e) => setEditGroup(e.target.value)}
-                          className="flex h-8 w-full rounded-md border border-input bg-background px-2 text-sm"
-                        >
-                          <option value="">{tCat('inlineEdit.groupPlaceholder')}</option>
-                          {existingGroups.map((g) => (
-                            <option key={g} value={g}>{g}</option>
-                          ))}
-                          <option value={editGroup && !existingGroups.includes(editGroup) ? editGroup : '__new__'}>
-                            {tCat('inlineEdit.newGroup')}
-                          </option>
-                        </select>
-                      ) : (
-                        <Input
-                          value={editGroup}
-                          onChange={(e) => setEditGroup(e.target.value)}
-                          placeholder={tCat('inlineEdit.groupPlaceholder')}
-                          className="h-8 text-sm"
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="relative">
-                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">€</span>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={editAmount}
-                          onChange={(e) => setEditAmount(e.target.value)}
-                          placeholder={tCat('inlineEdit.amountPlaceholder')}
-                          className="h-8 text-sm pl-5 text-right"
-                        />
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-1">
-                        <Button type="button" size="sm" variant="ghost" onClick={saveEdit} className="h-7 px-2 text-xs">
-                          {tCat('inlineEdit.save')}
-                        </Button>
-                        <Button type="button" size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-xs text-muted-foreground">
-                          {tCat('inlineEdit.cancel')}
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  <TableRow key={cat.draftId} className="cursor-pointer hover:bg-muted/50" onClick={() => startEdit(cat)}>
-                    <TableCell className="font-medium text-sm">{cat.name || '—'}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{cat.group || '—'}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-sm">
-                      {cat.plannedAmount ? formatCurrency(parseFloat(cat.plannedAmount)) : '—'}
-                    </TableCell>
-                    <TableCell>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-xs text-status-danger hover:text-status-danger"
-                        onClick={(e) => { e.stopPropagation(); removeCategory(cat.draftId); }}
-                      >
-                        {t('actions.delete') ?? '×'}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ),
-              )}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell colSpan={2} className="font-semibold">
-                  {tCat('totals.categoryTotal')}
-                </TableCell>
-                <TableCell className="text-right font-semibold font-mono tabular-nums">
-                  {formatCurrency(categoryTotal)}
-                </TableCell>
-                <TableCell />
-              </TableRow>
-            </TableFooter>
-          </Table>
-        )}
-
-        <div className="text-xs text-muted-foreground">
-          {tCat('skipGuidanceDetail')}
-        </div>
+        <DistributionTable
+          distribution={distribution}
+          inactiveCount={inactiveCount}
+          isLoading={isLoading}
+          error={error}
+          t={t}
+        />
       </CardContent>
     </Card>
   );
@@ -863,6 +790,9 @@ function StepPlannedExpenses({
 function StepReview({
   formData,
   distribution,
+  inactiveCount,
+  isLoadingDistribution,
+  distributionError,
   isSubmitting,
   submitError,
   onSubmit,
@@ -870,6 +800,9 @@ function StepReview({
 }: {
   formData: WizardFormData;
   distribution: DistributionRow[];
+  inactiveCount: number;
+  isLoadingDistribution: boolean;
+  distributionError: string | null;
   isSubmitting: boolean;
   submitError: string | null;
   onSubmit: () => void;
@@ -888,12 +821,11 @@ function StepReview({
       <CardContent className="p-6 space-y-6">
         <h2 className="text-lg font-semibold text-foreground">{t('review.title')}</h2>
 
+        {/* Budget summary */}
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
           <div>
             <dt className="text-sm text-muted-foreground">{t('review.fiscalYear')}</dt>
-            <dd className="text-sm font-medium text-foreground mt-0.5">
-              {formData.fiscalYear}
-            </dd>
+            <dd className="text-sm font-medium text-foreground mt-0.5">{formData.fiscalYear}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{t('review.annualAmount')}</dt>
@@ -904,16 +836,12 @@ function StepReview({
           <div>
             <dt className="text-sm text-muted-foreground">{t('review.distributionMethod')}</dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
-              {formData.distributionMethod
-                ? methodLabels[formData.distributionMethod]
-                : '—'}
+              {formData.distributionMethod ? methodLabels[formData.distributionMethod] : '—'}
             </dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{t('review.installments')}</dt>
-            <dd className="text-sm font-medium text-foreground mt-0.5">
-              {formData.installments}
-            </dd>
+            <dd className="text-sm font-medium text-foreground mt-0.5">{formData.installments}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{t('review.dueDayOfMonth')}</dt>
@@ -933,12 +861,6 @@ function StepReview({
               {formData.penaltyEnabled ? t('review.yes') : t('review.no')}
             </dd>
           </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('review.units')}</dt>
-            <dd className="text-sm font-medium text-foreground mt-0.5">
-              {t('review.unitCount', { count: distribution.length })}
-            </dd>
-          </div>
           {formData.notes && (
             <div className="sm:col-span-2">
               <dt className="text-sm text-muted-foreground">{t('review.notes')}</dt>
@@ -949,13 +871,24 @@ function StepReview({
           )}
         </dl>
 
-        {submitError && (
-          <p className="text-sm text-status-danger">{submitError}</p>
-        )}
+        {/* Owner distribution */}
+        <div className="border-t border-border pt-6">
+          <h3 className="text-sm font-semibold text-foreground mb-4">
+            {t('preview.description')}
+          </h3>
+          <DistributionTable
+            distribution={distribution}
+            inactiveCount={inactiveCount}
+            isLoading={isLoadingDistribution}
+            error={distributionError}
+            t={t}
+          />
+        </div>
 
-        {/* Submit */}
+        {submitError && <p className="text-sm text-status-danger">{submitError}</p>}
+
         <div className="flex justify-end">
-          <Button onClick={onSubmit} disabled={isSubmitting} size="lg">
+          <Button onClick={onSubmit} disabled={isSubmitting || isLoadingDistribution} size="lg">
             {isSubmitting ? t('review.saving') : t('review.saveAsDraft')}
           </Button>
         </div>
@@ -968,16 +901,15 @@ function StepReview({
 // Main Wizard Component
 // ---------------------------------------------------------------------------
 
-// Shape of an existing budget passed in for edit-draft mode
 export interface ExistingBudget {
   id: string;
   fiscalYear: number;
-  ordinaryAnnualAmount: string; // serialised Decimal
+  ordinaryAnnualAmount: string;
   distributionMethod: DistributionMethod;
   installments: number;
   dueDayOfMonth: number;
   penaltyEnabled: boolean;
-  reserveFundPercentage: string; // serialised Decimal
+  reserveFundPercentage: string;
   notes: string | null;
 }
 
@@ -985,7 +917,6 @@ interface BudgetWizardClientProps {
   condominiumId: string;
   locale: string;
   defaultReserveFundPercentage: number;
-  /** When provided, the wizard runs in edit-draft mode */
   existingBudget?: ExistingBudget;
 }
 
@@ -1054,7 +985,7 @@ export function BudgetWizardClient({
   );
 
   // ---------------------------------------------------------------------------
-  // Step 1 validation
+  // Step 1 validation — fiscal year + annual amount
   // ---------------------------------------------------------------------------
 
   const validateStep1 = useCallback((): boolean => {
@@ -1071,6 +1002,17 @@ export function BudgetWizardClient({
       newErrors.ordinaryAnnualAmount = t('validation.amountPositive');
     }
 
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  }, [formData, t]);
+
+  // ---------------------------------------------------------------------------
+  // Step 2 validation — distribution method + collection settings
+  // ---------------------------------------------------------------------------
+
+  const validateStep2 = useCallback((): boolean => {
+    const newErrors: StepErrors = {};
+
     if (!formData.distributionMethod) {
       newErrors.distributionMethod = t('validation.distributionMethodRequired');
     }
@@ -1081,7 +1023,10 @@ export function BudgetWizardClient({
     }
 
     const rfPct = parseFloat(formData.reserveFundPercentage);
-    if (formData.reserveFundPercentage !== '' && (isNaN(rfPct) || rfPct < 0 || rfPct > 100)) {
+    if (
+      formData.reserveFundPercentage !== '' &&
+      (isNaN(rfPct) || rfPct < 0 || rfPct > 100)
+    ) {
       newErrors.reserveFundPercentage = t('validation.reserveFundPctInvalid');
     }
 
@@ -1090,7 +1035,7 @@ export function BudgetWizardClient({
   }, [formData, t]);
 
   // ---------------------------------------------------------------------------
-  // Fetch distribution preview
+  // Fetch distribution (called when leaving step 2)
   // ---------------------------------------------------------------------------
 
   const fetchDistribution = useCallback(async () => {
@@ -1098,10 +1043,9 @@ export function BudgetWizardClient({
     const installments = parseInt(formData.installments, 10);
     const rfPct = parseFloat(formData.reserveFundPercentage) || 0;
 
-    if (!amount || amount <= 0 || !formData.distributionMethod) return;
-
     setIsLoadingDistribution(true);
     setDistributionError(null);
+    setDistribution([]);
 
     try {
       const result = await calculateBudgetDistributionAction(
@@ -1117,15 +1061,20 @@ export function BudgetWizardClient({
         setInactiveCount(result.data.inactiveCount);
       } else {
         setDistributionError(result.error);
-        setDistribution([]);
       }
     } catch {
       setDistributionError(t('errors.fetchDistribution'));
-      setDistribution([]);
     } finally {
       setIsLoadingDistribution(false);
     }
-  }, [condominiumId, formData.ordinaryAnnualAmount, formData.installments, formData.reserveFundPercentage, formData.distributionMethod, t]);
+  }, [
+    condominiumId,
+    formData.ordinaryAnnualAmount,
+    formData.installments,
+    formData.reserveFundPercentage,
+    formData.distributionMethod,
+    t,
+  ]);
 
   // ---------------------------------------------------------------------------
   // Step navigation
@@ -1134,39 +1083,17 @@ export function BudgetWizardClient({
   const handleNext = useCallback(async () => {
     if (currentStep === 0) {
       if (!validateStep1()) return;
-      // Fetch distribution when moving to preview step
       setCurrentStep(1);
-      setIsLoadingDistribution(true);
-      setDistributionError(null);
-      setDistribution([]);
-      const amount = parseFloat(formData.ordinaryAnnualAmount);
-      const installments = parseInt(formData.installments, 10);
-      const rfPct = parseFloat(formData.reserveFundPercentage) || 0;
-
-      try {
-        const result = await calculateBudgetDistributionAction(
-          condominiumId,
-          amount,
-          installments,
-          rfPct,
-          formData.distributionMethod as DistributionMethod,
-        );
-
-        if (result.success) {
-          setDistribution(result.data.distribution);
-          setInactiveCount(result.data.inactiveCount);
-        } else {
-          setDistributionError(result.error);
-        }
-      } catch {
-        setDistributionError(t('errors.fetchDistribution'));
-      } finally {
-        setIsLoadingDistribution(false);
-      }
+    } else if (currentStep === 1) {
+      if (!validateStep2()) return;
+      // Always fetch distribution when leaving step 2 — needed for preview (step 3)
+      // and for the distribution table shown in the review step.
+      setCurrentStep(2);
+      fetchDistribution();
     } else {
       setCurrentStep((prev) => Math.min(prev + 1, STEPS.length - 1));
     }
-  }, [currentStep, validateStep1, formData, condominiumId, t, STEPS.length]);
+  }, [currentStep, validateStep1, validateStep2, fetchDistribution, STEPS.length]);
 
   const handleBack = useCallback(() => {
     setCurrentStep((prev) => Math.max(prev - 1, 0));
@@ -1209,7 +1136,6 @@ export function BudgetWizardClient({
         });
         if (result.success) {
           const budgetId = result.data.budgetId;
-          // Save planned expense categories (best-effort; budget is saved regardless)
           const validCategories = categoryDrafts.filter((c) => c.name.trim());
           for (let i = 0; i < validCategories.length; i++) {
             const c = validCategories[i]!;
@@ -1231,7 +1157,7 @@ export function BudgetWizardClient({
     } finally {
       setIsSubmitting(false);
     }
-  }, [formData, isEditMode, existingBudget, router, locale, t]);
+  }, [formData, isEditMode, existingBudget, router, locale, t, categoryDrafts]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -1243,10 +1169,30 @@ export function BudgetWizardClient({
 
       <StepIndicator currentStep={currentStep} totalSteps={STEPS.length} t={t} />
 
-      {/* Step Content */}
       <div className="flex-1">
-        {currentStep === 0 && (
-          <StepBudgetDetails
+        {STEPS[currentStep] === 'budget' && (
+          <>
+            <StepBudgetSetup formData={formData} errors={errors} onChange={handleChange} t={t} />
+            {!isEditMode && (
+              <div className="mt-4">
+                <StepPlannedExpenses
+                  categories={categoryDrafts}
+                  budgetTotal={parseFloat(formData.ordinaryAnnualAmount) || 0}
+                  condominiumId={condominiumId}
+                  fiscalYear={
+                    parseInt(formData.fiscalYear, 10) || currentYear + 1
+                  }
+                  onCategoriesChange={setCategoryDrafts}
+                  t={t}
+                  tCat={tCat}
+                />
+              </div>
+            )}
+          </>
+        )}
+
+        {STEPS[currentStep] === 'distribution' && (
+          <StepDistributionAndCollection
             formData={formData}
             errors={errors}
             onChange={handleChange}
@@ -1254,7 +1200,7 @@ export function BudgetWizardClient({
           />
         )}
 
-        {currentStep === 1 && (
+        {STEPS[currentStep] === 'preview' && (
           <StepDistributionPreview
             distribution={distribution}
             inactiveCount={inactiveCount}
@@ -1264,22 +1210,13 @@ export function BudgetWizardClient({
           />
         )}
 
-        {currentStep === 2 && !isEditMode && (
-          <StepPlannedExpenses
-            categories={categoryDrafts}
-            budgetTotal={parseFloat(formData.ordinaryAnnualAmount) || 0}
-            condominiumId={condominiumId}
-            fiscalYear={parseInt(formData.fiscalYear, 10) || new Date().getFullYear() + 1}
-            onCategoriesChange={setCategoryDrafts}
-            t={t}
-            tCat={tCat}
-          />
-        )}
-
-        {currentStep === STEPS.length - 1 && (
+        {STEPS[currentStep] === 'review' && (
           <StepReview
             formData={formData}
             distribution={distribution}
+            inactiveCount={inactiveCount}
+            isLoadingDistribution={isLoadingDistribution}
+            distributionError={distributionError}
             isSubmitting={isSubmitting}
             submitError={submitError}
             onSubmit={handleSubmit}

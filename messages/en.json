@@ -1151,11 +1151,16 @@
       "noResults": {
         "title": "No results found",
         "description": "No expenses match your current search or filters."
-      }
+      },
+      "pagination": "Showing {from}–{to} of {total}",
+      "previous": "Previous",
+      "next": "Next",
+      "deleteDescription": "Are you sure you want to delete \"{name}\"? This action cannot be undone."
     },
     "table": {
       "date": "Date",
       "category": "Category",
+      "budgetCategory": "Budget Category",
       "description": "Description",
       "amount": "Amount",
       "attachments": "Attachments",
@@ -1205,7 +1210,18 @@
       "save": "Save Expense",
       "saveEdit": "Save Changes",
       "saving": "Saving...",
-      "duplicateWarning": "A similar expense was already recorded on {date}."
+      "duplicateWarning": "A similar expense was already recorded on {date}.",
+      "budgetCategory": "Budget Category",
+      "budgetCategoryPlaceholder": "Auto-assign to Others",
+      "budgetCategoryHint": "Links this expense to your annual budget for tracking.",
+      "optional": "(optional)",
+      "validation": {
+        "categoryRequired": "Category is required.",
+        "descriptionMin": "Description must be at least 3 characters.",
+        "amountPositive": "Amount must be a positive number.",
+        "dateRequired": "Date is required.",
+        "dateFuture": "Date cannot be in the future."
+      }
     },
     "detail": {
       "description": "Description",
@@ -1218,7 +1234,7 @@
       "edit": "Edit",
       "delete": "Delete",
       "deleteTitle": "Delete Expense",
-      "deleteDescription": "Are you sure you want to delete this expense? This action cannot be undone."
+      "deleteDescription": "Are you sure you want to delete \"{name}\"? This action cannot be undone."
     },
     "actions": {
       "view": "View Details",
@@ -1356,7 +1372,7 @@
         "overBudget": "Total exceeds budget by {excess}. Reduce planned amounts before continuing.",
         "fullyAllocated": "Budget fully allocated."
       },
-      "skipGuidance": "You can skip this step and add categories later.",
+      "skipGuidance": "Planned expense categories are optional.",
       "skipGuidanceDetail": "All expenses will be assigned to \"Others\" until categories are set.",
       "emptyState": {
         "title": "No expense categories yet",
@@ -1402,9 +1418,9 @@
       "editTitle": "Edit Budget Draft",
       "stepIndicator": "Step {current} of {total}: {label}",
       "steps": {
-        "details": "Budget Details",
-        "preview": "Distribution Preview",
-        "categories": "Planned Expenses",
+        "budget": "Budget",
+        "distribution": "Distribution",
+        "preview": "Owner Preview",
         "review": "Review"
       },
       "next": "Next",
@@ -1474,6 +1490,9 @@
       "errors": {
         "fetchDistribution": "Failed to calculate distribution. Please try again.",
         "saveDraft": "Failed to save budget draft. Please try again."
+      },
+      "actions": {
+        "delete": "Delete"
       },
       "fiscalYear": "Fiscal Year",
       "ordinaryAnnualAmount": "Ordinary Annual Amount (€)",
