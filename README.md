@@ -6,23 +6,23 @@ Condominium management software built entirely with Claude Code — an AI-driven
 
 CondoGest is a web-based platform for autonomous condominium administration under Portuguese horizontal property regime. It replaces dependency on external management companies by providing administrators and unit owners with a centralized portal for financial management, communication, and documentation.
 
-**This project is being developed entirely by a team of AI agents orchestrated through Claude Code.** See [`agents/`](agents/) for the team structure and [`CLAUDE.md`](CLAUDE.md) for orchestration details.
+**This project is being developed entirely by a team of AI agents orchestrated through Claude Code**, using the shared [agent-team](https://github.com/P0K5/agent-team) plugin. Project-specific team settings: [`.claude/team-profile.md`](.claude/team-profile.md).
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| Framework | Next.js 16 (App Router) |
-| Language | TypeScript |
-| Styling | Tailwind CSS v4 + shadcn/ui |
-| Database | PostgreSQL (Supabase) |
-| ORM | Prisma 7 |
-| Authentication | Auth.js (NextAuth v5) — magic links |
-| Email | Resend + React Email |
-| Internationalization | next-intl (PT/EN) |
-| Validation | Zod |
-| Testing | Playwright (E2E) |
-| Hosting | Vercel + Supabase |
+| Layer                | Technology                          |
+| -------------------- | ----------------------------------- |
+| Framework            | Next.js 16 (App Router)             |
+| Language             | TypeScript                          |
+| Styling              | Tailwind CSS v4 + shadcn/ui         |
+| Database             | PostgreSQL (Supabase)               |
+| ORM                  | Prisma 7                            |
+| Authentication       | Auth.js (NextAuth v5) — magic links |
+| Email                | Resend + React Email                |
+| Internationalization | next-intl (PT/EN)                   |
+| Validation           | Zod                                 |
+| Testing              | Playwright (E2E)                    |
+| Hosting              | Vercel + Supabase                   |
 
 ## Implemented Features
 
@@ -46,17 +46,20 @@ CondoGest is a web-based platform for autonomous condominium administration unde
 ## Recent Developments (Latest Epics)
 
 ### Epic 6: Design & Accessibility Polish (Completed)
+
 - Post-merge fixes for i18n (internationalization) consistency
 - Accessibility improvements across admin portal
 - Component refinements for better UX
 
 ### Epic 5: Expense Management (Completed)
+
 - Record and categorize condominium expenses
 - Attach supporting documentation to expenses
 - Full audit trail for expense entries
 - Integration with budget tracking
 
 ### Epics 4.1 & 4.2: Financial Dashboard & Budget Enhancements (Completed)
+
 - Admin financial dashboard with KPIs and analytics
 - Budget detail page with activation flow
 - Mid-year budget revision wizard
@@ -84,14 +87,13 @@ CondoGest is a web-based platform for autonomous condominium administration unde
 /types                # TypeScript types and interfaces
 /e2e                  # Playwright end-to-end tests
 /docs                 # Technical specification and design specs
-/agents               # AI agent system prompts
 ```
 
 ## Documentation
 
 - [Technical Specification](docs/specification.md) — full project spec including data model, API design, and roadmap
-- [Agent Team](agents/) — multi-agent system prompts (PM, Designer, Mid Dev, Junior Dev)
-- [CLAUDE.md](CLAUDE.md) — orchestration setup and operating modes
+- [Team profile](.claude/team-profile.md) — CondoGest settings for the agent-team plugin
+- [CLAUDE.md](CLAUDE.md) — project context for Claude Code
 
 ## Development
 
