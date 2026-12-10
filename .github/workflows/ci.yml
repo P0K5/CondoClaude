@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  typecheck:
+    name: Typecheck (no new errors)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/check-tsc-baseline.mjs
+
+  changed-files:
+    name: Lint + format (changed files)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: List changed files
+        id: changed
+        run: |
+          git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' changed.txt > lint.txt || true
+          grep -E '\.(ts|tsx|js|jsx|mjs|cjs|json|md|css|yml|yaml)$' changed.txt | grep -v '^package-lock.json$' > format.txt || true
+          echo "Lint: $(wc -l < lint.txt) file(s), format: $(wc -l < format.txt) file(s)"
+      - name: ESLint
+        run: if [ -s lint.txt ]; then xargs -d '\n' npx eslint --max-warnings=-1 < lint.txt; fi
+      - name: Prettier
+        run: if [ -s format.txt ]; then xargs -d '\n' npx prettier --check < format.txt; fi

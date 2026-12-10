@@ -54,8 +54,13 @@ deployed on Vercel. Product spec: `docs/specification.md`.
 
 ## CI checks required for merge
 
-- None yet — the repo has no GitHub Actions. The PM verifies lint, format
-  check and typecheck locally (or from the dev's PR description) before approving.
+- GitHub Actions `CI` (`.github/workflows/ci.yml`), all three must be green:
+  - `Unit tests` — `npm test`
+  - `Typecheck (no new errors)` — `tsc` error count must not exceed
+    `.github/tsc-error-baseline`; a PR that fixes type errors lowers that number
+  - `Lint + format (changed files)` — ESLint and Prettier on the files the PR changes
+- Branch protection isn't available, so GitHub won't block a red merge — the
+  PM checks these before approving.
 - AI reviewer: none.
 
 ## Branch protection
