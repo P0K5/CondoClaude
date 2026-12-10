@@ -64,8 +64,14 @@ Thumbs.db
 *.swp
 *.swo
 
-# Claude Code
-.claude/
+# Claude Code — settings.json, team-profile.md and skills/ are shared;
+# everything else under .claude/ is local
+.claude/*
+!.claude/settings.json
+!.claude/team-profile.md
+!.claude/skills/
+# PR body drafts written inside agent worktrees
+.pr-body-*.md
 
 # Temp agent planning artifacts
 .tmp/
