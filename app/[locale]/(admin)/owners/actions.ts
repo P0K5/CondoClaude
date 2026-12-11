@@ -1,19 +1,19 @@
-'use server';
+"use server";
 
-import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
-import { signIn } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { getServerSession } from '@/lib/auth/session';
-import { userCreateSchema, userUpdateSchema } from '@/types/schemas/user';
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { signIn } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { getServerSession } from "@/lib/auth/session";
+import { userCreateSchema, userUpdateSchema } from "@/types/schemas/user";
 import {
   inviteUser,
   updateUser,
   deactivateUser,
   deleteUser,
   changeRole,
-} from '@/services/user.service';
-import type { UserRole } from '@prisma/client';
+} from "@/services/user.service";
+import type { UserRole } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -25,8 +25,8 @@ import type { UserRole } from '@prisma/client';
  */
 async function requireAdmin() {
   const session = await getServerSession();
-  if (!session?.user?.role || session.user.role !== 'ADMIN') {
-    throw new Error('Unauthorised: ADMIN role required.');
+  if (!session?.user?.role || session.user.role !== "ADMIN") {
+    throw new Error("Unauthorised: ADMIN role required.");
   }
   return session.user;
 }
@@ -43,17 +43,16 @@ export type ActionResult<T = void> =
 // inviteUserAction
 // ---------------------------------------------------------------------------
 
-const inviteSchema = userCreateSchema
-  .pick({
-    condominiumId: true,
-    email: true,
-    name: true,
-    phone: true,
-    nif: true,
-    role: true,
-    locale: true,
-    tenantUnitId: true,
-  });
+const inviteSchema = userCreateSchema.pick({
+  condominiumId: true,
+  email: true,
+  name: true,
+  phone: true,
+  nif: true,
+  role: true,
+  locale: true,
+  tenantUnitId: true,
+});
 
 export async function inviteUserAction(
   formData: z.input<typeof inviteSchema>,
@@ -63,12 +62,15 @@ export async function inviteUserAction(
 
     const parsed = inviteSchema.safeParse(formData);
     if (!parsed.success) {
-      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
+      };
     }
 
     const newUser = await inviteUser(prisma, {
       ...parsed.data,
-      invitedBy: caller.id ?? caller.email ?? 'unknown',
+      invitedBy: caller.id ?? caller.email ?? "unknown",
     });
 
     // Trigger Auth.js magic link invitation email.
@@ -78,20 +80,23 @@ export async function inviteUserAction(
       // signIn with "email" provider sends the verification/magic-link email.
       // redirect: false prevents Next.js from actually redirecting inside a
       // Server Action (we return the result to the client instead).
-      await signIn('email', {
+      await signIn("email", {
         email: newUser.email,
-        callbackUrl: '/welcome',
+        callbackUrl: "/welcome",
         redirect: false,
       });
     } catch (emailErr) {
       // Log but do not surface email errors as hard failures.
-      console.error('[inviteUserAction] Failed to send invitation email:', emailErr);
+      console.error(
+        "[inviteUserAction] Failed to send invitation email:",
+        emailErr,
+      );
     }
 
-    revalidatePath('/owners');
+    revalidatePath("/owners");
     return { success: true, data: { userId: newUser.id } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -119,31 +124,38 @@ export async function updateUserAction(
 
     const parsed = updateSchema.safeParse(formData);
     if (!parsed.success) {
-      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
+      };
     }
 
     const before = await prisma.user.findUniqueOrThrow({ where: { id } });
     const updated = await updateUser(prisma, id, parsed.data);
 
     const isInvited = !before.isActive && before.invitedAt !== null;
-    const emailChanged = parsed.data.email && parsed.data.email !== before.email;
+    const emailChanged =
+      parsed.data.email && parsed.data.email !== before.email;
 
     if (isInvited && emailChanged) {
       try {
-        await signIn('email', {
+        await signIn("email", {
           email: updated.email,
-          callbackUrl: '/welcome',
+          callbackUrl: "/welcome",
           redirect: false,
         });
       } catch (emailErr) {
-        console.error('[updateUserAction] Failed to resend invitation email:', emailErr);
+        console.error(
+          "[updateUserAction] Failed to resend invitation email:",
+          emailErr,
+        );
       }
     }
 
-    revalidatePath('/owners');
+    revalidatePath("/owners");
     return { success: true, data: { userId: updated.id } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -152,16 +164,14 @@ export async function updateUserAction(
 // deactivateUserAction
 // ---------------------------------------------------------------------------
 
-export async function deactivateUserAction(
-  id: string,
-): Promise<ActionResult> {
+export async function deactivateUserAction(id: string): Promise<ActionResult> {
   try {
     await requireAdmin();
     await deactivateUser(prisma, id);
-    revalidatePath('/owners');
+    revalidatePath("/owners");
     return { success: true, data: undefined };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -170,16 +180,14 @@ export async function deactivateUserAction(
 // activateUserAction
 // ---------------------------------------------------------------------------
 
-export async function activateUserAction(
-  id: string,
-): Promise<ActionResult> {
+export async function activateUserAction(id: string): Promise<ActionResult> {
   try {
     await requireAdmin();
     await prisma.user.update({ where: { id }, data: { isActive: true } });
-    revalidatePath('/owners');
+    revalidatePath("/owners");
     return { success: true, data: undefined };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -188,16 +196,14 @@ export async function activateUserAction(
 // deleteUserAction
 // ---------------------------------------------------------------------------
 
-export async function deleteUserAction(
-  id: string,
-): Promise<ActionResult> {
+export async function deleteUserAction(id: string): Promise<ActionResult> {
   try {
     await requireAdmin();
     await deleteUser(prisma, id);
-    revalidatePath('/owners');
+    revalidatePath("/owners");
     return { success: true, data: undefined };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -208,7 +214,7 @@ export async function deleteUserAction(
 
 const changeRoleSchema = z.object({
   userId: z.string().uuid(),
-  role: z.enum(['ADMIN', 'OWNER', 'TENANT', 'VIEWER']),
+  role: z.enum(["ADMIN", "OWNER", "TENANT", "VIEWER"]),
 });
 
 export async function changeRoleAction(
@@ -220,15 +226,22 @@ export async function changeRoleAction(
 
     const parsed = changeRoleSchema.safeParse({ userId, role });
     if (!parsed.success) {
-      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
+      };
     }
 
-    const updated = await changeRole(prisma, parsed.data.userId, parsed.data.role as UserRole);
+    const updated = await changeRole(
+      prisma,
+      parsed.data.userId,
+      parsed.data.role as UserRole,
+    );
 
-    revalidatePath('/owners');
+    revalidatePath("/owners");
     return { success: true, data: { userId: updated.id } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
