@@ -69,11 +69,10 @@ describe("ReserveFundPanel", () => {
       expect(screen.getByText("Current Balance")).toBeInTheDocument();
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip("displays minimum required with label", () => {
+    it("displays minimum required with percentage label", () => {
       render(<ReserveFundPanel {...mockData} />);
       expect(screen.getByText("Minimum Required")).toBeInTheDocument();
-      expect(screen.getByText("10% of ordinary fees")).toBeInTheDocument();
+      expect(screen.getByText("(10% of annual budget)")).toBeInTheDocument();
     });
 
     it("displays monthly contribution", () => {

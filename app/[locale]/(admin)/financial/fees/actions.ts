@@ -1,10 +1,10 @@
-'use server';
+"use server";
 
-import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
-import { prisma } from '@/lib/prisma';
-import { getServerSession } from '@/lib/auth/session';
-import { quotaCreateSchema } from '@/types/schemas/quota';
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { getServerSession } from "@/lib/auth/session";
+import { quotaCreateSchema } from "@/types/schemas/quota";
 import {
   createQuotaWithCharges,
   updateQuota,
@@ -14,17 +14,17 @@ import {
   getReserveFundBalance,
   getSuggestedReserveFundContribution,
   calculateDistribution,
-} from '@/services/quota.service';
-import { getReserveFundStatus } from '@/services/reserve-fund.service';
-import type { ReserveFundStatus } from '@/services/reserve-fund.service';
+} from "@/services/quota.service";
+import { getReserveFundStatus } from "@/services/reserve-fund.service";
+import type { ReserveFundStatus } from "@/services/reserve-fund.service";
 import type {
   QuotaFilter,
   PaginationParams,
   PaginatedQuotas,
   QuotaWithCharges,
   CustomDistributionEntry,
-} from '@/services/quota.service';
-import { Prisma } from '@prisma/client';
+} from "@/services/quota.service";
+import { Prisma } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -36,11 +36,21 @@ import { Prisma } from '@prisma/client';
  */
 async function requireAdmin() {
   const session = await getServerSession();
-  if (!session?.user?.role || session.user.role !== 'ADMIN') {
-    throw new Error('Unauthorised: ADMIN role required.');
+  if (!session?.user?.role || session.user.role !== "ADMIN") {
+    throw new Error("Unauthorised: ADMIN role required.");
   }
   return session.user;
 }
+
+/** Shape of each unit fetched for distribution calculation (see the `select` below). */
+type ActiveUnitForDistribution = Prisma.UnitGetPayload<{
+  select: {
+    id: true;
+    identifier: true;
+    permilage: true;
+    currentOwner: { select: { name: true } };
+  };
+}>;
 
 // ---------------------------------------------------------------------------
 // Action result type
@@ -59,10 +69,7 @@ const createSchema = quotaCreateSchema.extend({
     .array(
       z.object({
         unitId: z.string().uuid(),
-        amount: z
-          .number()
-          .positive()
-          .multipleOf(0.01),
+        amount: z.number().positive().multipleOf(0.01),
       }),
     )
     .optional(),
@@ -76,7 +83,10 @@ export async function createQuotaAction(
 
     const parsed = createSchema.safeParse(formData);
     if (!parsed.success) {
-      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
+      };
     }
 
     const quota = await createQuotaWithCharges(prisma, {
@@ -91,10 +101,10 @@ export async function createQuotaAction(
       customDistribution: parsed.data.customDistribution,
     });
 
-    revalidatePath('/financial/fees');
+    revalidatePath("/financial/fees");
     return { success: true, data: { quotaId: quota.id } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -106,7 +116,7 @@ export async function createQuotaAction(
 export async function calculateDistributionAction(
   condominiumId: string,
   totalAmount: number,
-  method: 'BY_PERMILAGE' | 'EQUAL' | 'CUSTOM',
+  method: "BY_PERMILAGE" | "EQUAL" | "CUSTOM",
   customDistribution?: CustomDistributionEntry[],
 ): Promise<
   ActionResult<{
@@ -124,7 +134,7 @@ export async function calculateDistributionAction(
   try {
     const user = await requireAdmin();
 
-    console.log('[calculateDistribution] Starting calculation', {
+    console.log("[calculateDistribution] Starting calculation", {
       condominiumId,
       totalAmount,
       method,
@@ -140,38 +150,41 @@ export async function calculateDistributionAction(
         permilage: true,
         currentOwner: { select: { name: true } },
       },
-      orderBy: { identifier: 'asc' },
+      orderBy: { identifier: "asc" },
     });
 
     const totalUnits = await prisma.unit.count({ where: { condominiumId } });
 
-    console.log('[calculateDistribution] Units found', {
+    console.log("[calculateDistribution] Units found", {
       activeCount: activeUnits.length,
       totalCount: totalUnits,
     });
 
     if (activeUnits.length === 0) {
-      return { success: false, error: 'No active units found in this condominium.' };
+      return {
+        success: false,
+        error: "No active units found in this condominium.",
+      };
     }
 
     const inactiveCount = totalUnits - activeUnits.length;
     const totalAmountDecimal = new Prisma.Decimal(totalAmount);
 
-    const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> = activeUnits.map(
-      (u: any) => ({
+    const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> =
+      activeUnits.map((u: ActiveUnitForDistribution) => ({
         id: u.id,
         permilage: new Prisma.Decimal(u.permilage.toString()),
-      }),
-    );
+      }));
 
-    console.log('[calculateDistribution] Unit inputs prepared', {
+    console.log("[calculateDistribution] Unit inputs prepared", {
       count: unitInputs.length,
       sample: unitInputs[0],
     });
 
     // For CUSTOM method without custom amounts, use EQUAL as the initial distribution
     // so the user can customize it
-    const calculationMethod = method === 'CUSTOM' && !customDistribution ? 'EQUAL' : method;
+    const calculationMethod =
+      method === "CUSTOM" && !customDistribution ? "EQUAL" : method;
 
     const result = calculateDistribution(
       totalAmountDecimal,
@@ -181,19 +194,22 @@ export async function calculateDistributionAction(
     );
 
     if (!result || result.length === 0) {
-      throw new Error('Distribution calculation returned no results.');
+      throw new Error("Distribution calculation returned no results.");
     }
 
-    console.log('[calculateDistribution] Distribution calculated', {
+    console.log("[calculateDistribution] Distribution calculated", {
       resultCount: result.length,
     });
 
     // Build a lookup map for unit info
-    const unitMap = new Map<string, { identifier: string; ownerName: string; permilage: Prisma.Decimal }>();
+    const unitMap = new Map<
+      string,
+      { identifier: string; ownerName: string; permilage: Prisma.Decimal }
+    >();
     for (const u of activeUnits) {
       unitMap.set(u.id, {
         identifier: u.identifier,
-        ownerName: u.currentOwner?.name ?? '—',
+        ownerName: u.currentOwner?.name ?? "—",
         permilage: u.permilage,
       });
     }
@@ -211,11 +227,13 @@ export async function calculateDistributionAction(
       };
     });
 
-    console.log('[calculateDistribution] Success', { distributionCount: distribution.length });
+    console.log("[calculateDistribution] Success", {
+      distributionCount: distribution.length,
+    });
     return { success: true, data: { distribution, inactiveCount } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
-    console.error('[calculateDistribution] Error:', { message, error: err });
+    const message = err instanceof Error ? err.message : "Unexpected error.";
+    console.error("[calculateDistribution] Error:", { message, error: err });
     return { success: false, error: message };
   }
 }
@@ -225,7 +243,7 @@ export async function calculateDistributionAction(
 // ---------------------------------------------------------------------------
 
 const updateSchema = z.object({
-  description: z.string().min(1, 'Description is required').optional(),
+  description: z.string().min(1, "Description is required").optional(),
   dueDate: z.coerce.date().optional(),
 });
 
@@ -238,15 +256,18 @@ export async function updateQuotaAction(
 
     const parsed = updateSchema.safeParse(formData);
     if (!parsed.success) {
-      return { success: false, error: parsed.error.issues[0]?.message ?? 'Validation error.' };
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
+      };
     }
 
     const quota = await updateQuota(prisma, id, parsed.data);
 
-    revalidatePath('/financial/fees');
+    revalidatePath("/financial/fees");
     return { success: true, data: { quotaId: quota.id } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -255,16 +276,14 @@ export async function updateQuotaAction(
 // deleteQuotaAction
 // ---------------------------------------------------------------------------
 
-export async function deleteQuotaAction(
-  id: string,
-): Promise<ActionResult> {
+export async function deleteQuotaAction(id: string): Promise<ActionResult> {
   try {
     await requireAdmin();
     await deleteQuota(prisma, id);
-    revalidatePath('/financial/fees');
+    revalidatePath("/financial/fees");
     return { success: true, data: undefined };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -283,7 +302,7 @@ export async function getQuotasAction(
     const result = await getQuotas(prisma, condominiumId, filters, pagination);
     return { success: true, data: result };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -300,7 +319,7 @@ export async function getQuotaByIdAction(
     const quota = await getQuotaById(prisma, id);
     return { success: true, data: quota };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -332,7 +351,7 @@ export async function getReserveFundBalanceAction(
       },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -363,7 +382,7 @@ export async function getSuggestedReserveFundAction(
       data: { suggestedAmount: suggestion.toFixed(2) },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -401,7 +420,7 @@ export async function getReserveFundStatusAction(
       },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }

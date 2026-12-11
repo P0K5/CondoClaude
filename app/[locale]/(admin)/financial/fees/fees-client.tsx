@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { useState, useRef, useMemo } from 'react';
-import { useTranslations, useLocale } from 'next-intl';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { useState, useRef, useMemo } from "react";
+import { useTranslations, useLocale } from "next-intl";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -12,18 +12,24 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { FilterBar, type FilterDefinition } from '@/components/common/FilterBar';
-import { EmptyState } from '@/components/common/EmptyState';
-import { MoreVertical, DollarSign } from 'lucide-react';
-import type { PaginatedQuotas, QuotaWithProgress } from '@/services/quota.service';
-import type { QuotaType } from '@prisma/client';
+} from "@/components/ui/dropdown-menu";
+import {
+  FilterBar,
+  type FilterDefinition,
+} from "@/components/common/FilterBar";
+import { EmptyState } from "@/components/common/EmptyState";
+import { MoreVertical, DollarSign } from "lucide-react";
+import type {
+  PaginatedQuotas,
+  QuotaWithProgress,
+} from "@/services/quota.service";
+import type { QuotaType } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -33,9 +39,20 @@ import type { QuotaType } from '@prisma/client';
  * A user-facing "kind" that maps from QuotaType.
  * Penalty and Adjustment are reserved for future quota-level kinds.
  */
-type QuotaKind = 'BUDGET' | 'RESERVE_FUND' | 'EXTRAORDINARY' | 'PENALTY' | 'ADJUSTMENT';
+type QuotaKind =
+  | "BUDGET"
+  | "RESERVE_FUND"
+  | "EXTRAORDINARY"
+  | "PENALTY"
+  | "ADJUSTMENT";
 
-const KIND_VALUES: QuotaKind[] = ['BUDGET', 'RESERVE_FUND', 'EXTRAORDINARY', 'PENALTY', 'ADJUSTMENT'];
+const KIND_VALUES: QuotaKind[] = [
+  "BUDGET",
+  "RESERVE_FUND",
+  "EXTRAORDINARY",
+  "PENALTY",
+  "ADJUSTMENT",
+];
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -43,29 +60,31 @@ const KIND_VALUES: QuotaKind[] = ['BUDGET', 'RESERVE_FUND', 'EXTRAORDINARY', 'PE
 
 function quotaTypeToKind(type: QuotaType): QuotaKind {
   switch (type) {
-    case 'ORDINARY':
-      return 'BUDGET';
-    case 'RESERVE_FUND':
-      return 'RESERVE_FUND';
-    case 'EXTRAORDINARY':
-      return 'EXTRAORDINARY';
+    case "ORDINARY":
+      return "BUDGET";
+    case "RESERVE_FUND":
+      return "RESERVE_FUND";
+    case "EXTRAORDINARY":
+      return "EXTRAORDINARY";
     default:
-      return 'BUDGET';
+      return "BUDGET";
   }
 }
 
-function getKindBadgeVariant(kind: QuotaKind): 'default' | 'secondary' | 'outline' | 'destructive' {
+function getKindBadgeVariant(
+  kind: QuotaKind,
+): "default" | "secondary" | "outline" | "destructive" {
   switch (kind) {
-    case 'BUDGET':
-      return 'default';
-    case 'RESERVE_FUND':
-      return 'secondary';
-    case 'EXTRAORDINARY':
-      return 'outline';
-    case 'PENALTY':
-      return 'destructive';
-    case 'ADJUSTMENT':
-      return 'secondary';
+    case "BUDGET":
+      return "default";
+    case "RESERVE_FUND":
+      return "secondary";
+    case "EXTRAORDINARY":
+      return "outline";
+    case "PENALTY":
+      return "destructive";
+    case "ADJUSTMENT":
+      return "secondary";
   }
 }
 
@@ -77,9 +96,9 @@ function getCollectionPercentage(quota: QuotaWithProgress): number {
 }
 
 function getProgressBarColor(percentage: number): string {
-  if (percentage > 80) return 'bg-status-success';
-  if (percentage >= 40) return 'bg-status-warning';
-  return 'bg-status-danger';
+  if (percentage > 80) return "bg-status-success";
+  if (percentage >= 40) return "bg-status-warning";
+  return "bg-status-danger";
 }
 
 function getQuotaYear(quota: QuotaWithProgress): number {
@@ -110,11 +129,7 @@ function CollectionProgressBar({ quota }: { quota: QuotaWithProgress }) {
 }
 
 function KindBadge({ kind, label }: { kind: QuotaKind; label: string }) {
-  return (
-    <Badge variant={getKindBadgeVariant(kind)}>
-      {label}
-    </Badge>
-  );
+  return <Badge variant={getKindBadgeVariant(kind)}>{label}</Badge>;
 }
 
 // ---------------------------------------------------------------------------
@@ -144,106 +159,37 @@ export function FeesClient({
   condominiumId,
   searchParams,
 }: FeesClientProps) {
-  const t = useTranslations('fees');
-  const tCommon = useTranslations('common');
+  const t = useTranslations("fees");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
-  const [searchInput, setSearchInput] = useState(searchParams.search || '');
+  const [searchInput, setSearchInput] = useState(searchParams.search || "");
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  if (!data) {
-    return (
-      <div className="flex flex-col items-center justify-center py-12 px-4 flex-1">
-        <p className="text-status-danger">{t('listing.error')}</p>
-      </div>
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Filter handlers
-  // ---------------------------------------------------------------------------
-
-  const handleSearchChange = (value: string) => {
-    setSearchInput(value);
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => {
-      const newParams = new URLSearchParams(params);
-      if (value) newParams.set('search', value); else newParams.delete('search');
-      newParams.set('page', '1');
-      router.push(`/${locale}/financial/fees?${newParams.toString()}`);
-    }, 350);
-  };
-
-  const handleFilterChange = (filterId: string, value: string) => {
-    const newParams = new URLSearchParams(params);
-    if (value && value !== 'all') newParams.set(filterId, value); else newParams.delete(filterId);
-    newParams.set('page', '1');
-    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
-  };
-
-  const handleReset = () => {
-    setSearchInput('');
-    router.push(`/${locale}/financial/fees`);
-  };
-
-  // ---------------------------------------------------------------------------
-  // Filter definitions
-  // ---------------------------------------------------------------------------
-
-  const filters: FilterDefinition[] = [
-    {
-      id: 'kind',
-      label: t('filters.kindFilter'),
-      options: [
-        { value: 'all', label: t('filters.allKinds') },
-        ...KIND_VALUES.map((k) => ({ value: k, label: t(`kind.${k}`) })),
-      ],
-    },
-    {
-      id: 'status',
-      label: t('filters.statusFilter'),
-      options: [
-        { value: 'all', label: t('filters.allStatuses') },
-        { value: 'active', label: t('filters.statusOptions.active') },
-        { value: 'completed', label: t('filters.statusOptions.completed') },
-      ],
-    },
-  ];
-
-  const filterValues = {
-    kind: searchParams.kind || 'all',
-    status: searchParams.status || 'all',
-  };
-
-  const isFiltered =
-    !!searchParams.search ||
-    (!!searchParams.status && searchParams.status !== 'all') ||
-    (!!searchParams.kind && searchParams.kind !== 'all') ||
-    !!searchParams.year;
 
   // ---------------------------------------------------------------------------
   // Apply filters client-side (kind + status)
+  // Hooks must run unconditionally, before the `!data` early return below.
   // ---------------------------------------------------------------------------
 
   const quotasToDisplay = useMemo(() => {
-    let result = data.quotas;
+    let result = data?.quotas ?? [];
 
     // Kind filter
     const kindParam = searchParams.kind;
-    if (kindParam && kindParam !== 'all') {
+    if (kindParam && kindParam !== "all") {
       result = result.filter((q) => quotaTypeToKind(q.type) === kindParam);
     }
 
     // Status filter
-    if (searchParams.status === 'active') {
+    if (searchParams.status === "active") {
       result = result.filter((q) => getCollectionPercentage(q) < 100);
-    } else if (searchParams.status === 'completed') {
+    } else if (searchParams.status === "completed") {
       result = result.filter((q) => getCollectionPercentage(q) === 100);
     }
 
     return result;
-  }, [data.quotas, searchParams.kind, searchParams.status]);
+  }, [data, searchParams.kind, searchParams.status]);
 
   // ---------------------------------------------------------------------------
   // Group by year
@@ -260,6 +206,78 @@ export function FeesClient({
     return Array.from(groups.entries()).sort(([a], [b]) => b - a);
   }, [quotasToDisplay]);
 
+  if (!data) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 px-4 flex-1">
+        <p className="text-status-danger">{t("listing.error")}</p>
+      </div>
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Filter handlers
+  // ---------------------------------------------------------------------------
+
+  const handleSearchChange = (value: string) => {
+    setSearchInput(value);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      const newParams = new URLSearchParams(params);
+      if (value) newParams.set("search", value);
+      else newParams.delete("search");
+      newParams.set("page", "1");
+      router.push(`/${locale}/financial/fees?${newParams.toString()}`);
+    }, 350);
+  };
+
+  const handleFilterChange = (filterId: string, value: string) => {
+    const newParams = new URLSearchParams(params);
+    if (value && value !== "all") newParams.set(filterId, value);
+    else newParams.delete(filterId);
+    newParams.set("page", "1");
+    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
+  };
+
+  const handleReset = () => {
+    setSearchInput("");
+    router.push(`/${locale}/financial/fees`);
+  };
+
+  // ---------------------------------------------------------------------------
+  // Filter definitions
+  // ---------------------------------------------------------------------------
+
+  const filters: FilterDefinition[] = [
+    {
+      id: "kind",
+      label: t("filters.kindFilter"),
+      options: [
+        { value: "all", label: t("filters.allKinds") },
+        ...KIND_VALUES.map((k) => ({ value: k, label: t(`kind.${k}`) })),
+      ],
+    },
+    {
+      id: "status",
+      label: t("filters.statusFilter"),
+      options: [
+        { value: "all", label: t("filters.allStatuses") },
+        { value: "active", label: t("filters.statusOptions.active") },
+        { value: "completed", label: t("filters.statusOptions.completed") },
+      ],
+    },
+  ];
+
+  const filterValues = {
+    kind: searchParams.kind || "all",
+    status: searchParams.status || "all",
+  };
+
+  const isFiltered =
+    !!searchParams.search ||
+    (!!searchParams.status && searchParams.status !== "all") ||
+    (!!searchParams.kind && searchParams.kind !== "all") ||
+    !!searchParams.year;
+
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
@@ -274,7 +292,7 @@ export function FeesClient({
         searchValue={searchInput}
         onSearchChange={handleSearchChange}
         onReset={handleReset}
-        searchPlaceholder={t('filters.searchPlaceholder')}
+        searchPlaceholder={t("filters.searchPlaceholder")}
       />
 
       {/* Content */}
@@ -283,17 +301,18 @@ export function FeesClient({
           {isFiltered ? (
             <EmptyState
               icon={<DollarSign size={48} />}
-              title={t('listing.noResults.title')}
-              description={t('listing.noResults.description')}
+              title={t("listing.noResults.title")}
+              description={t("listing.noResults.description")}
             />
           ) : (
             <EmptyState
               icon={<DollarSign size={48} />}
-              title={t('listing.empty.title')}
-              description={t('listing.empty.description')}
+              title={t("listing.empty.title")}
+              description={t("listing.empty.description")}
               action={{
-                label: t('listing.createButton'),
-                onClick: () => router.push(`/${locale}/financial/fees/extraordinary/new`),
+                label: t("listing.createButton"),
+                onClick: () =>
+                  router.push(`/${locale}/financial/fees/extraordinary/new`),
               }}
             />
           )}
@@ -305,20 +324,29 @@ export function FeesClient({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('table.description')}</TableHead>
-                  <TableHead>{t('table.kind')}</TableHead>
-                  <TableHead className="text-right">{t('table.total')}</TableHead>
-                  <TableHead className="text-right">{t('table.collected')}</TableHead>
-                  <TableHead>{t('table.status')}</TableHead>
-                  <TableHead>{t('table.dueDate')}</TableHead>
-                  <TableHead className="text-right">{t('table.actions')}</TableHead>
+                  <TableHead>{t("table.description")}</TableHead>
+                  <TableHead>{t("table.kind")}</TableHead>
+                  <TableHead className="text-right">
+                    {t("table.total")}
+                  </TableHead>
+                  <TableHead className="text-right">
+                    {t("table.collected")}
+                  </TableHead>
+                  <TableHead>{t("table.status")}</TableHead>
+                  <TableHead>{t("table.dueDate")}</TableHead>
+                  <TableHead className="text-right">
+                    {t("table.actions")}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {groupedByYear.map(([year, quotas]) => (
                   <>
                     {/* Year section header */}
-                    <TableRow key={`year-${year}`} className="bg-muted/30 hover:bg-muted/30">
+                    <TableRow
+                      key={`year-${year}`}
+                      className="bg-muted/30 hover:bg-muted/30"
+                    >
                       <TableCell
                         colSpan={7}
                         className="py-2 px-4 text-sm font-semibold text-muted-foreground"
@@ -334,29 +362,36 @@ export function FeesClient({
                         <TableRow
                           key={quota.id}
                           className="cursor-pointer hover:bg-muted/50"
-                          onClick={() => router.push(`/${locale}/financial/fees/${quota.id}`)}
+                          onClick={() =>
+                            router.push(`/${locale}/financial/fees/${quota.id}`)
+                          }
                         >
-                          <TableCell className="font-medium">{quota.description}</TableCell>
+                          <TableCell className="font-medium">
+                            {quota.description}
+                          </TableCell>
                           <TableCell>
                             <KindBadge kind={kind} label={t(`kind.${kind}`)} />
                           </TableCell>
                           <TableCell className="text-right">
-                            {Number(quota.totalAmount).toLocaleString('pt-PT', {
-                              style: 'currency',
-                              currency: 'EUR',
+                            {Number(quota.totalAmount).toLocaleString("pt-PT", {
+                              style: "currency",
+                              currency: "EUR",
                             })}
                           </TableCell>
                           <TableCell className="text-right">
-                            {Number(quota.collectedAmount).toLocaleString('pt-PT', {
-                              style: 'currency',
-                              currency: 'EUR',
-                            })}
+                            {Number(quota.collectedAmount).toLocaleString(
+                              "pt-PT",
+                              {
+                                style: "currency",
+                                currency: "EUR",
+                              },
+                            )}
                           </TableCell>
                           <TableCell>
                             <CollectionProgressBar quota={quota} />
                           </TableCell>
                           <TableCell>
-                            {quota.dueDate.toLocaleDateString('pt-PT')}
+                            {quota.dueDate.toLocaleDateString("pt-PT")}
                           </TableCell>
                           <TableCell
                             className="text-right"
@@ -364,22 +399,32 @@ export function FeesClient({
                           >
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0"
+                                >
                                   <MoreVertical size={16} />
-                                  <span className="sr-only">{t('table.actions')}</span>
+                                  <span className="sr-only">
+                                    {t("table.actions")}
+                                  </span>
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem
-                                  onClick={() => router.push(`/${locale}/financial/fees/${quota.id}`)}
+                                  onClick={() =>
+                                    router.push(
+                                      `/${locale}/financial/fees/${quota.id}`,
+                                    )
+                                  }
                                 >
-                                  {t('actions.view')}
+                                  {t("actions.view")}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem>
-                                  {t('actions.edit')}
+                                  {t("actions.edit")}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="text-status-danger">
-                                  {t('actions.delete')}
+                                  {t("actions.delete")}
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
@@ -397,8 +442,8 @@ export function FeesClient({
           {data.totalPages > 1 && (
             <div className="flex items-center justify-between py-4 border-t border-border">
               <p className="text-sm text-muted-foreground">
-                {tCommon('pagination.page')} {data.page} {tCommon('pagination.of')}{' '}
-                {data.totalPages}
+                {tCommon("pagination.page")} {data.page}{" "}
+                {tCommon("pagination.of")} {data.totalPages}
               </p>
               <div className="flex gap-2">
                 <Button
@@ -407,11 +452,13 @@ export function FeesClient({
                   disabled={data.page === 1}
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
-                    newParams.set('page', String(data.page - 1));
-                    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
+                    newParams.set("page", String(data.page - 1));
+                    router.push(
+                      `/${locale}/financial/fees?${newParams.toString()}`,
+                    );
                   }}
                 >
-                  {tCommon('pagination.previous')}
+                  {tCommon("pagination.previous")}
                 </Button>
                 <Button
                   variant="outline"
@@ -419,11 +466,13 @@ export function FeesClient({
                   disabled={data.page === data.totalPages}
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
-                    newParams.set('page', String(data.page + 1));
-                    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
+                    newParams.set("page", String(data.page + 1));
+                    router.push(
+                      `/${locale}/financial/fees?${newParams.toString()}`,
+                    );
                   }}
                 >
-                  {tCommon('pagination.next')}
+                  {tCommon("pagination.next")}
                 </Button>
               </div>
             </div>
