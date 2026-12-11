@@ -13,7 +13,11 @@
 
 import { render, screen } from "@testing-library/react";
 import { PaymentDetailClient } from "../payment-detail-client";
-import type { PaymentWithDetails } from "@/services/payment.service";
+import type {
+  PaymentWithDetails,
+  PaymentWithCharge,
+} from "@/services/payment.service";
+import { Prisma, type User } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -63,6 +67,32 @@ jest.mock("next-intl", () => ({
 }));
 
 // ---------------------------------------------------------------------------
+// Test helpers
+// ---------------------------------------------------------------------------
+
+function makeUser(overrides: Partial<User> = {}): User {
+  return {
+    id: "user-id",
+    email: "user@example.com",
+    emailVerified: null,
+    name: "Test User",
+    phone: null,
+    nif: null,
+    locale: "pt",
+    isActive: true,
+    createdAt: new Date("2026-01-01"),
+    updatedAt: new Date("2026-01-01"),
+    lastLoginAt: null,
+    invitedAt: null,
+    invitedBy: null,
+    tenantUnitId: null,
+    role: "OWNER",
+    condominiumId: "condo-1",
+    ...overrides,
+  } as User;
+}
+
+// ---------------------------------------------------------------------------
 // Test data
 // ---------------------------------------------------------------------------
 
@@ -71,12 +101,13 @@ const mockPayment: PaymentWithDetails = {
   condominiumId: "condo-1",
   chargeId: "charge-1",
   unitId: "unit-1",
-  amount: 900,
+  amount: new Prisma.Decimal(900),
   method: "TRANSFER" as const,
   reference: "REF-12345",
   paymentDate: new Date("2026-03-22"),
   receiptNumber: "REC-2026-001",
   registeredById: "user-1",
+  receiptSentAt: null,
   notes: null,
   createdAt: new Date("2026-03-22T10:00:00Z"),
   updatedAt: new Date("2026-03-22T10:00:00Z"),
@@ -85,11 +116,13 @@ const mockPayment: PaymentWithDetails = {
     quotaId: "quota-1",
     unitId: "unit-1",
     condominiumId: "condo-1",
-    amount: 900,
-    paidAmount: 900,
+    amount: new Prisma.Decimal(900),
+    paidAmount: new Prisma.Decimal(900),
     status: "PAID" as const,
     dueDate: new Date("2026-03-31"),
     paidAt: new Date("2026-03-22"),
+    kind: "BUDGET" as const,
+    parentChargeId: null,
     createdAt: new Date("2026-03-01"),
     updatedAt: new Date("2026-03-22"),
     quota: {
@@ -98,14 +131,16 @@ const mockPayment: PaymentWithDetails = {
       description: "Monthly Fee — March 2026",
       type: "ORDINARY" as const,
       distributionMethod: "BY_PERMILAGE" as const,
-      amount: 900,
+      totalAmount: new Prisma.Decimal(900),
       periodStart: new Date("2026-03-01"),
       periodEnd: new Date("2026-03-31"),
       dueDate: new Date("2026-03-31"),
-      recurring: true,
+      status: "ACTIVE" as const,
+      budgetId: null,
+      parentQuotaId: null,
+      penaltyEnabled: false,
       createdAt: new Date("2026-03-01"),
       updatedAt: new Date("2026-03-01"),
-      period: "Mar 2026",
     },
   },
   unit: {
@@ -114,38 +149,81 @@ const mockPayment: PaymentWithDetails = {
     identifier: "A",
     type: "APARTMENT" as const,
     floor: "1",
-    permilage: 100,
-    area: 75,
+    permilage: new Prisma.Decimal(100),
+    area: new Prisma.Decimal(75),
     isActive: true,
+    currentOwnerId: "owner-1",
     createdAt: new Date("2026-01-01"),
     updatedAt: new Date("2026-01-01"),
-    currentOwner: {
+    currentOwner: makeUser({
       id: "owner-1",
       name: "João Silva",
       email: "joao@example.com",
-      role: "OWNER" as const,
+      role: "OWNER",
       condominiumId: "condo-1",
-      isActive: true,
-      createdAt: new Date("2026-01-01"),
-      updatedAt: new Date("2026-01-01"),
-    },
-    currentOwnerId: "owner-1",
+    }),
   },
-  registeredBy: {
+  registeredBy: makeUser({
     id: "user-1",
     name: "Admin User",
     email: "admin@example.com",
-    role: "ADMIN" as const,
+    role: "ADMIN",
     condominiumId: "condo-1",
-    isActive: true,
-    createdAt: new Date("2026-01-01"),
-    updatedAt: new Date("2026-01-01"),
+  }),
+};
+
+const mockPaymentForReceipt: PaymentWithCharge = {
+  id: "payment-1",
+  condominiumId: "condo-1",
+  chargeId: "charge-1",
+  unitId: "unit-1",
+  amount: new Prisma.Decimal(900),
+  method: "TRANSFER" as const,
+  reference: "REF-12345",
+  paymentDate: new Date("2026-03-22"),
+  receiptNumber: "REC-2026-001",
+  registeredById: "user-1",
+  receiptSentAt: null,
+  notes: null,
+  createdAt: new Date("2026-03-22T10:00:00Z"),
+  updatedAt: new Date("2026-03-22T10:00:00Z"),
+  charge: {
+    id: "charge-1",
+    quotaId: "quota-1",
+    unitId: "unit-1",
+    condominiumId: "condo-1",
+    amount: new Prisma.Decimal(900),
+    paidAmount: new Prisma.Decimal(900),
+    status: "PAID" as const,
+    dueDate: new Date("2026-03-31"),
+    paidAt: new Date("2026-03-22"),
+    kind: "BUDGET" as const,
+    parentChargeId: null,
+    createdAt: new Date("2026-03-01"),
+    updatedAt: new Date("2026-03-22"),
+    quota: {
+      id: "quota-1",
+      condominiumId: "condo-1",
+      description: "Monthly Fee — March 2026",
+      type: "ORDINARY" as const,
+      distributionMethod: "BY_PERMILAGE" as const,
+      totalAmount: new Prisma.Decimal(900),
+      periodStart: new Date("2026-03-01"),
+      periodEnd: new Date("2026-03-31"),
+      dueDate: new Date("2026-03-31"),
+      status: "ACTIVE" as const,
+      budgetId: null,
+      parentQuotaId: null,
+      penaltyEnabled: false,
+      createdAt: new Date("2026-03-01"),
+      updatedAt: new Date("2026-03-01"),
+    },
   },
 };
 
 const defaultProps = {
   payment: mockPayment,
-  allPaymentsForReceipt: [mockPayment],
+  allPaymentsForReceipt: [mockPaymentForReceipt],
   auditLogs: [],
   locale: "pt",
 };
