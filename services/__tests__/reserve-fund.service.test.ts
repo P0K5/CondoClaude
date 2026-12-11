@@ -66,6 +66,16 @@ type MockCharge = {
 };
 
 // ---------------------------------------------------------------------------
+// Helper to compare unknown values in sort operations
+// ---------------------------------------------------------------------------
+
+function compareValues(a: unknown, b: unknown): number {
+  const av = a instanceof Date ? a.getTime() : (a as number | string);
+  const bv = b instanceof Date ? b.getTime() : (b as number | string);
+  return av < bv ? -1 : av > bv ? 1 : 0;
+}
+
+// ---------------------------------------------------------------------------
 // In-memory Prisma mock for reserve fund service
 // ---------------------------------------------------------------------------
 
@@ -127,21 +137,10 @@ function createMockPrisma(
         if (!orderField) throw new Error("orderField is required");
         const orderDir = orderByObj[orderField];
         filtered.sort((a, b) => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const aVal = (a as Record<string, unknown>)[orderField] as any;
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const bVal = (b as Record<string, unknown>)[orderField] as any;
-          return orderDir === "desc"
-            ? aVal > bVal
-              ? -1
-              : aVal < bVal
-                ? 1
-                : 0
-            : aVal < bVal
-              ? -1
-              : aVal > bVal
-                ? 1
-                : 0;
+          const aVal = (a as Record<string, unknown>)[orderField];
+          const bVal = (b as Record<string, unknown>)[orderField];
+          const cmp = compareValues(aVal, bVal);
+          return orderDir === "desc" ? -cmp : cmp;
         });
       }
       return filtered.map((q) => ({
@@ -162,21 +161,10 @@ function createMockPrisma(
         if (!orderField) throw new Error("orderField is required");
         const orderDir = orderByObj[orderField];
         filtered.sort((a, b) => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const aVal = (a as Record<string, unknown>)[orderField] as any;
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const bVal = (b as Record<string, unknown>)[orderField] as any;
-          return orderDir === "desc"
-            ? aVal > bVal
-              ? -1
-              : aVal < bVal
-                ? 1
-                : 0
-            : aVal < bVal
-              ? -1
-              : aVal > bVal
-                ? 1
-                : 0;
+          const aVal = (a as Record<string, unknown>)[orderField];
+          const bVal = (b as Record<string, unknown>)[orderField];
+          const cmp = compareValues(aVal, bVal);
+          return orderDir === "desc" ? -cmp : cmp;
         });
       }
       return filtered.length > 0
