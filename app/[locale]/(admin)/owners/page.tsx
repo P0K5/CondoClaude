@@ -4,7 +4,7 @@ import { getServerSession } from '@/lib/auth/session';
 import { PageHeader } from '@/components/common/PageHeader';
 import { OwnersClient } from './owners-client';
 import { InviteUserDialog } from './invite-user-dialog';
-import { getUsers, serializeUserWithUnits } from '@/services/user.service';
+import { getUsers, serializeUserWithUnits, type UserFilter } from '@/services/user.service';
 import { prisma } from '@/lib/prisma';
 import type { UserRole } from '@prisma/client';
 
@@ -37,7 +37,7 @@ export default async function OwnersPage({ params, searchParams }: OwnersPagePro
   const statusFilter = resolvedSearch.status || '';
 
   // Build filters
-  const filters: any = {};
+  const filters: UserFilter = {};
 
   if (search) {
     filters.search = search;

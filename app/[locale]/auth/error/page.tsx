@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Building2, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/src/navigation";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 
 interface AuthErrorPageProps {
@@ -69,7 +70,7 @@ export default async function AuthErrorPage({
                 asChild
                 className="w-full h-10 bg-primary hover:bg-primary/90 text-white font-semibold"
               >
-                <a href="/auth/signin">{t("authError.backToSignIn")}</a>
+                <Link href="/auth/signin">{t("authError.backToSignIn")}</Link>
               </Button>
             </div>
           </CardContent>

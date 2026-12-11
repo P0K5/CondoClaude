@@ -56,7 +56,7 @@ const inviteSchema = userCreateSchema
   });
 
 export async function inviteUserAction(
-  formData: z.infer<typeof inviteSchema>,
+  formData: z.input<typeof inviteSchema>,
 ): Promise<ActionResult<{ userId: string }>> {
   try {
     const caller = await requireAdmin();
