@@ -1,16 +1,17 @@
-'use server';
+"use server";
 
-import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
-import { prisma } from '@/lib/prisma';
-import { getServerSession } from '@/lib/auth/session';
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { getServerSession } from "@/lib/auth/session";
+import type { Prisma } from "@prisma/client";
 import {
   registerPayment,
   getPayments,
   getPaymentById,
   getOutstandingCharges,
-} from '@/services/payment.service';
-import { sendReceiptEmail, resendReceiptEmail } from '@/services/email.service';
+} from "@/services/payment.service";
+import { sendReceiptEmail, resendReceiptEmail } from "@/services/email.service";
 import type {
   PaymentFilter,
   PaginationParams,
@@ -18,7 +19,7 @@ import type {
   PaymentWithDetails,
   RegisterPaymentResult,
   ChargeForAllocation,
-} from '@/services/payment.service';
+} from "@/services/payment.service";
 
 // ---------------------------------------------------------------------------
 // Serialized return types
@@ -27,7 +28,7 @@ import type {
 // Serialized shape returned to the client (no Prisma.Decimal objects)
 interface SerializedAllocationEntry {
   chargeId: string;
-  allocated: string;   // toFixed(2) string
+  allocated: string; // toFixed(2) string
   newStatus: string;
 }
 
@@ -35,7 +36,7 @@ interface SerializedRegisterPaymentResult {
   receiptNumber: string;
   paymentIds: string[];
   allocations: SerializedAllocationEntry[];
-  overpaymentAmount: string;  // toFixed(2) string
+  overpaymentAmount: string; // toFixed(2) string
   emailSent: boolean;
   emailError?: string;
 }
@@ -50,8 +51,8 @@ interface SerializedRegisterPaymentResult {
  */
 async function requireAdmin() {
   const session = await getServerSession();
-  if (!session?.user?.role || session.user.role !== 'ADMIN') {
-    throw new Error('Unauthorised: ADMIN role required.');
+  if (!session?.user?.role || session.user.role !== "ADMIN") {
+    throw new Error("Unauthorised: ADMIN role required.");
   }
   return session.user;
 }
@@ -68,18 +69,24 @@ export type ActionResult<T = void> =
 // Zod schemas
 // ---------------------------------------------------------------------------
 
-const paymentMethodEnum = z.enum(['TRANSFER', 'MBWAY', 'CASH', 'CHECK', 'OTHER']);
+const paymentMethodEnum = z.enum([
+  "TRANSFER",
+  "MBWAY",
+  "CASH",
+  "CHECK",
+  "OTHER",
+]);
 
 const registerPaymentSchema = z.object({
-  condominiumId: z.string().min(1, 'Condominium ID is required'),
-  unitId: z.string().min(1, 'Unit ID is required'),
-  amount: z.number().positive('Amount must be greater than 0'),
+  condominiumId: z.string().min(1, "Condominium ID is required"),
+  unitId: z.string().min(1, "Unit ID is required"),
+  amount: z.number().positive("Amount must be greater than 0"),
   method: paymentMethodEnum,
   reference: z.string().optional().nullable(),
   paymentDate: z.coerce.date(),
   chargeIds: z
     .array(z.string().min(1))
-    .min(1, 'At least one charge must be selected'),
+    .min(1, "At least one charge must be selected"),
   notes: z.string().optional().nullable(),
 });
 
@@ -97,7 +104,7 @@ export async function registerPaymentAction(
     if (!parsed.success) {
       return {
         success: false,
-        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
       };
     }
 
@@ -120,18 +127,23 @@ export async function registerPaymentAction(
 
     if (firstPaymentId) {
       try {
-        const emailResult = await sendReceiptEmail(prisma, firstPaymentId, 'pt');
+        const emailResult = await sendReceiptEmail(
+          prisma,
+          firstPaymentId,
+          "pt",
+        );
         emailSent = emailResult.success;
         if (!emailResult.success) {
           emailError = emailResult.error;
         }
       } catch (emailErr) {
-        emailError = emailErr instanceof Error ? emailErr.message : 'Unknown error';
+        emailError =
+          emailErr instanceof Error ? emailErr.message : "Unknown error";
       }
     }
 
-    revalidatePath('/financial/payments');
-    revalidatePath('/financial/fees');
+    revalidatePath("/financial/payments");
+    revalidatePath("/financial/fees");
 
     return {
       success: true,
@@ -149,7 +161,7 @@ export async function registerPaymentAction(
       },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -165,10 +177,15 @@ export async function getPaymentsAction(
 ): Promise<ActionResult<PaginatedPayments>> {
   try {
     await requireAdmin();
-    const result = await getPayments(prisma, condominiumId, filters, pagination);
+    const result = await getPayments(
+      prisma,
+      condominiumId,
+      filters,
+      pagination,
+    );
     return { success: true, data: result };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -185,7 +202,7 @@ export async function getPaymentByIdAction(
     const payment = await getPaymentById(prisma, id);
     return { success: true, data: payment };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -202,7 +219,7 @@ export async function getOutstandingChargesAction(
     const charges = await getOutstandingCharges(prisma, unitId);
     return { success: true, data: charges };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -212,7 +229,7 @@ export async function getOutstandingChargesAction(
 // ---------------------------------------------------------------------------
 
 const resendReceiptSchema = z.object({
-  paymentId: z.string().min(1, 'Payment ID is required'),
+  paymentId: z.string().min(1, "Payment ID is required"),
 });
 
 export async function resendReceiptAction(
@@ -225,14 +242,21 @@ export async function resendReceiptAction(
     if (!parsed.success) {
       return {
         success: false,
-        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
       };
     }
 
     // Resend the receipt email
-    const emailResult = await resendReceiptEmail(prisma, parsed.data.paymentId, 'pt');
+    const emailResult = await resendReceiptEmail(
+      prisma,
+      parsed.data.paymentId,
+      "pt",
+    );
     if (!emailResult.success) {
-      return { success: false, error: emailResult.error ?? 'Failed to resend receipt email' };
+      return {
+        success: false,
+        error: emailResult.error ?? "Failed to resend receipt email",
+      };
     }
 
     // Fetch the updated payment to get receiptSentAt
@@ -242,10 +266,13 @@ export async function resendReceiptAction(
     });
 
     if (!payment || !payment.receiptSentAt) {
-      return { success: false, error: 'Failed to retrieve receipt sent timestamp.' };
+      return {
+        success: false,
+        error: "Failed to retrieve receipt sent timestamp.",
+      };
     }
 
-    revalidatePath('/financial/payments');
+    revalidatePath("/financial/payments");
 
     return {
       success: true,
@@ -254,7 +281,7 @@ export async function resendReceiptAction(
       },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -308,7 +335,7 @@ export async function getPaymentKPIsAction(
       where: {
         condominiumId,
         status: {
-          in: ['PENDING', 'PARTIAL'],
+          in: ["PENDING", "PARTIAL"],
         },
       },
       _sum: {
@@ -321,7 +348,7 @@ export async function getPaymentKPIsAction(
     const overdueCharges = await prisma.charge.aggregate({
       where: {
         condominiumId,
-        status: 'OVERDUE',
+        status: "OVERDUE",
       },
       _sum: {
         amount: true,
@@ -347,7 +374,7 @@ export async function getPaymentKPIsAction(
       },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -363,6 +390,13 @@ export interface UnitForPayment {
   ownerEmail: string | null;
   hasOutstandingCharges: boolean;
 }
+
+type UnitForPaymentQueryResult = Prisma.UnitGetPayload<{
+  include: {
+    currentOwner: { select: { name: true; email: true } };
+    charges: { select: { id: true } };
+  };
+}>;
 
 // ---------------------------------------------------------------------------
 // getUnitsForPaymentAction
@@ -384,25 +418,27 @@ export async function getUnitsForPaymentAction(
       include: {
         currentOwner: { select: { name: true, email: true } },
         charges: {
-          where: { status: { in: ['PENDING', 'PARTIAL', 'OVERDUE'] } },
+          where: { status: { in: ["PENDING", "PARTIAL", "OVERDUE"] } },
           select: { id: true },
           take: 1,
         },
       },
-      orderBy: { identifier: 'asc' },
+      orderBy: { identifier: "asc" },
     });
 
-    const result: UnitForPayment[] = units.map((unit: any) => ({
-      id: unit.id,
-      identifier: unit.identifier,
-      ownerName: unit.currentOwner?.name ?? null,
-      ownerEmail: unit.currentOwner?.email ?? null,
-      hasOutstandingCharges: unit.charges.length > 0,
-    }));
+    const result: UnitForPayment[] = units.map(
+      (unit: UnitForPaymentQueryResult) => ({
+        id: unit.id,
+        identifier: unit.identifier,
+        ownerName: unit.currentOwner?.name ?? null,
+        ownerEmail: unit.currentOwner?.email ?? null,
+        hasOutstandingCharges: unit.charges.length > 0,
+      }),
+    );
 
     return { success: true, data: result };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }
@@ -417,9 +453,15 @@ export interface ChargeForForm {
   description: string;
   amount: number;
   paidAmount: number;
-  status: 'PENDING' | 'PARTIAL' | 'OVERDUE';
+  status: "PENDING" | "PARTIAL" | "OVERDUE";
   dueDate: string; // ISO date string (serializable)
 }
+
+type ChargeForFormQueryResult = Prisma.ChargeGetPayload<{
+  include: {
+    quota: { select: { description: true } };
+  };
+}>;
 
 // ---------------------------------------------------------------------------
 // getOutstandingChargesForFormAction
@@ -438,26 +480,31 @@ export async function getOutstandingChargesForFormAction(
     const charges = await prisma.charge.findMany({
       where: {
         unitId,
-        status: { in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
+        status: { in: ["PENDING", "PARTIAL", "OVERDUE"] },
       },
       include: {
         quota: { select: { description: true } },
       },
-      orderBy: { dueDate: 'asc' },
+      orderBy: { dueDate: "asc" },
     });
 
-    const result: ChargeForForm[] = charges.map((c: any) => ({
-      id: c.id,
-      description: c.quota.description,
-      amount: Number(c.amount),
-      paidAmount: Number(c.paidAmount),
-      status: c.status as 'PENDING' | 'PARTIAL' | 'OVERDUE',
-      dueDate: c.dueDate.toISOString(),
-    }));
+    const result: ChargeForForm[] = charges.map(
+      (c: ChargeForFormQueryResult) => ({
+        id: c.id,
+        // `quota` is nullable on Charge (penalty/adjustment charges), but the
+        // outstanding-charges form only ever deals with BUDGET charges, which
+        // always have one — preserves the pre-existing assumption.
+        description: c.quota!.description,
+        amount: Number(c.amount),
+        paidAmount: Number(c.paidAmount),
+        status: c.status as "PENDING" | "PARTIAL" | "OVERDUE",
+        dueDate: c.dueDate.toISOString(),
+      }),
+    );
 
     return { success: true, data: result };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }

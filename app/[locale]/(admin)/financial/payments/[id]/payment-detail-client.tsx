@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   FileDown,
   Mail,
@@ -10,12 +10,12 @@ import {
   Banknote,
   FileCheck,
   MoreHorizontal,
-} from 'lucide-react';
-import type { PaymentWithDetails } from '@/services/payment.service';
-import { resendReceiptAction } from '../actions';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { Prisma } from '@prisma/client';
+} from "lucide-react";
+import type { PaymentWithDetails } from "@/services/payment.service";
+import { resendReceiptAction } from "../actions";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { Prisma } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -36,6 +36,21 @@ interface AuditLogWithUser {
   };
 }
 
+/** Shape of the `AuditLog.details` JSON blob for receipt-related actions. */
+interface AuditLogDetails {
+  receiptNumber?: string;
+  email?: string;
+  error?: string;
+}
+
+/** Narrow `AuditLog.details` (Prisma JsonValue) to the shape we read from it. */
+function parseAuditDetails(details: Prisma.JsonValue): AuditLogDetails {
+  if (details && typeof details === "object" && !Array.isArray(details)) {
+    return details as AuditLogDetails;
+  }
+  return {};
+}
+
 interface PaymentDetailClientProps {
   payment: PaymentWithDetails;
   allPaymentsForReceipt: PaymentWithDetails[];
@@ -47,31 +62,39 @@ interface PaymentDetailClientProps {
 // Helper functions
 // ---------------------------------------------------------------------------
 
-function formatCurrency(amount: string | number | { toString(): string }): string {
-  return Number(amount).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+function formatCurrency(
+  amount: string | number | { toString(): string },
+): string {
+  return Number(amount).toLocaleString("pt-PT", {
+    style: "currency",
+    currency: "EUR",
+  });
 }
 
 function formatDate(date: Date | string): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('pt-PT');
+  const d = typeof date === "string" ? new Date(date) : date;
+  return d.toLocaleDateString("pt-PT");
 }
 
 function formatDateTime(date: Date | string): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  const dateStr = d.toLocaleDateString('pt-PT');
-  const timeStr = d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  const d = typeof date === "string" ? new Date(date) : date;
+  const dateStr = d.toLocaleDateString("pt-PT");
+  const timeStr = d.toLocaleTimeString("pt-PT", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
   return `${dateStr} ${timeStr}`;
 }
 
 function getPaymentMethodIcon(method: string) {
   switch (method) {
-    case 'TRANSFER':
+    case "TRANSFER":
       return <Landmark size={16} />;
-    case 'MBWAY':
+    case "MBWAY":
       return <Smartphone size={16} />;
-    case 'CASH':
+    case "CASH":
       return <Banknote size={16} />;
-    case 'CHECK':
+    case "CHECK":
       return <FileCheck size={16} />;
     default:
       return <MoreHorizontal size={16} />;
@@ -88,12 +111,15 @@ export function PaymentDetailClient({
   auditLogs,
   locale,
 }: PaymentDetailClientProps) {
-  const t = useTranslations('payments.detail');
-  const tCommon = useTranslations('common.buttons');
-  const tMethods = useTranslations('payments.methods');
+  const t = useTranslations("payments.detail");
+  const tCommon = useTranslations("common.buttons");
+  const tMethods = useTranslations("payments.methods");
 
   const [resendLoading, setResendLoading] = useState(false);
-  const [resendMessage, setResendMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [resendMessage, setResendMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   // ---------------------------------------------------------------------------
   // Handlers
@@ -105,12 +131,21 @@ export function PaymentDetailClient({
     try {
       const result = await resendReceiptAction({ paymentId: payment.id });
       if (result.success) {
-        setResendMessage({ type: 'success', text: 'Receipt email resent successfully.' });
+        setResendMessage({
+          type: "success",
+          text: "Receipt email resent successfully.",
+        });
       } else {
-        setResendMessage({ type: 'error', text: result.error ?? 'Failed to resend receipt email.' });
+        setResendMessage({
+          type: "error",
+          text: result.error ?? "Failed to resend receipt email.",
+        });
       }
     } catch {
-      setResendMessage({ type: 'error', text: 'An unexpected error occurred.' });
+      setResendMessage({
+        type: "error",
+        text: "An unexpected error occurred.",
+      });
     } finally {
       setResendLoading(false);
     }
@@ -123,38 +158,42 @@ export function PaymentDetailClient({
   );
 
   // Calculate if this is a full or partial charge
-  const getChargeLabel = (chargeAmount: number | string, paymentAmount: number | string): { label: string; amount?: string } => {
+  const getChargeLabel = (
+    chargeAmount: number | string,
+    paymentAmount: number | string,
+  ): { label: string; amount?: string } => {
     const chargeNum = Number(chargeAmount);
     const paymentNum = Number(paymentAmount);
     if (chargeNum === paymentNum) {
-      return { label: t('chargeCovered.full') };
+      return { label: t("chargeCovered.full") };
     }
     return {
-      label: t('chargeCovered.partial'),
-      amount: `${formatCurrency(paymentNum)} ${t('chargeCovered.of')} ${formatCurrency(chargeNum)}`,
+      label: t("chargeCovered.partial"),
+      amount: `${formatCurrency(paymentNum)} ${t("chargeCovered.of")} ${formatCurrency(chargeNum)}`,
     };
   };
 
   // Format audit log descriptions
   const formatAuditDescription = (auditLog: AuditLogWithUser): string => {
     const action = auditLog.action;
-    const user = auditLog.user.name || auditLog.user.email || t('unknownUser');
+    const user = auditLog.user.name || auditLog.user.email || t("unknownUser");
 
     switch (action) {
-      case 'PAYMENT_REGISTERED':
-        return t('auditTrail.paymentRegistered', { user });
-      case 'RECEIPT_GENERATED':
-        const details = auditLog.details as any;
-        const receiptNum = details?.receiptNumber || payment.receiptNumber;
-        return t('auditTrail.receiptGenerated', { number: receiptNum });
-      case 'RECEIPT_EMAILED':
-        const emailDetails = auditLog.details as any;
-        const email = emailDetails?.email || auditLog.user.email;
-        return t('auditTrail.receiptEmailed', { email });
-      case 'RECEIPT_EMAIL_FAILED':
-        const errorDetails = auditLog.details as any;
-        const error = errorDetails?.error || t('unknownError');
-        return t('auditTrail.emailFailed', { error });
+      case "PAYMENT_REGISTERED":
+        return t("auditTrail.paymentRegistered", { user });
+      case "RECEIPT_GENERATED":
+        const details = parseAuditDetails(auditLog.details);
+        const receiptNum = details.receiptNumber || payment.receiptNumber;
+        return t("auditTrail.receiptGenerated", { number: receiptNum });
+      case "RECEIPT_EMAILED":
+        const emailDetails = parseAuditDetails(auditLog.details);
+        const email =
+          emailDetails.email || auditLog.user.email || t("unknownUser");
+        return t("auditTrail.receiptEmailed", { email });
+      case "RECEIPT_EMAIL_FAILED":
+        const errorDetails = parseAuditDetails(auditLog.details);
+        const error = errorDetails.error || t("unknownError");
+        return t("auditTrail.emailFailed", { error });
       default:
         return `${action}: ${user}`;
     }
@@ -168,45 +207,63 @@ export function PaymentDetailClient({
     <div className="flex flex-col h-full gap-6">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-2 text-sm text-muted-foreground">
-        <span>{t('breadcrumb.financial')}</span>
+        <span>{t("breadcrumb.financial")}</span>
         <span>/</span>
-        <a href={`/${locale}/financial/payments`} className="hover:text-foreground">
-          {t('breadcrumb.payments')}
+        <a
+          href={`/${locale}/financial/payments`}
+          className="hover:text-foreground"
+        >
+          {t("breadcrumb.payments")}
         </a>
         <span>/</span>
-        <span className="text-foreground font-medium font-mono">{payment.receiptNumber}</span>
+        <span className="text-foreground font-medium font-mono">
+          {payment.receiptNumber}
+        </span>
       </nav>
 
       {/* Payment Details Card */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('card.title')}</CardTitle>
+          <CardTitle>{t("card.title")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Receipt Number */}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
             <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase">{t('card.receiptNumber')}</p>
-              <p className="font-mono text-lg font-semibold mt-1">{payment.receiptNumber}</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase">
+                {t("card.receiptNumber")}
+              </p>
+              <p className="font-mono text-lg font-semibold mt-1">
+                {payment.receiptNumber}
+              </p>
             </div>
 
             {/* Unit */}
             <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase">{t('card.unit')}</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase">
+                {t("card.unit")}
+              </p>
               <p className="text-sm mt-1">
-                {payment.unit.identifier} — {payment.unit.currentOwner?.name || '—'}
+                {payment.unit.identifier} —{" "}
+                {payment.unit.currentOwner?.name || "—"}
               </p>
             </div>
 
             {/* Amount */}
             <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase">{t('card.amount')}</p>
-              <p className="text-lg font-semibold mt-1">{formatCurrency(receiptTotal)}</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase">
+                {t("card.amount")}
+              </p>
+              <p className="text-lg font-semibold mt-1">
+                {formatCurrency(receiptTotal)}
+              </p>
             </div>
 
             {/* Payment Method */}
             <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase">{t('card.method')}</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase">
+                {t("card.method")}
+              </p>
               <div className="flex items-center gap-2 mt-1">
                 {getPaymentMethodIcon(payment.method)}
                 <span className="text-sm">{tMethods(payment.method)}</span>
@@ -216,48 +273,71 @@ export function PaymentDetailClient({
             {/* Reference (if present) */}
             {payment.reference && (
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase">{t('card.reference')}</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase">
+                  {t("card.reference")}
+                </p>
                 <p className="text-sm mt-1">{payment.reference}</p>
               </div>
             )}
 
             {/* Payment Date */}
             <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase">{t('card.paymentDate')}</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase">
+                {t("card.paymentDate")}
+              </p>
               <p className="text-sm mt-1">{formatDate(payment.paymentDate)}</p>
             </div>
 
             {/* Registered By */}
             <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase">{t('card.registeredBy')}</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase">
+                {t("card.registeredBy")}
+              </p>
               <p className="text-sm mt-1">
-                {payment.registeredBy.name || payment.registeredBy.email}, {formatDateTime(payment.createdAt)}
+                {payment.registeredBy.name || payment.registeredBy.email},{" "}
+                {formatDateTime(payment.createdAt)}
               </p>
             </div>
           </div>
 
           {/* Charges Covered Section */}
           <div className="border-t pt-6">
-            <h3 className="font-semibold mb-4">{t('chargeCovered.title')}</h3>
+            <h3 className="font-semibold mb-4">{t("chargeCovered.title")}</h3>
             <div className="space-y-3">
               {allPaymentsForReceipt.map((p) => {
-                const chargeLabel = getChargeLabel(Number(p.charge.amount), Number(p.amount));
+                const chargeLabel = getChargeLabel(
+                  Number(p.charge.amount),
+                  Number(p.amount),
+                );
                 return (
-                  <div key={p.id} className="flex items-start justify-between p-3 rounded-lg bg-muted/50">
+                  <div
+                    key={p.id}
+                    className="flex items-start justify-between p-3 rounded-lg bg-muted/50"
+                  >
                     <div className="flex-1">
-                      <p className="font-medium text-sm">{p.charge.quota?.description ?? 'Payment'}</p>
+                      <p className="font-medium text-sm">
+                        {p.charge.quota?.description ?? "Payment"}
+                      </p>
                       <p className="text-xs text-muted-foreground mt-1">
                         {p.charge.quota?.periodStart
-                          ? `${t('chargeCovered.period')}: ${formatDate(p.charge.quota.periodStart)} – ${formatDate(p.charge.quota.periodEnd)}`
-                          : ''}
+                          ? `${t("chargeCovered.period")}: ${formatDate(p.charge.quota.periodStart)} – ${formatDate(p.charge.quota.periodEnd)}`
+                          : ""}
                       </p>
                     </div>
                     <div className="text-right ml-4">
-                      <p className="font-semibold text-sm">{formatCurrency(p.amount)}</p>
-                      <p className={`text-xs mt-1 ${chargeLabel.label === t('chargeCovered.full') ? 'text-status-success' : 'text-status-warning'}`}>
+                      <p className="font-semibold text-sm">
+                        {formatCurrency(p.amount)}
+                      </p>
+                      <p
+                        className={`text-xs mt-1 ${chargeLabel.label === t("chargeCovered.full") ? "text-status-success" : "text-status-warning"}`}
+                      >
                         {chargeLabel.label}
                       </p>
-                      {chargeLabel.amount && <p className="text-xs text-muted-foreground mt-0.5">{chargeLabel.amount}</p>}
+                      {chargeLabel.amount && (
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {chargeLabel.amount}
+                        </p>
+                      )}
                     </div>
                   </div>
                 );
@@ -267,10 +347,14 @@ export function PaymentDetailClient({
 
           {/* Action Buttons */}
           <div className="border-t pt-6 flex gap-3">
-            <a href={`/api/receipts/${payment.id}/pdf`} target="_blank" rel="noopener noreferrer">
+            <a
+              href={`/api/receipts/${payment.id}/pdf`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <Button variant="outline" size="sm">
                 <FileDown size={16} className="mr-2" />
-                {t('actions.downloadReceipt')}
+                {t("actions.downloadReceipt")}
               </Button>
             </a>
             <Button
@@ -280,7 +364,7 @@ export function PaymentDetailClient({
               disabled={resendLoading}
             >
               <Mail size={16} className="mr-2" />
-              {t('actions.resendEmail')}
+              {t("actions.resendEmail")}
             </Button>
           </div>
 
@@ -288,9 +372,9 @@ export function PaymentDetailClient({
           {resendMessage && (
             <div
               className={`p-3 rounded-lg text-sm ${
-                resendMessage.type === 'success'
-                  ? 'bg-status-success/10 text-status-success'
-                  : 'bg-status-danger/10 text-status-danger'
+                resendMessage.type === "success"
+                  ? "bg-status-success/10 text-status-success"
+                  : "bg-status-danger/10 text-status-danger"
               }`}
             >
               {resendMessage.text}
@@ -302,15 +386,20 @@ export function PaymentDetailClient({
       {/* Audit Trail */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('auditTrail.title')}</CardTitle>
+          <CardTitle>{t("auditTrail.title")}</CardTitle>
         </CardHeader>
         <CardContent>
           {auditLogs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('auditTrail.empty')}</p>
+            <p className="text-sm text-muted-foreground">
+              {t("auditTrail.empty")}
+            </p>
           ) : (
             <dl className="space-y-4">
               {auditLogs.map((log) => (
-                <div key={log.id} className="flex gap-4 pb-4 border-b last:border-b-0 last:pb-0">
+                <div
+                  key={log.id}
+                  className="flex gap-4 pb-4 border-b last:border-b-0 last:pb-0"
+                >
                   <dt className="font-mono text-xs text-muted-foreground shrink-0">
                     {formatDateTime(log.timestamp)}
                   </dt>
