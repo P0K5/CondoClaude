@@ -89,7 +89,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     role: "OWNER",
     condominiumId: "condo-1",
     ...overrides,
-  } as User;
+  };
 }
 
 // ---------------------------------------------------------------------------
