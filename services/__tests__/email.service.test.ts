@@ -8,8 +8,8 @@
  * Each test function returns on pass, throws on failure.
  */
 
-import { sendReceiptEmail, resendReceiptEmail } from '../email.service';
-import type { PrismaClient } from '@prisma/client';
+import { sendReceiptEmail, resendReceiptEmail } from "../email.service";
+import type { PrismaClient } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Mock types
@@ -97,15 +97,15 @@ function buildPrismaMock() {
     payment: {
       findUnique: async ({ where }: Record<string, unknown>) => {
         const w = where as Record<string, unknown>;
-        const payment = payments.find((p) => p.id === w['id']);
+        const payment = payments.find((p) => p.id === w["id"]);
         return payment ?? null;
       },
       findMany: async ({ where }: Record<string, unknown>) => {
         const w = where as Record<string, unknown>;
         return payments.filter(
           (p) =>
-            p.receiptNumber === w['receiptNumber'] &&
-            p.condominiumId === w['condominiumId'],
+            p.receiptNumber === w["receiptNumber"] &&
+            p.condominiumId === w["condominiumId"],
         );
       },
       updateMany: async ({ where, data }: Record<string, unknown>) => {
@@ -114,10 +114,10 @@ function buildPrismaMock() {
         const updated: MockPayment[] = [];
         for (const p of payments) {
           if (
-            p.receiptNumber === w['receiptNumber'] &&
-            p.condominiumId === w['condominiumId']
+            p.receiptNumber === w["receiptNumber"] &&
+            p.condominiumId === w["condominiumId"]
           ) {
-            p.receiptSentAt = d['receiptSentAt'] as Date;
+            p.receiptSentAt = d["receiptSentAt"] as Date;
             updated.push(p);
           }
         }
@@ -128,13 +128,13 @@ function buildPrismaMock() {
       create: async ({ data }: Record<string, unknown>) => {
         const d = data as Record<string, unknown>;
         const log: MockAuditLog = {
-          id: nextId('audit'),
-          action: d['action'] as string,
-          entityType: d['entityType'] as string,
-          entityId: d['entityId'] as string,
-          userId: d['userId'] as string,
-          condominiumId: d['condominiumId'] as string,
-          details: d['details'],
+          id: nextId("audit"),
+          action: d["action"] as string,
+          entityType: d["entityType"] as string,
+          entityId: d["entityId"] as string,
+          userId: d["userId"] as string,
+          condominiumId: d["condominiumId"] as string,
+          details: d["details"],
         };
         auditLogs.push(log);
         return log;
@@ -184,43 +184,43 @@ function makePayment(
   return {
     id: overrides.id,
     condominiumId: overrides.condominiumId,
-    chargeId: overrides.chargeId ?? 'charge-1',
-    unitId: overrides.unitId ?? 'unit-1',
-    amount: overrides.amount ?? { toFixed: () => '450.00' },
-    method: overrides.method ?? 'TRANSFER',
-    receiptNumber: overrides.receiptNumber ?? 'REC-2026-0001',
+    chargeId: overrides.chargeId ?? "charge-1",
+    unitId: overrides.unitId ?? "unit-1",
+    amount: overrides.amount ?? { toFixed: () => "450.00" },
+    method: overrides.method ?? "TRANSFER",
+    receiptNumber: overrides.receiptNumber ?? "REC-2026-0001",
     receiptSentAt: overrides.receiptSentAt ?? null,
-    paymentDate: overrides.paymentDate ?? new Date('2026-04-11'),
-    registeredById: overrides.registeredById ?? 'user-1',
+    paymentDate: overrides.paymentDate ?? new Date("2026-04-11"),
+    registeredById: overrides.registeredById ?? "user-1",
     unit: overrides.unit ?? {
-      id: 'unit-1',
-      identifier: 'A01',
+      id: "unit-1",
+      identifier: "A01",
       condominiumId: overrides.condominiumId,
       condominium: {
         id: overrides.condominiumId,
-        name: 'Test Condominium',
-        address: 'Test Address',
-        nif: '123456789',
+        name: "Test Condominium",
+        address: "Test Address",
+        nif: "123456789",
       },
       currentOwner: {
-        id: 'owner-1',
-        name: 'Owner Name',
-        email: 'owner@example.com',
-        nif: '987654321',
+        id: "owner-1",
+        name: "Owner Name",
+        email: "owner@example.com",
+        nif: "987654321",
       },
     },
     charge: overrides.charge ?? {
-      id: 'charge-1',
-      quotaId: 'quota-1',
+      id: "charge-1",
+      quotaId: "quota-1",
       quota: {
-        id: 'quota-1',
-        description: 'March 2026 Fee',
+        id: "quota-1",
+        description: "March 2026 Fee",
       },
     },
     registeredBy: overrides.registeredBy ?? {
-      id: 'user-1',
-      name: 'Admin User',
-      email: 'admin@example.com',
+      id: "user-1",
+      name: "Admin User",
+      email: "admin@example.com",
     },
   };
 }
@@ -230,116 +230,129 @@ function makePayment(
 // ---------------------------------------------------------------------------
 
 async function runTests() {
-  console.log('\nRunning email.service tests...\n');
+  console.log("\nRunning email.service tests...\n");
 
   // ── Happy path: email sent successfully, receiptSentAt updated ────────────
 
-  await test('sendReceiptEmail: happy path — email sent, receiptSentAt updated', async () => {
+  await test("sendReceiptEmail: happy path — email sent, receiptSentAt updated", async () => {
     const prisma = buildPrismaMock();
     const payment = makePayment({
-      id: 'payment-1',
-      condominiumId: 'condo-1',
+      id: "payment-1",
+      condominiumId: "condo-1",
     });
     prisma._payments().push(payment);
 
-    const result = await sendReceiptEmail(prisma, 'payment-1', 'pt');
+    const result = await sendReceiptEmail(prisma, "payment-1", "pt");
 
     // Email would be sent via Resend in real scenario, but we're testing the service logic
     // In a real test, we'd mock Resend or use a testing library
     // For now, we just verify the service handles the flow correctly
-    assert(typeof result === 'object', 'should return result object');
+    assert(typeof result === "object", "should return result object");
   });
 
   // ── No owner email: skip sending, log warning ────────────────────────────
 
-  await test('sendReceiptEmail: no owner email — skip send, log warning', async () => {
+  await test("sendReceiptEmail: no owner email — skip send, log warning", async () => {
     const prisma = buildPrismaMock();
     const payment = makePayment({
-      id: 'payment-1',
-      condominiumId: 'condo-1',
+      id: "payment-1",
+      condominiumId: "condo-1",
       unit: {
-        id: 'unit-1',
-        identifier: 'A01',
-        condominiumId: 'condo-1',
+        id: "unit-1",
+        identifier: "A01",
+        condominiumId: "condo-1",
         condominium: {
-          id: 'condo-1',
-          name: 'Test Condominium',
-          address: 'Test Address',
+          id: "condo-1",
+          name: "Test Condominium",
+          address: "Test Address",
         },
         currentOwner: null, // No owner
       } as unknown as MockUnit,
     });
     prisma._payments().push(payment);
 
-    const result = await sendReceiptEmail(prisma, 'payment-1', 'pt');
+    const result = await sendReceiptEmail(prisma, "payment-1", "pt");
 
-    assert(!result.success, 'should return success: false when no owner email');
+    assert(!result.success, "should return success: false when no owner email");
     assert(
-      result.error?.includes('No email found'),
+      result.error?.includes("No email found") ?? false,
       `error should mention missing email, got: ${result.error}`,
     );
 
     const auditLogs = prisma._auditLogs();
-    assert(auditLogs.length === 1, `expected 1 audit log, got ${auditLogs.length}`);
     assert(
-      auditLogs[0]!.action === 'RECEIPT_EMAIL_FAILED',
+      auditLogs.length === 1,
+      `expected 1 audit log, got ${auditLogs.length}`,
+    );
+    assert(
+      auditLogs[0]!.action === "RECEIPT_EMAIL_FAILED",
       `expected RECEIPT_EMAIL_FAILED, got ${auditLogs[0]!.action}`,
     );
     assert(
-      auditLogs[0]!.details &&
-      typeof auditLogs[0]!.details === 'object' &&
-      (auditLogs[0]!.details as Record<string, unknown>)['reason'] === 'No email found for unit owner',
-      'audit log should include reason',
+      Boolean(
+        auditLogs[0]!.details &&
+        typeof auditLogs[0]!.details === "object" &&
+        (auditLogs[0]!.details as Record<string, unknown>)["reason"] ===
+          "No email found for unit owner",
+      ),
+      "audit log should include reason",
     );
   });
 
   // ── Payment not found ────────────────────────────────────────────────────
 
-  await test('sendReceiptEmail: payment not found — return error', async () => {
+  await test("sendReceiptEmail: payment not found — return error", async () => {
     const prisma = buildPrismaMock();
 
-    const result = await sendReceiptEmail(prisma, 'nonexistent-payment-id', 'pt');
+    const result = await sendReceiptEmail(
+      prisma,
+      "nonexistent-payment-id",
+      "pt",
+    );
 
-    assert(!result.success, 'should return success: false when payment not found');
     assert(
-      result.error?.includes('not found'),
+      !result.success,
+      "should return success: false when payment not found",
+    );
+    assert(
+      result.error?.includes("not found") ?? false,
       `error should mention payment not found, got: ${result.error}`,
     );
   });
 
   // ── Resend function uses same logic as send ──────────────────────────────
 
-  await test('resendReceiptEmail: delegates to sendReceiptEmail', async () => {
+  await test("resendReceiptEmail: delegates to sendReceiptEmail", async () => {
     const prisma = buildPrismaMock();
     const payment = makePayment({
-      id: 'payment-1',
-      condominiumId: 'condo-1',
-      receiptSentAt: new Date('2026-04-10'), // Already sent once
+      id: "payment-1",
+      condominiumId: "condo-1",
+      receiptSentAt: new Date("2026-04-10"), // Already sent once
     });
     prisma._payments().push(payment);
 
-    const result = await resendReceiptEmail(prisma, 'payment-1', 'pt');
+    const result = await resendReceiptEmail(prisma, "payment-1", "pt");
 
     // resendReceiptEmail should work the same way as sendReceiptEmail
-    assert(typeof result === 'object', 'should return result object');
+    assert(typeof result === "object", "should return result object");
   });
 
   // ── Bilingual support ────────────────────────────────────────────────────
 
-  await test('sendReceiptEmail: accepts locale parameter (pt/en)', async () => {
+  await test("sendReceiptEmail: accepts locale parameter (pt/en)", async () => {
     const prisma = buildPrismaMock();
     const payment = makePayment({
-      id: 'payment-1',
-      condominiumId: 'condo-1',
+      id: "payment-1",
+      condominiumId: "condo-1",
     });
     prisma._payments().push(payment);
 
     // Should accept both locales
-    const resultPt = await sendReceiptEmail(prisma, 'payment-1', 'pt');
-    const resultEn = await sendReceiptEmail(prisma, 'payment-1', 'en');
+    const resultPt = await sendReceiptEmail(prisma, "payment-1", "pt");
+    const resultEn = await sendReceiptEmail(prisma, "payment-1", "en");
 
-    assert(typeof resultPt === 'object', 'should accept pt locale');
-    assert(typeof resultEn === 'object', 'should accept en locale');
+    assert(typeof resultPt === "object", "should accept pt locale");
+    assert(typeof resultEn === "object", "should accept en locale");
   });
 
   console.log(`\n${passed} passed, ${failed} failed\n`);
