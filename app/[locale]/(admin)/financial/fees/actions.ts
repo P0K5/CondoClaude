@@ -42,6 +42,16 @@ async function requireAdmin() {
   return session.user;
 }
 
+/** Shape of each unit fetched for distribution calculation (see the `select` below). */
+type ActiveUnitForDistribution = Prisma.UnitGetPayload<{
+  select: {
+    id: true;
+    identifier: true;
+    permilage: true;
+    currentOwner: { select: { name: true } };
+  };
+}>;
+
 // ---------------------------------------------------------------------------
 // Action result type
 // ---------------------------------------------------------------------------
@@ -158,7 +168,7 @@ export async function calculateDistributionAction(
     const totalAmountDecimal = new Prisma.Decimal(totalAmount);
 
     const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> = activeUnits.map(
-      (u: any) => ({
+      (u: ActiveUnitForDistribution) => ({
         id: u.id,
         permilage: new Prisma.Decimal(u.permilage.toString()),
       }),

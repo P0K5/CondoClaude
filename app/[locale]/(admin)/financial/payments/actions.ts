@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from '@/lib/auth/session';
+import type { Prisma } from '@prisma/client';
 import {
   registerPayment,
   getPayments,
@@ -364,6 +365,13 @@ export interface UnitForPayment {
   hasOutstandingCharges: boolean;
 }
 
+type UnitForPaymentQueryResult = Prisma.UnitGetPayload<{
+  include: {
+    currentOwner: { select: { name: true; email: true } };
+    charges: { select: { id: true } };
+  };
+}>;
+
 // ---------------------------------------------------------------------------
 // getUnitsForPaymentAction
 // ---------------------------------------------------------------------------
@@ -392,7 +400,7 @@ export async function getUnitsForPaymentAction(
       orderBy: { identifier: 'asc' },
     });
 
-    const result: UnitForPayment[] = units.map((unit: any) => ({
+    const result: UnitForPayment[] = units.map((unit: UnitForPaymentQueryResult) => ({
       id: unit.id,
       identifier: unit.identifier,
       ownerName: unit.currentOwner?.name ?? null,
@@ -421,6 +429,12 @@ export interface ChargeForForm {
   dueDate: string; // ISO date string (serializable)
 }
 
+type ChargeForFormQueryResult = Prisma.ChargeGetPayload<{
+  include: {
+    quota: { select: { description: true } };
+  };
+}>;
+
 // ---------------------------------------------------------------------------
 // getOutstandingChargesForFormAction
 // ---------------------------------------------------------------------------
@@ -446,9 +460,12 @@ export async function getOutstandingChargesForFormAction(
       orderBy: { dueDate: 'asc' },
     });
 
-    const result: ChargeForForm[] = charges.map((c: any) => ({
+    const result: ChargeForForm[] = charges.map((c: ChargeForFormQueryResult) => ({
       id: c.id,
-      description: c.quota.description,
+      // `quota` is nullable on Charge (penalty/adjustment charges), but the
+      // outstanding-charges form only ever deals with BUDGET charges, which
+      // always have one — preserves the pre-existing assumption.
+      description: c.quota!.description,
       amount: Number(c.amount),
       paidAmount: Number(c.paidAmount),
       status: c.status as 'PENDING' | 'PARTIAL' | 'OVERDUE',

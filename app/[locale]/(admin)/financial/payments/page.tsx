@@ -6,6 +6,8 @@ import { PaymentsClient } from './payments-client';
 import { getPaymentsAction, getPaymentKPIsAction } from './actions';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import type { PaymentFilter } from '@/services/payment.service';
+import type { PaymentMethod } from '@prisma/client';
 
 interface PaymentsPageProps {
   params: Promise<{ locale: string }>;
@@ -44,7 +46,7 @@ export default async function PaymentsPage({
   const dateToFilter = resolvedSearch.dateTo || '';
 
   // Build filters
-  const filters: any = {};
+  const filters: PaymentFilter = {};
 
   if (search) {
     filters.search = search;
@@ -55,7 +57,9 @@ export default async function PaymentsPage({
   }
 
   if (methodFilter && methodFilter !== 'all') {
-    filters.method = methodFilter;
+    // methodFilter comes from a query param constrained to the dropdown's
+    // own PaymentMethod options (see payments-client.tsx).
+    filters.method = methodFilter as PaymentMethod;
   }
 
   if (dateFromFilter) {

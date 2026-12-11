@@ -152,6 +152,45 @@ export function FeesClient({
   const [searchInput, setSearchInput] = useState(searchParams.search || '');
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // ---------------------------------------------------------------------------
+  // Apply filters client-side (kind + status)
+  // Hooks must run unconditionally, before the `!data` early return below.
+  // ---------------------------------------------------------------------------
+
+  const quotasToDisplay = useMemo(() => {
+    let result = data?.quotas ?? [];
+
+    // Kind filter
+    const kindParam = searchParams.kind;
+    if (kindParam && kindParam !== 'all') {
+      result = result.filter((q) => quotaTypeToKind(q.type) === kindParam);
+    }
+
+    // Status filter
+    if (searchParams.status === 'active') {
+      result = result.filter((q) => getCollectionPercentage(q) < 100);
+    } else if (searchParams.status === 'completed') {
+      result = result.filter((q) => getCollectionPercentage(q) === 100);
+    }
+
+    return result;
+  }, [data, searchParams.kind, searchParams.status]);
+
+  // ---------------------------------------------------------------------------
+  // Group by year
+  // ---------------------------------------------------------------------------
+
+  const groupedByYear = useMemo(() => {
+    const groups = new Map<number, QuotaWithProgress[]>();
+    for (const quota of quotasToDisplay) {
+      const year = getQuotaYear(quota);
+      if (!groups.has(year)) groups.set(year, []);
+      groups.get(year)!.push(quota);
+    }
+    // Sort years descending
+    return Array.from(groups.entries()).sort(([a], [b]) => b - a);
+  }, [quotasToDisplay]);
+
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center py-12 px-4 flex-1">
@@ -221,44 +260,6 @@ export function FeesClient({
     (!!searchParams.status && searchParams.status !== 'all') ||
     (!!searchParams.kind && searchParams.kind !== 'all') ||
     !!searchParams.year;
-
-  // ---------------------------------------------------------------------------
-  // Apply filters client-side (kind + status)
-  // ---------------------------------------------------------------------------
-
-  const quotasToDisplay = useMemo(() => {
-    let result = data.quotas;
-
-    // Kind filter
-    const kindParam = searchParams.kind;
-    if (kindParam && kindParam !== 'all') {
-      result = result.filter((q) => quotaTypeToKind(q.type) === kindParam);
-    }
-
-    // Status filter
-    if (searchParams.status === 'active') {
-      result = result.filter((q) => getCollectionPercentage(q) < 100);
-    } else if (searchParams.status === 'completed') {
-      result = result.filter((q) => getCollectionPercentage(q) === 100);
-    }
-
-    return result;
-  }, [data.quotas, searchParams.kind, searchParams.status]);
-
-  // ---------------------------------------------------------------------------
-  // Group by year
-  // ---------------------------------------------------------------------------
-
-  const groupedByYear = useMemo(() => {
-    const groups = new Map<number, QuotaWithProgress[]>();
-    for (const quota of quotasToDisplay) {
-      const year = getQuotaYear(quota);
-      if (!groups.has(year)) groups.set(year, []);
-      groups.get(year)!.push(quota);
-    }
-    // Sort years descending
-    return Array.from(groups.entries()).sort(([a], [b]) => b - a);
-  }, [quotasToDisplay]);
 
   // ---------------------------------------------------------------------------
   // Render

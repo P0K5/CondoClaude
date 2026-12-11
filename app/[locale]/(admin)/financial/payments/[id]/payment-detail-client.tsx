@@ -36,6 +36,21 @@ interface AuditLogWithUser {
   };
 }
 
+/** Shape of the `AuditLog.details` JSON blob for receipt-related actions. */
+interface AuditLogDetails {
+  receiptNumber?: string;
+  email?: string;
+  error?: string;
+}
+
+/** Narrow `AuditLog.details` (Prisma JsonValue) to the shape we read from it. */
+function parseAuditDetails(details: Prisma.JsonValue): AuditLogDetails {
+  if (details && typeof details === 'object' && !Array.isArray(details)) {
+    return details as AuditLogDetails;
+  }
+  return {};
+}
+
 interface PaymentDetailClientProps {
   payment: PaymentWithDetails;
   allPaymentsForReceipt: PaymentWithDetails[];
@@ -144,16 +159,16 @@ export function PaymentDetailClient({
       case 'PAYMENT_REGISTERED':
         return t('auditTrail.paymentRegistered', { user });
       case 'RECEIPT_GENERATED':
-        const details = auditLog.details as any;
-        const receiptNum = details?.receiptNumber || payment.receiptNumber;
+        const details = parseAuditDetails(auditLog.details);
+        const receiptNum = details.receiptNumber || payment.receiptNumber;
         return t('auditTrail.receiptGenerated', { number: receiptNum });
       case 'RECEIPT_EMAILED':
-        const emailDetails = auditLog.details as any;
-        const email = emailDetails?.email || auditLog.user.email;
+        const emailDetails = parseAuditDetails(auditLog.details);
+        const email = emailDetails.email || auditLog.user.email || t('unknownUser');
         return t('auditTrail.receiptEmailed', { email });
       case 'RECEIPT_EMAIL_FAILED':
-        const errorDetails = auditLog.details as any;
-        const error = errorDetails?.error || t('unknownError');
+        const errorDetails = parseAuditDetails(auditLog.details);
+        const error = errorDetails.error || t('unknownError');
         return t('auditTrail.emailFailed', { error });
       default:
         return `${action}: ${user}`;
