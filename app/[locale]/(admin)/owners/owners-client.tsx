@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import { useState, useRef } from 'react';
-import { useTranslations, useLocale } from 'next-intl';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
+import { useState, useRef } from "react";
+import { useTranslations, useLocale } from "next-intl";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -13,14 +13,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -28,31 +28,37 @@ import {
   DialogTitle,
   DialogFooter,
   DialogDescription,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { FilterBar, type FilterDefinition } from '@/components/common/FilterBar';
-import { EmptyState } from '@/components/common/EmptyState';
-import { Users, MoreVertical } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import type { PaginatedUsers, UserWithUnits } from '@/services/user.service';
-import { getUserStatus } from '@/services/user.service';
-import type { UserRole } from '@prisma/client';
+} from "@/components/ui/select";
+import {
+  FilterBar,
+  type FilterDefinition,
+} from "@/components/common/FilterBar";
+import { EmptyState } from "@/components/common/EmptyState";
+import { Users, MoreVertical } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type {
+  SerializedPaginatedUsers,
+  SerializedUserWithUnits,
+} from "@/services/user.service";
+import { getUserStatus } from "@/services/user.service";
+import type { UserRole } from "@prisma/client";
 import {
   updateUserAction,
   deactivateUserAction,
   activateUserAction,
   deleteUserAction,
   changeRoleAction,
-} from './actions';
+} from "./actions";
 
 interface OwnersClientProps {
-  data: PaginatedUsers | null;
+  data: SerializedPaginatedUsers | null;
   currentPage: number;
   searchParams: {
     search: string;
@@ -61,69 +67,85 @@ interface OwnersClientProps {
   };
 }
 
-function getRoleBadgeVariant(role: UserRole): 'default' | 'secondary' | 'outline' {
+function getRoleBadgeVariant(
+  role: UserRole,
+): "default" | "secondary" | "outline" {
   switch (role) {
-    case 'ADMIN':
-      return 'default';
-    case 'OWNER':
-      return 'default';
-    case 'TENANT':
-      return 'secondary';
-    case 'VIEWER':
-      return 'outline';
+    case "ADMIN":
+      return "default";
+    case "OWNER":
+      return "default";
+    case "TENANT":
+      return "secondary";
+    case "VIEWER":
+      return "outline";
     default:
-      return 'default';
+      return "default";
   }
 }
 
-function getStatusBadgeVariant(status: string): 'success' | 'info' | 'outline' {
+function getStatusBadgeVariant(status: string): "success" | "info" | "outline" {
   switch (status) {
-    case 'Active':
-      return 'success';
-    case 'Invited':
-      return 'info';
-    case 'Deactivated':
-      return 'outline';
+    case "Active":
+      return "success";
+    case "Invited":
+      return "info";
+    case "Deactivated":
+      return "outline";
     default:
-      return 'outline';
+      return "outline";
   }
 }
 
-export function OwnersClient({ data, currentPage, searchParams }: OwnersClientProps) {
-  const t = useTranslations('owners');
-  const tCommon = useTranslations('common');
+export function OwnersClient({
+  data,
+  currentPage,
+  searchParams,
+}: OwnersClientProps) {
+  const t = useTranslations("owners");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
 
   // Local search state — input is controlled locally, navigation is debounced
-  const [searchInput, setSearchInput] = useState(searchParams.search || '');
+  const [searchInput, setSearchInput] = useState(searchParams.search || "");
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Dialog state
-  const [editUser, setEditUser] = useState<UserWithUnits | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', nif: '' });
+  const [editUser, setEditUser] = useState<SerializedUserWithUnits | null>(
+    null,
+  );
+  const [editForm, setEditForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    nif: "",
+  });
   const [editError, setEditError] = useState<string | null>(null);
   const [editPending, setEditPending] = useState(false);
 
-  const [changeRoleUser, setChangeRoleUser] = useState<UserWithUnits | null>(null);
-  const [newRole, setNewRole] = useState<UserRole>('OWNER');
+  const [changeRoleUser, setChangeRoleUser] =
+    useState<SerializedUserWithUnits | null>(null);
+  const [newRole, setNewRole] = useState<UserRole>("OWNER");
   const [roleError, setRoleError] = useState<string | null>(null);
   const [rolePending, setRolePending] = useState(false);
 
-  const [confirmToggleUser, setConfirmToggleUser] = useState<UserWithUnits | null>(null);
+  const [confirmToggleUser, setConfirmToggleUser] =
+    useState<SerializedUserWithUnits | null>(null);
   const [togglePending, setTogglePending] = useState(false);
   const [toggleError, setToggleError] = useState<string | null>(null);
 
-  const [confirmDeleteUser, setConfirmDeleteUser] = useState<UserWithUnits | null>(null);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [confirmDeleteUser, setConfirmDeleteUser] =
+    useState<SerializedUserWithUnits | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center py-12 px-4 flex-1">
-        <p className="text-destructive">{t('error')}</p>
+        <p className="text-destructive">{t("error")}</p>
       </div>
     );
   }
@@ -134,27 +156,34 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     searchDebounceRef.current = setTimeout(() => {
       const newParams = new URLSearchParams(params);
-      if (value) newParams.set('search', value); else newParams.delete('search');
-      newParams.set('page', '1');
+      if (value) newParams.set("search", value);
+      else newParams.delete("search");
+      newParams.set("page", "1");
       router.push(`/${locale}/owners?${newParams.toString()}`);
     }, 350);
   };
 
   const handleFilterChange = (filterId: string, value: string) => {
     const newParams = new URLSearchParams(params);
-    if (value && value !== 'all') newParams.set(filterId, value); else newParams.delete(filterId);
-    newParams.set('page', '1');
+    if (value && value !== "all") newParams.set(filterId, value);
+    else newParams.delete(filterId);
+    newParams.set("page", "1");
     router.push(`/${locale}/owners?${newParams.toString()}`);
   };
 
   const handleReset = () => {
-    setSearchInput('');
+    setSearchInput("");
     router.push(`/${locale}/owners`);
   };
 
   // --- Edit dialog ---
-  function openEdit(user: UserWithUnits) {
-    setEditForm({ name: user.name ?? '', email: user.email ?? '', phone: user.phone ?? '', nif: user.nif ?? '' });
+  function openEdit(user: SerializedUserWithUnits) {
+    setEditForm({
+      name: user.name ?? "",
+      email: user.email ?? "",
+      phone: user.phone ?? "",
+      nif: user.nif ?? "",
+    });
     setEditError(null);
     setEditUser(user);
   }
@@ -180,7 +209,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
   }
 
   // --- Change role dialog ---
-  function openChangeRole(user: UserWithUnits) {
+  function openChangeRole(user: SerializedUserWithUnits) {
     setNewRole(user.role);
     setRoleError(null);
     setChangeRoleUser(user);
@@ -201,7 +230,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
   }
 
   // --- Toggle active dialog ---
-  function openToggle(user: UserWithUnits) {
+  function openToggle(user: SerializedUserWithUnits) {
     setToggleError(null);
     setConfirmToggleUser(user);
   }
@@ -211,7 +240,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
     setTogglePending(true);
     setToggleError(null);
     const status = getUserStatus(confirmToggleUser);
-    const isActive = status === 'Active';
+    const isActive = status === "Active";
     const result = isActive
       ? await deactivateUserAction(confirmToggleUser.id)
       : await activateUserAction(confirmToggleUser.id);
@@ -233,7 +262,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
     setDeletePending(false);
     if (result.success) {
       setConfirmDeleteUser(null);
-      setDeleteConfirmText('');
+      setDeleteConfirmText("");
       router.refresh();
     } else {
       setDeleteError(result.error);
@@ -242,31 +271,31 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
 
   const filters: FilterDefinition[] = [
     {
-      id: 'role',
-      label: t('filters.roleFilter'),
+      id: "role",
+      label: t("filters.roleFilter"),
       options: [
-        { value: 'all', label: t('filters.allRoles') },
-        { value: 'ADMIN', label: t('roles.ADMIN') },
-        { value: 'OWNER', label: t('roles.OWNER') },
-        { value: 'TENANT', label: t('roles.TENANT') },
-        { value: 'VIEWER', label: t('roles.VIEWER') },
+        { value: "all", label: t("filters.allRoles") },
+        { value: "ADMIN", label: t("roles.ADMIN") },
+        { value: "OWNER", label: t("roles.OWNER") },
+        { value: "TENANT", label: t("roles.TENANT") },
+        { value: "VIEWER", label: t("roles.VIEWER") },
       ],
     },
     {
-      id: 'status',
-      label: t('filters.statusFilter'),
+      id: "status",
+      label: t("filters.statusFilter"),
       options: [
-        { value: 'all', label: t('filters.allStatuses') },
-        { value: 'active', label: t('statusBadges.active') },
-        { value: 'invited', label: t('statusBadges.invited') },
-        { value: 'inactive', label: t('statusBadges.inactive') },
+        { value: "all", label: t("filters.allStatuses") },
+        { value: "active", label: t("statusBadges.active") },
+        { value: "invited", label: t("statusBadges.invited") },
+        { value: "inactive", label: t("statusBadges.inactive") },
       ],
     },
   ];
 
   const filterValues = {
-    role: searchParams.role || 'all',
-    status: searchParams.status || 'all',
+    role: searchParams.role || "all",
+    status: searchParams.status || "all",
   };
 
   return (
@@ -279,7 +308,7 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
         searchValue={searchInput}
         onSearchChange={handleSearchChange}
         onReset={handleReset}
-        searchPlaceholder={t('filters.searchPlaceholder')}
+        searchPlaceholder={t("filters.searchPlaceholder")}
       />
 
       {/* Content */}
@@ -288,15 +317,15 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
           {searchInput || searchParams.role || searchParams.status ? (
             <EmptyState
               icon={<Users size={48} />}
-              title={t('noResults.title')}
-              description={t('noResults.description')}
+              title={t("noResults.title")}
+              description={t("noResults.description")}
             />
           ) : (
             <EmptyState
               icon={<Users size={48} />}
-              title={t('empty.title')}
-              description={t('empty.description')}
-              action={{ label: t('inviteButton'), onClick: () => {} }}
+              title={t("empty.title")}
+              description={t("empty.description")}
+              action={{ label: t("inviteButton"), onClick: () => {} }}
             />
           )}
         </div>
@@ -306,27 +335,41 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('table.name')}</TableHead>
-                  <TableHead>{t('table.email')}</TableHead>
-                  <TableHead>{t('table.role')}</TableHead>
-                  <TableHead>{t('table.units')}</TableHead>
-                  <TableHead>{t('table.status')}</TableHead>
-                  <TableHead className="text-right">{t('table.actions')}</TableHead>
+                  <TableHead>{t("table.name")}</TableHead>
+                  <TableHead>{t("table.email")}</TableHead>
+                  <TableHead>{t("table.role")}</TableHead>
+                  <TableHead>{t("table.units")}</TableHead>
+                  <TableHead>{t("table.status")}</TableHead>
+                  <TableHead className="text-right">
+                    {t("table.actions")}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.users.map((user: UserWithUnits) => {
+                {data.users.map((user: SerializedUserWithUnits) => {
                   const userStatus = getUserStatus(user);
-                  const isPending = userStatus === 'Invited';
-                  const isActive = userStatus === 'Active';
-                  const unitIds = user.ownedUnits.map((u) => u.identifier).join(', ');
+                  const isPending = userStatus === "Invited";
+                  const isActive = userStatus === "Active";
+                  const unitIds = user.ownedUnits
+                    .map((u) => u.identifier)
+                    .join(", ");
 
                   return (
-                    <TableRow key={user.id} className={isPending ? 'opacity-60' : ''}>
-                      <TableCell className={cn('font-medium', isPending && 'text-muted-foreground')}>
+                    <TableRow
+                      key={user.id}
+                      className={isPending ? "opacity-60" : ""}
+                    >
+                      <TableCell
+                        className={cn(
+                          "font-medium",
+                          isPending && "text-muted-foreground",
+                        )}
+                      >
                         {user.name}
                       </TableCell>
-                      <TableCell className={isPending ? 'text-muted-foreground' : ''}>
+                      <TableCell
+                        className={isPending ? "text-muted-foreground" : ""}
+                      >
                         {user.email}
                       </TableCell>
                       <TableCell>
@@ -334,56 +377,76 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
                           {t(`roles.${user.role}`)}
                         </Badge>
                       </TableCell>
-                      <TableCell className={isPending ? 'text-muted-foreground' : ''}>
-                        {unitIds || '—'}
+                      <TableCell
+                        className={isPending ? "text-muted-foreground" : ""}
+                      >
+                        {unitIds || "—"}
                       </TableCell>
                       <TableCell>
                         <Badge variant={getStatusBadgeVariant(userStatus)}>
-                          {t(`statusBadges.${userStatus === 'Deactivated' ? 'inactive' : userStatus.toLowerCase()}`)}
+                          {t(
+                            `statusBadges.${userStatus === "Deactivated" ? "inactive" : userStatus.toLowerCase()}`,
+                          )}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0"
+                            >
                               <MoreVertical size={16} />
-                              <span className="sr-only">{t('table.actions')}</span>
+                              <span className="sr-only">
+                                {t("table.actions")}
+                              </span>
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onSelect={() => openEdit(user)}>
-                              {t('actions.edit')}
+                              {t("actions.edit")}
                             </DropdownMenuItem>
                             {!isPending && (
-                              <DropdownMenuItem onSelect={() => openChangeRole(user)}>
-                                {t('actions.changeRole')}
+                              <DropdownMenuItem
+                                onSelect={() => openChangeRole(user)}
+                              >
+                                {t("actions.changeRole")}
                               </DropdownMenuItem>
                             )}
                             <DropdownMenuSeparator />
                             {isPending ? (
                               <DropdownMenuItem
                                 className="text-destructive"
-                                onSelect={() => { setDeleteError(null); setConfirmDeleteUser(user); }}
+                                onSelect={() => {
+                                  setDeleteError(null);
+                                  setConfirmDeleteUser(user);
+                                }}
                               >
-                                {t('actions.delete')}
+                                {t("actions.delete")}
                               </DropdownMenuItem>
                             ) : isActive ? (
                               <DropdownMenuItem
                                 className="text-destructive"
                                 onSelect={() => openToggle(user)}
                               >
-                                {t('actions.deactivate')}
+                                {t("actions.deactivate")}
                               </DropdownMenuItem>
                             ) : (
                               <>
-                                <DropdownMenuItem onSelect={() => openToggle(user)}>
-                                  {t('actions.activate')}
+                                <DropdownMenuItem
+                                  onSelect={() => openToggle(user)}
+                                >
+                                  {t("actions.activate")}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   className="text-destructive"
-                                  onSelect={() => { setDeleteError(null); setConfirmDeleteUser(user); }}
+                                  onSelect={() => {
+                                    setDeleteError(null);
+                                    setConfirmDeleteUser(user);
+                                  }}
                                 >
-                                  {t('actions.delete')}
+                                  {t("actions.delete")}
                                 </DropdownMenuItem>
                               </>
                             )}
@@ -400,7 +463,8 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
           {data.totalPages > 1 && (
             <div className="flex items-center justify-between py-4 border-t border-border">
               <p className="text-sm text-muted-foreground">
-                {tCommon('pagination.page')} {data.page} {tCommon('pagination.of')} {data.totalPages}
+                {tCommon("pagination.page")} {data.page}{" "}
+                {tCommon("pagination.of")} {data.totalPages}
               </p>
               <div className="flex gap-2">
                 <Button
@@ -409,11 +473,11 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
                   disabled={data.page === 1}
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
-                    newParams.set('page', String(data.page - 1));
+                    newParams.set("page", String(data.page - 1));
                     router.push(`/${locale}/owners?${newParams.toString()}`);
                   }}
                 >
-                  {tCommon('pagination.previous')}
+                  {tCommon("pagination.previous")}
                 </Button>
                 <Button
                   variant="outline"
@@ -421,11 +485,11 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
                   disabled={data.page === data.totalPages}
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
-                    newParams.set('page', String(data.page + 1));
+                    newParams.set("page", String(data.page + 1));
                     router.push(`/${locale}/owners?${newParams.toString()}`);
                   }}
                 >
-                  {tCommon('pagination.next')}
+                  {tCommon("pagination.next")}
                 </Button>
               </div>
             </div>
@@ -434,52 +498,81 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
       )}
 
       {/* Edit Dialog */}
-      <Dialog open={!!editUser} onOpenChange={(open) => { if (!open) setEditUser(null); }}>
+      <Dialog
+        open={!!editUser}
+        onOpenChange={(open) => {
+          if (!open) setEditUser(null);
+        }}
+      >
         <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>{t('editDialog.title')}</DialogTitle>
+            <DialogTitle>{t("editDialog.title")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleEditSubmit} className="space-y-4 pt-2">
             <div className="space-y-1">
-              <label className="text-sm font-medium">{t('inviteDialog.fields.name')}</label>
+              <label className="text-sm font-medium">
+                {t("inviteDialog.fields.name")}
+              </label>
               <Input
                 value={editForm.name}
-                onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
-                placeholder={t('inviteDialog.placeholders.name')}
+                onChange={(e) =>
+                  setEditForm((p) => ({ ...p, name: e.target.value }))
+                }
+                placeholder={t("inviteDialog.placeholders.name")}
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium">{t('inviteDialog.fields.email')}</label>
+              <label className="text-sm font-medium">
+                {t("inviteDialog.fields.email")}
+              </label>
               <Input
                 type="email"
                 value={editForm.email}
-                onChange={(e) => setEditForm((p) => ({ ...p, email: e.target.value }))}
-                placeholder={t('inviteDialog.placeholders.email')}
+                onChange={(e) =>
+                  setEditForm((p) => ({ ...p, email: e.target.value }))
+                }
+                placeholder={t("inviteDialog.placeholders.email")}
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium">{t('inviteDialog.fields.phone')}</label>
+              <label className="text-sm font-medium">
+                {t("inviteDialog.fields.phone")}
+              </label>
               <Input
                 value={editForm.phone}
-                onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
-                placeholder={t('inviteDialog.placeholders.phone')}
+                onChange={(e) =>
+                  setEditForm((p) => ({ ...p, phone: e.target.value }))
+                }
+                placeholder={t("inviteDialog.placeholders.phone")}
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium">{t('inviteDialog.fields.nif')}</label>
+              <label className="text-sm font-medium">
+                {t("inviteDialog.fields.nif")}
+              </label>
               <Input
                 value={editForm.nif}
-                onChange={(e) => setEditForm((p) => ({ ...p, nif: e.target.value }))}
-                placeholder={t('inviteDialog.placeholders.nif')}
+                onChange={(e) =>
+                  setEditForm((p) => ({ ...p, nif: e.target.value }))
+                }
+                placeholder={t("inviteDialog.placeholders.nif")}
               />
             </div>
-            {editError && <p className="text-sm text-destructive">{editError}</p>}
+            {editError && (
+              <p className="text-sm text-destructive">{editError}</p>
+            )}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setEditUser(null)}>
-                {tCommon('buttons.cancel')}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditUser(null)}
+              >
+                {tCommon("buttons.cancel")}
               </Button>
               <Button type="submit" disabled={editPending}>
-                {editPending ? t('editDialog.submitting') : t('editDialog.submitButton')}
+                {editPending
+                  ? t("editDialog.submitting")
+                  : t("editDialog.submitButton")}
               </Button>
             </DialogFooter>
           </form>
@@ -487,96 +580,151 @@ export function OwnersClient({ data, currentPage, searchParams }: OwnersClientPr
       </Dialog>
 
       {/* Change Role Dialog */}
-      <Dialog open={!!changeRoleUser} onOpenChange={(open) => { if (!open) setChangeRoleUser(null); }}>
+      <Dialog
+        open={!!changeRoleUser}
+        onOpenChange={(open) => {
+          if (!open) setChangeRoleUser(null);
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{t('changeRoleDialog.title')}</DialogTitle>
+            <DialogTitle>{t("changeRoleDialog.title")}</DialogTitle>
             <DialogDescription>
-              {changeRoleUser && t('changeRoleDialog.description', { name: changeRoleUser.name ?? changeRoleUser.email })}
+              {changeRoleUser &&
+                t("changeRoleDialog.description", {
+                  name: changeRoleUser.name ?? changeRoleUser.email,
+                })}
             </DialogDescription>
           </DialogHeader>
           <div className="py-2">
-            <Select value={newRole} onValueChange={(v) => setNewRole(v as UserRole)}>
+            <Select
+              value={newRole}
+              onValueChange={(v) => setNewRole(v as UserRole)}
+            >
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="OWNER">{t('roles.OWNER')}</SelectItem>
-                <SelectItem value="TENANT">{t('roles.TENANT')}</SelectItem>
-                <SelectItem value="VIEWER">{t('roles.VIEWER')}</SelectItem>
-                <SelectItem value="ADMIN">{t('roles.ADMIN')}</SelectItem>
+                <SelectItem value="OWNER">{t("roles.OWNER")}</SelectItem>
+                <SelectItem value="TENANT">{t("roles.TENANT")}</SelectItem>
+                <SelectItem value="VIEWER">{t("roles.VIEWER")}</SelectItem>
+                <SelectItem value="ADMIN">{t("roles.ADMIN")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           {roleError && <p className="text-sm text-destructive">{roleError}</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setChangeRoleUser(null)}>
-              {tCommon('buttons.cancel')}
+              {tCommon("buttons.cancel")}
             </Button>
             <Button onClick={handleChangeRole} disabled={rolePending}>
-              {rolePending ? t('changeRoleDialog.submitting') : t('changeRoleDialog.submitButton')}
+              {rolePending
+                ? t("changeRoleDialog.submitting")
+                : t("changeRoleDialog.submitButton")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={!!confirmDeleteUser} onOpenChange={(open) => { if (!open) { setConfirmDeleteUser(null); setDeleteConfirmText(''); } }}>
+      <Dialog
+        open={!!confirmDeleteUser}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmDeleteUser(null);
+            setDeleteConfirmText("");
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{t('deleteConfirm.title')}</DialogTitle>
+            <DialogTitle>{t("deleteConfirm.title")}</DialogTitle>
             <DialogDescription>
-              {confirmDeleteUser && t('deleteConfirm.description', { name: confirmDeleteUser.name ?? confirmDeleteUser.email })}
+              {confirmDeleteUser &&
+                t("deleteConfirm.description", {
+                  name: confirmDeleteUser.name ?? confirmDeleteUser.email,
+                })}
             </DialogDescription>
           </DialogHeader>
-          {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
+          {deleteError && (
+            <p className="text-sm text-destructive">{deleteError}</p>
+          )}
           <Input
             type="text"
-            placeholder={confirmDeleteUser?.name ?? confirmDeleteUser?.email ?? ''}
+            placeholder={
+              confirmDeleteUser?.name ?? confirmDeleteUser?.email ?? ""
+            }
             value={deleteConfirmText}
             onChange={(e) => setDeleteConfirmText(e.target.value)}
           />
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setConfirmDeleteUser(null); setDeleteConfirmText(''); }}>
-              {t('deleteConfirm.cancel')}
+            <Button
+              variant="outline"
+              onClick={() => {
+                setConfirmDeleteUser(null);
+                setDeleteConfirmText("");
+              }}
+            >
+              {t("deleteConfirm.cancel")}
             </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deletePending || deleteConfirmText !== (confirmDeleteUser?.name ?? confirmDeleteUser?.email ?? '')}>
-              {t('deleteConfirm.confirm')}
+            <Button
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={
+                deletePending ||
+                deleteConfirmText !==
+                  (confirmDeleteUser?.name ?? confirmDeleteUser?.email ?? "")
+              }
+            >
+              {t("deleteConfirm.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {confirmToggleUser && (() => {
-        const status = getUserStatus(confirmToggleUser);
-        const isActive = status === 'Active';
-        const ns = isActive ? 'deactivateConfirm' : 'activateConfirm';
-        return (
-          <Dialog open onOpenChange={(open) => { if (!open) setConfirmToggleUser(null); }}>
-            <DialogContent className="sm:max-w-sm">
-              <DialogHeader>
-                <DialogTitle>{t(`${ns}.title`)}</DialogTitle>
-                <DialogDescription>
-                  {t(`${ns}.description`, { name: confirmToggleUser.name ?? confirmToggleUser.email })}
-                </DialogDescription>
-              </DialogHeader>
-              {toggleError && <p className="text-sm text-destructive">{toggleError}</p>}
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setConfirmToggleUser(null)}>
-                  {t(`${ns}.cancel`)}
-                </Button>
-                <Button
-                  variant={isActive ? 'destructive' : 'default'}
-                  onClick={handleToggle}
-                  disabled={togglePending}
-                >
-                  {t(`${ns}.confirm`)}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        );
-      })()}
+      {confirmToggleUser &&
+        (() => {
+          const status = getUserStatus(confirmToggleUser);
+          const isActive = status === "Active";
+          const ns = isActive ? "deactivateConfirm" : "activateConfirm";
+          return (
+            <Dialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setConfirmToggleUser(null);
+              }}
+            >
+              <DialogContent className="sm:max-w-sm">
+                <DialogHeader>
+                  <DialogTitle>{t(`${ns}.title`)}</DialogTitle>
+                  <DialogDescription>
+                    {t(`${ns}.description`, {
+                      name: confirmToggleUser.name ?? confirmToggleUser.email,
+                    })}
+                  </DialogDescription>
+                </DialogHeader>
+                {toggleError && (
+                  <p className="text-sm text-destructive">{toggleError}</p>
+                )}
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    onClick={() => setConfirmToggleUser(null)}
+                  >
+                    {t(`${ns}.cancel`)}
+                  </Button>
+                  <Button
+                    variant={isActive ? "destructive" : "default"}
+                    onClick={handleToggle}
+                    disabled={togglePending}
+                  >
+                    {t(`${ns}.confirm`)}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          );
+        })()}
     </div>
   );
 }

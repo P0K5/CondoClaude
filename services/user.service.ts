@@ -1,4 +1,4 @@
-import type { PrismaClient, UserRole, Prisma } from '@prisma/client';
+import type { PrismaClient, UserRole, Prisma } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -28,6 +28,34 @@ export type UserWithUnits = Prisma.UserGetPayload<{
   include: { ownedUnits: true; tenantUnit: true };
 }>;
 
+/**
+ * UserWithUnits with Decimal fields on nested unit relations converted to
+ * plain numbers, for passing across the server→client component boundary.
+ */
+export type SerializedUnit = Omit<
+  UserWithUnits["ownedUnits"][number],
+  "permilage" | "area"
+> & {
+  permilage: number;
+  area: number | null;
+};
+
+export type SerializedUserWithUnits = Omit<
+  UserWithUnits,
+  "ownedUnits" | "tenantUnit"
+> & {
+  ownedUnits: SerializedUnit[];
+  tenantUnit: SerializedUnit | null;
+};
+
+export interface SerializedPaginatedUsers {
+  users: SerializedUserWithUnits[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface InviteUserData {
   condominiumId: string;
   email: string;
@@ -50,20 +78,27 @@ export interface UpdateUserData {
   tenantUnitId?: string | null;
 }
 
-export type UserStatus = 'Active' | 'Invited' | 'Deactivated';
+export type UserStatus = "Active" | "Invited" | "Deactivated";
 
-export function getUserStatus(user: { isActive: boolean; invitedAt: Date | null }): UserStatus {
-  if (user.isActive) return 'Active';
-  if (user.invitedAt !== null) return 'Invited';
-  return 'Deactivated';
+export function getUserStatus(user: {
+  isActive: boolean;
+  invitedAt: Date | null;
+}): UserStatus {
+  if (user.isActive) return "Active";
+  if (user.invitedAt !== null) return "Invited";
+  return "Deactivated";
 }
 
 /**
  * Serialize a UserWithUnits for the server→client boundary.
  * Converts Decimal fields on nested unit relations to plain numbers.
  */
-export function serializeUserWithUnits(user: UserWithUnits): UserWithUnits {
-  const serializeUnit = (u: { permilage: unknown; area: unknown; [key: string]: unknown }) => ({
+export function serializeUserWithUnits(
+  user: UserWithUnits,
+): SerializedUserWithUnits {
+  const serializeUnit = (
+    u: UserWithUnits["ownedUnits"][number],
+  ): SerializedUnit => ({
     ...u,
     permilage: Number(u.permilage),
     area: u.area != null ? Number(u.area) : null,
@@ -72,7 +107,7 @@ export function serializeUserWithUnits(user: UserWithUnits): UserWithUnits {
     ...user,
     ownedUnits: user.ownedUnits.map(serializeUnit),
     tenantUnit: user.tenantUnit ? serializeUnit(user.tenantUnit) : null,
-  } as UserWithUnits;
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -120,8 +155,8 @@ export async function getUsers(
   if (filters.search) {
     const term = filters.search.trim();
     where.OR = [
-      { name: { contains: term, mode: 'insensitive' } },
-      { email: { contains: term, mode: 'insensitive' } },
+      { name: { contains: term, mode: "insensitive" } },
+      { email: { contains: term, mode: "insensitive" } },
     ];
   }
 
@@ -129,7 +164,7 @@ export async function getUsers(
     prisma.user.findMany({
       where,
       include: { ownedUnits: true, tenantUnit: true },
-      orderBy: { name: 'asc' },
+      orderBy: { name: "asc" },
       skip,
       take: pageSize,
     }),
@@ -170,12 +205,12 @@ export async function inviteUser(
   data: InviteUserData,
 ): Promise<UserWithUnits> {
   if (data.nif && !validateNif(data.nif)) {
-    throw new Error('NIF must be exactly 9 digits.');
+    throw new Error("NIF must be exactly 9 digits.");
   }
 
   // Case-insensitive uniqueness check
   const existing = await prisma.user.findFirst({
-    where: { email: { equals: data.email, mode: 'insensitive' } },
+    where: { email: { equals: data.email, mode: "insensitive" } },
   });
   if (existing) {
     throw new Error(`A user with email "${data.email}" already exists.`);
@@ -188,8 +223,8 @@ export async function inviteUser(
       name: data.name,
       phone: data.phone ?? null,
       nif: data.nif ?? null,
-      role: data.role ?? 'OWNER',
-      locale: data.locale ?? 'pt',
+      role: data.role ?? "OWNER",
+      locale: data.locale ?? "pt",
       isActive: false,
       invitedAt: new Date(),
       invitedBy: data.invitedBy,
@@ -210,12 +245,15 @@ export async function updateUser(
   data: UpdateUserData,
 ): Promise<UserWithUnits> {
   if (data.nif && !validateNif(data.nif)) {
-    throw new Error('NIF must be exactly 9 digits.');
+    throw new Error("NIF must be exactly 9 digits.");
   }
 
   if (data.email) {
     const conflict = await prisma.user.findFirst({
-      where: { email: { equals: data.email, mode: 'insensitive' }, NOT: { id } },
+      where: {
+        email: { equals: data.email, mode: "insensitive" },
+        NOT: { id },
+      },
     });
     if (conflict) {
       throw new Error(`A user with email "${data.email}" already exists.`);
@@ -231,7 +269,9 @@ export async function updateUser(
       ...(data.nif !== undefined && { nif: data.nif }),
       ...(data.role !== undefined && { role: data.role }),
       ...(data.locale !== undefined && { locale: data.locale }),
-      ...(data.tenantUnitId !== undefined && { tenantUnitId: data.tenantUnitId }),
+      ...(data.tenantUnitId !== undefined && {
+        tenantUnitId: data.tenantUnitId,
+      }),
     },
     include: { ownedUnits: true, tenantUnit: true },
   });
@@ -249,12 +289,16 @@ export async function deactivateUser(
 ): Promise<UserWithUnits> {
   const target = await prisma.user.findUniqueOrThrow({ where: { id } });
 
-  if (target.role === 'ADMIN') {
+  if (target.role === "ADMIN") {
     const adminCount = await prisma.user.count({
-      where: { condominiumId: target.condominiumId, role: 'ADMIN', isActive: true },
+      where: {
+        condominiumId: target.condominiumId,
+        role: "ADMIN",
+        isActive: true,
+      },
     });
     if (adminCount <= 1) {
-      throw new Error('Cannot deactivate the last active administrator.');
+      throw new Error("Cannot deactivate the last active administrator.");
     }
   }
 
@@ -277,12 +321,16 @@ export async function deleteUser(
 ): Promise<void> {
   const target = await prisma.user.findUniqueOrThrow({ where: { id } });
 
-  if (target.role === 'ADMIN' && target.isActive) {
+  if (target.role === "ADMIN" && target.isActive) {
     const adminCount = await prisma.user.count({
-      where: { condominiumId: target.condominiumId, role: 'ADMIN', isActive: true },
+      where: {
+        condominiumId: target.condominiumId,
+        role: "ADMIN",
+        isActive: true,
+      },
     });
     if (adminCount <= 1) {
-      throw new Error('Cannot delete the last active administrator.');
+      throw new Error("Cannot delete the last active administrator.");
     }
   }
 
@@ -300,12 +348,16 @@ export async function changeRole(
 ): Promise<UserWithUnits> {
   const target = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
 
-  if (target.role === 'ADMIN' && newRole !== 'ADMIN') {
+  if (target.role === "ADMIN" && newRole !== "ADMIN") {
     const adminCount = await prisma.user.count({
-      where: { condominiumId: target.condominiumId, role: 'ADMIN', isActive: true },
+      where: {
+        condominiumId: target.condominiumId,
+        role: "ADMIN",
+        isActive: true,
+      },
     });
     if (adminCount <= 1) {
-      throw new Error('Cannot demote the last active administrator.');
+      throw new Error("Cannot demote the last active administrator.");
     }
   }
 
@@ -321,12 +373,9 @@ export async function changeRole(
 /**
  * Return all units owned by a user (via the UnitOwner relation).
  */
-export async function getUserUnits(
-  prisma: PrismaClient,
-  userId: string,
-) {
+export async function getUserUnits(prisma: PrismaClient, userId: string) {
   return prisma.unit.findMany({
     where: { currentOwnerId: userId },
-    orderBy: { identifier: 'asc' },
+    orderBy: { identifier: "asc" },
   });
 }

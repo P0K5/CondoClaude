@@ -1,5 +1,10 @@
-import { Prisma } from '@prisma/client';
-import type { PrismaClient, PaymentMethod, ChargeStatus, AuditAction } from '@prisma/client';
+import { Prisma } from "@prisma/client";
+import type {
+  PrismaClient,
+  PaymentMethod,
+  ChargeStatus,
+  AuditAction,
+} from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -52,6 +57,16 @@ export type PaymentWithDetails = Prisma.PaymentGetPayload<{
   };
 }>;
 
+/**
+ * A payment with just its charge/quota included — the shape returned when
+ * listing every payment that shares a receipt number (no unit/registeredBy).
+ */
+export type PaymentWithCharge = Prisma.PaymentGetPayload<{
+  include: {
+    charge: { include: { quota: true } };
+  };
+}>;
+
 export interface PaginatedPayments {
   payments: PaymentWithDetails[];
   total: number;
@@ -82,9 +97,9 @@ function computeChargeStatus(
   newlyPaid: Prisma.Decimal,
 ): ChargeStatus {
   const total = existingPaid.add(newlyPaid);
-  if (total.gte(chargeAmount)) return 'PAID';
-  if (total.gt(new Prisma.Decimal(0))) return 'PARTIAL';
-  return 'PENDING';
+  if (total.gte(chargeAmount)) return "PAID";
+  if (total.gt(new Prisma.Decimal(0))) return "PARTIAL";
+  return "PENDING";
 }
 
 // ---------------------------------------------------------------------------
@@ -121,7 +136,11 @@ export function allocatePayment(
     const allocated = remaining.gte(outstanding) ? outstanding : remaining;
     remaining = remaining.sub(allocated);
 
-    const newStatus = computeChargeStatus(charge.amount, charge.paidAmount, allocated);
+    const newStatus = computeChargeStatus(
+      charge.amount,
+      charge.paidAmount,
+      allocated,
+    );
 
     allocations.push({ chargeId: charge.id, allocated, newStatus });
   }
@@ -141,7 +160,10 @@ export function allocatePayment(
  * MUST be called inside a Prisma interactive transaction.
  */
 async function generateReceiptNumber(
-  tx: Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>,
+  tx: Omit<
+    PrismaClient,
+    "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends"
+  >,
   condominiumId: string,
   year: number,
 ): Promise<string> {
@@ -169,7 +191,7 @@ async function generateReceiptNumber(
     lastNumber = Number(inserted[0].lastNumber);
   }
 
-  return `REC-${year}-${String(lastNumber).padStart(4, '0')}`;
+  return `REC-${year}-${String(lastNumber).padStart(4, "0")}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -191,7 +213,7 @@ export async function registerPayment(
   prisma: PrismaClient,
   data: RegisterPaymentData,
 ): Promise<RegisterPaymentResult> {
-  const isCreditPayment = data.method === 'CREDIT';
+  const isCreditPayment = data.method === "CREDIT";
 
   const result = await prisma.$transaction(async (tx) => {
     const amount = new Prisma.Decimal(data.amount);
@@ -204,11 +226,11 @@ export async function registerPayment(
         unitId: data.unitId,
         condominiumId: data.condominiumId,
       },
-      orderBy: { dueDate: 'asc' },
+      orderBy: { dueDate: "asc" },
     });
 
     if (charges.length === 0) {
-      throw new Error('No matching charges found for the given chargeIds.');
+      throw new Error("No matching charges found for the given chargeIds.");
     }
 
     // 2. Generate receipt number (atomic).
@@ -222,7 +244,7 @@ export async function registerPayment(
     const { allocations, overpayment } = allocatePayment(amount, charges);
 
     if (allocations.length === 0) {
-      throw new Error('All selected charges are already fully paid.');
+      throw new Error("All selected charges are already fully paid.");
     }
 
     // 4. Create Payment records (one per allocation)
@@ -255,7 +277,7 @@ export async function registerPayment(
           paidAmount: newPaidAmount,
           status: allocation.newStatus,
           paidAt:
-            allocation.newStatus === 'PAID' ? data.paymentDate : undefined,
+            allocation.newStatus === "PAID" ? data.paymentDate : undefined,
         },
       });
     }
@@ -263,8 +285,10 @@ export async function registerPayment(
     // 6. Write AuditLog entry
     await tx.auditLog.create({
       data: {
-        action: (isCreditPayment ? 'CREDIT_APPLIED' : 'PAYMENT_REGISTERED') as AuditAction,
-        entityType: 'Payment',
+        action: (isCreditPayment
+          ? "CREDIT_APPLIED"
+          : "PAYMENT_REGISTERED") as AuditAction,
+        entityType: "Payment",
         entityId: receiptNumber,
         userId: data.registeredById,
         condominiumId: data.condominiumId,
@@ -299,7 +323,7 @@ export async function registerPayment(
   // Non-fatal: credit application failure must not roll back the payment.
   if (!isCreditPayment) {
     try {
-      const { applyCreditsToUnit } = await import('./credit.service');
+      const { applyCreditsToUnit } = await import("./credit.service");
       await applyCreditsToUnit(prisma, data.unitId, data.registeredById);
     } catch {
       // Fail silently — the credit can be applied manually later.
@@ -324,9 +348,9 @@ export async function getOutstandingCharges(
   const charges = await prisma.charge.findMany({
     where: {
       unitId,
-      status: { in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
+      status: { in: ["PENDING", "PARTIAL", "OVERDUE"] },
     },
-    orderBy: { dueDate: 'asc' },
+    orderBy: { dueDate: "asc" },
     select: {
       id: true,
       amount: true,
@@ -382,10 +406,14 @@ export async function getPayments(
   if (filters.search) {
     const term = filters.search.trim();
     where.OR = [
-      { receiptNumber: { contains: term, mode: 'insensitive' } },
-      { reference: { contains: term, mode: 'insensitive' } },
-      { notes: { contains: term, mode: 'insensitive' } },
-      { unit: { currentOwner: { name: { contains: term, mode: 'insensitive' } } } },
+      { receiptNumber: { contains: term, mode: "insensitive" } },
+      { reference: { contains: term, mode: "insensitive" } },
+      { notes: { contains: term, mode: "insensitive" } },
+      {
+        unit: {
+          currentOwner: { name: { contains: term, mode: "insensitive" } },
+        },
+      },
     ];
   }
 
@@ -397,7 +425,7 @@ export async function getPayments(
         unit: { include: { currentOwner: true } },
         registeredBy: true,
       },
-      orderBy: { paymentDate: 'desc' },
+      orderBy: { paymentDate: "desc" },
       skip,
       take: pageSize,
     }),
