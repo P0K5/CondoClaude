@@ -14,6 +14,7 @@
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { PaymentFormClient } from "./payment-form-client";
+import { getOutstandingChargesForFormAction } from "../actions";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -409,8 +410,6 @@ describe("PaymentFormClient", () => {
 
   describe("pre-population from query params", () => {
     it("pre-selects unit when preselectedUnitId is provided", async () => {
-      const { getOutstandingChargesForFormAction } = require("../actions");
-
       render(
         <PaymentFormClient {...defaultProps} preselectedUnitId="unit-1" />,
       );
@@ -424,8 +423,7 @@ describe("PaymentFormClient", () => {
     });
 
     it("pre-checks specific charge when preselectedChargeId is provided", async () => {
-      const { getOutstandingChargesForFormAction } = require("../actions");
-      getOutstandingChargesForFormAction.mockResolvedValueOnce({
+      (getOutstandingChargesForFormAction as jest.Mock).mockResolvedValueOnce({
         success: true,
         data: mockCharges,
       });

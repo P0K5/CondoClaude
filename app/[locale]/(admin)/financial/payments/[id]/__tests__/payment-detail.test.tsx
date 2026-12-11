@@ -21,7 +21,7 @@ import type { PaymentWithDetails } from "@/services/payment.service";
 
 jest.mock("next-intl", () => ({
   useTranslations:
-    (namespace: string) => (key: string, vars?: Record<string, any>) => {
+    (namespace: string) => (key: string, vars?: Record<string, unknown>) => {
       const translations: Record<string, string> = {
         "payments.detail": "Payment Details",
         "payments.detail.card.receiptNumber": "Receipt Number",
