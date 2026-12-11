@@ -62,6 +62,11 @@ deployed on Vercel. Product spec: `docs/specification.md`.
 - Branch protection isn't available, so GitHub won't block a red merge — the
   PM checks these before approving.
 - AI reviewer: none.
+- **Designer approval is a PR comment**, not a GitHub review: the Designer
+  uses the operational account, which authors the PRs, and GitHub won't let
+  an account approve its own PR. The comment must state the verdict
+  (APPROVE / REQUEST CHANGES) and the head SHA it applies to. A push after
+  that SHA needs a fresh comment. Frontend PRs need it **before** merge.
 
 ## Branch protection
 
