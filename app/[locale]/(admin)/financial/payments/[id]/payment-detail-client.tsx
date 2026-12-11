@@ -11,7 +11,10 @@ import {
   FileCheck,
   MoreHorizontal,
 } from "lucide-react";
-import type { PaymentWithDetails } from "@/services/payment.service";
+import type {
+  PaymentWithDetails,
+  PaymentWithCharge,
+} from "@/services/payment.service";
 import { resendReceiptAction } from "../actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,14 +29,14 @@ interface AuditLogWithUser {
   action: string;
   entityType: string;
   entityId: string;
-  userId: string;
+  userId: string | null;
   timestamp: Date;
   details: Prisma.JsonValue;
   condominiumId: string;
   user: {
     name: string | null;
     email: string | null;
-  };
+  } | null;
 }
 
 /** Shape of the `AuditLog.details` JSON blob for receipt-related actions. */
@@ -53,7 +56,7 @@ function parseAuditDetails(details: Prisma.JsonValue): AuditLogDetails {
 
 interface PaymentDetailClientProps {
   payment: PaymentWithDetails;
-  allPaymentsForReceipt: PaymentWithDetails[];
+  allPaymentsForReceipt: PaymentWithCharge[];
   auditLogs: AuditLogWithUser[];
   locale: string;
 }
@@ -176,7 +179,8 @@ export function PaymentDetailClient({
   // Format audit log descriptions
   const formatAuditDescription = (auditLog: AuditLogWithUser): string => {
     const action = auditLog.action;
-    const user = auditLog.user.name || auditLog.user.email || t("unknownUser");
+    const user =
+      auditLog.user?.name || auditLog.user?.email || t("unknownUser");
 
     switch (action) {
       case "PAYMENT_REGISTERED":
@@ -188,7 +192,7 @@ export function PaymentDetailClient({
       case "RECEIPT_EMAILED":
         const emailDetails = parseAuditDetails(auditLog.details);
         const email =
-          emailDetails.email || auditLog.user.email || t("unknownUser");
+          emailDetails.email || auditLog.user?.email || t("unknownUser");
         return t("auditTrail.receiptEmailed", { email });
       case "RECEIPT_EMAIL_FAILED":
         const errorDetails = parseAuditDetails(auditLog.details);
