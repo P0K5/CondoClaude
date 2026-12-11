@@ -31,7 +31,9 @@ deployed on Vercel. Product spec: `docs/specification.md`.
 
 - Lint: `npm run lint`
 - Format check: `npm run format:check` (fix with `npm run format`)
-- Typecheck: `npx tsc --noEmit`
+- Unit tests: `npm test` (= `npm run test:unit` + `npm run test:jest`)
+- Typecheck: `npx tsc --noEmit` — not clean yet (pre-existing errors, see Known pitfalls);
+  make sure you add no new ones in the files you touch
 - Build (when touching config, Prisma schema or routing): `npm run build`
 - E2E: `npm run test:e2e` — needs `.env.local` (database + auth) and seeded
   data (`npm run seed:e2e`). Run the specs for the area you changed; say in
@@ -39,9 +41,16 @@ deployed on Vercel. Product spec: `docs/specification.md`.
 
 ## Test conventions
 
+- **Service / pure-TS tests** (`*.test.ts` outside `lib/`, e.g. `services/__tests__/`):
+  standalone `tsx` scripts with a hand-rolled Prisma mock and their own tiny
+  test runner; each must exit non-zero on failure. Run all with
+  `npm run test:unit`, one with `npx tsx <file>`.
+- **React component tests** (`*.test.tsx`) and `lib/**/*.test.ts`: Jest + React
+  Testing Library (`jest.config.mjs`, `jest.setup.ts`). Run with
+  `npm run test:jest`, one with `npx jest --runInBand --runTestsByPath <file>`.
+  The setup stubs `@/lib/auth`, `@/lib/auth/session` and `@react-pdf/renderer`.
 - E2E (Playwright): `e2e/tests/`, fixtures in `e2e/fixtures/`, global setup
   `e2e/global-setup.ts`.
-- Service unit tests live in `services/__tests__/*.test.ts` and `lib/*.test.ts`.
 
 ## CI checks required for merge
 
@@ -92,9 +101,12 @@ deployed on Vercel. Product spec: `docs/specification.md`.
 
 ## Known pitfalls
 
-- **The unit tests can't run:** `services/__tests__` and `lib/storage.test.ts`
-  are written for Jest (`jest.mock`), but Jest isn't installed or configured
-  and `package.json` has no test script. Until that's fixed, don't count them
-  as coverage; adding a working unit test runner is its own issue.
+- 29 Jest component tests are skipped (`TODO(#249)`) because they were written
+  against older component versions and never ran — #249 tracks updating them.
+- `npx tsc --noEmit` and `npm run lint` report pre-existing errors (≈47 type
+  errors, 46 lint errors as of #248). Don't add new ones; fixing them is
+  separate work.
+- Every package the code imports must be in `package.json` — `zod` and
+  `@react-pdf/renderer` were once used without being declared.
 - Past PRs show the PM account (`P0K5`) as author — dev PRs must use the
   operational token chained with `gh pr create`.
