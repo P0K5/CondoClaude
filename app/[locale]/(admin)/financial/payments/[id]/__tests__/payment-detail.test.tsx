@@ -20,7 +20,7 @@ import type { PaymentWithDetails } from '@/services/payment.service';
 // ---------------------------------------------------------------------------
 
 jest.mock('next-intl', () => ({
-  useTranslations: () => (key: string, vars?: Record<string, any>) => {
+  useTranslations: (namespace: string) => (key: string, vars?: Record<string, any>) => {
     const translations: Record<string, string> = {
       'payments.detail': 'Payment Details',
       'payments.detail.card.receiptNumber': 'Receipt Number',
@@ -56,7 +56,7 @@ jest.mock('next-intl', () => ({
       'payments.methods.OTHER': 'Other',
       'common.buttons': 'Actions',
     };
-    return translations[key] || key;
+    return translations[`${namespace}.${key}`] || translations[key] || key;
   },
 }));
 
@@ -154,25 +154,25 @@ const defaultProps = {
 
 describe('PaymentDetailClient', () => {
   describe('breadcrumb', () => {
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('renders breadcrumb with receipt number', () => {
-      render(<PaymentDetailClient {...defaultProps} />);
+    it('renders breadcrumb with receipt number', () => {
+      const { container } = render(<PaymentDetailClient {...defaultProps} />);
 
-      expect(screen.getByText('REC-2026-001')).toBeInTheDocument();
+      const nav = container.querySelector('nav');
+      expect(nav).toHaveTextContent('REC-2026-001');
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('breadcrumb is in monospace font', () => {
-      render(<PaymentDetailClient {...defaultProps} />);
+    it('breadcrumb is in monospace font', () => {
+      const { container } = render(<PaymentDetailClient {...defaultProps} />);
 
-      const receiptElement = screen.getByText('REC-2026-001');
+      const nav = container.querySelector('nav');
+      const receiptElement = nav?.querySelector('.font-mono');
       expect(receiptElement).toHaveClass('font-mono');
+      expect(receiptElement).toHaveTextContent('REC-2026-001');
     });
   });
 
   describe('payment details card', () => {
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('renders all payment detail fields', () => {
+    it('renders all payment detail fields', () => {
       render(<PaymentDetailClient {...defaultProps} />);
 
       expect(screen.getByText('Receipt Number')).toBeInTheDocument();
@@ -187,16 +187,14 @@ describe('PaymentDetailClient', () => {
       expect(screen.getByText(/A — João Silva/)).toBeInTheDocument();
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('renders charges covered section with title', () => {
+    it('renders charges covered section with title', () => {
       render(<PaymentDetailClient {...defaultProps} />);
 
       expect(screen.getByText('Charges Covered')).toBeInTheDocument();
       expect(screen.getByText('Monthly Fee — March 2026')).toBeInTheDocument();
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('renders full label when payment equals charge amount', () => {
+    it('renders full label when payment equals charge amount', () => {
       render(<PaymentDetailClient {...defaultProps} />);
 
       const fullLabel = screen.getByText('Full');
@@ -205,32 +203,28 @@ describe('PaymentDetailClient', () => {
   });
 
   describe('action buttons', () => {
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('renders download receipt button', () => {
+    it('renders download receipt button', () => {
       render(<PaymentDetailClient {...defaultProps} />);
 
       const downloadButton = screen.getByRole('link', { name: /Download Receipt/i });
       expect(downloadButton).toBeInTheDocument();
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('download button has correct href', () => {
+    it('download button has correct href', () => {
       render(<PaymentDetailClient {...defaultProps} />);
 
       const downloadButton = screen.getByRole('link', { name: /Download Receipt/i });
       expect(downloadButton).toHaveAttribute('href', '/api/receipts/payment-1/pdf');
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('download button opens in new tab', () => {
+    it('download button opens in new tab', () => {
       render(<PaymentDetailClient {...defaultProps} />);
 
       const downloadButton = screen.getByRole('link', { name: /Download Receipt/i });
       expect(downloadButton).toHaveAttribute('target', '_blank');
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('renders resend email button', () => {
+    it('renders resend email button', () => {
       render(<PaymentDetailClient {...defaultProps} />);
 
       expect(screen.getByRole('button', { name: /Resend Email/i })).toBeInTheDocument();
@@ -238,15 +232,13 @@ describe('PaymentDetailClient', () => {
   });
 
   describe('audit trail', () => {
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('renders audit trail title', () => {
+    it('renders audit trail title', () => {
       render(<PaymentDetailClient {...defaultProps} />);
 
       expect(screen.getByText('Audit Trail')).toBeInTheDocument();
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('shows empty state when no audit logs', () => {
+    it('shows empty state when no audit logs', () => {
       render(
         <PaymentDetailClient
           {...defaultProps}
@@ -329,8 +321,7 @@ describe('PaymentDetailClient', () => {
       expect(dd).toBeInTheDocument();
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('buttons have accessible labels', () => {
+    it('buttons have accessible labels', () => {
       render(<PaymentDetailClient {...defaultProps} />);
 
       expect(screen.getByRole('button', { name: /Resend Email/i })).toBeInTheDocument();

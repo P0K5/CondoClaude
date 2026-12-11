@@ -291,20 +291,17 @@ describe('PaymentFormClient', () => {
       expect(screen.queryByText(/Partial payment/)).not.toBeInTheDocument();
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('shows green match indicator when amount matches selected total', async () => {
+    it('shows green match indicator when amount matches selected total', async () => {
       render(<PaymentFormClient {...defaultProps} />);
 
       const unitSelect = screen.getByLabelText('Unit *');
       fireEvent.change(unitSelect, { target: { value: 'unit-1' } });
 
+      // Amount is auto-filled to 900 (450 + 450) once charges load.
       await waitFor(() => {
-        expect(screen.getByText('Monthly Fee — Mar 2026')).toBeInTheDocument();
+        const amountInput = screen.getByLabelText('Amount *');
+        expect(amountInput).toHaveValue(900);
       });
-
-      // Amount should be auto-filled to 900 (450 + 450)
-      const amountInput = screen.getByLabelText('Amount *');
-      expect(amountInput).toHaveValue(900);
 
       expect(screen.getByText(/Matches selected charges/)).toBeInTheDocument();
     });
@@ -369,20 +366,17 @@ describe('PaymentFormClient', () => {
       expect(submitButton).toBeDisabled();
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('is enabled when unit, charges, amount, and date are all set', async () => {
+    it('is enabled when unit, charges, amount, and date are all set', async () => {
       render(<PaymentFormClient {...defaultProps} />);
 
       const unitSelect = screen.getByLabelText('Unit *');
       fireEvent.change(unitSelect, { target: { value: 'unit-1' } });
 
+      // Amount is auto-filled once charges load; date is already defaulted to today.
       await waitFor(() => {
-        expect(screen.getByText('Monthly Fee — Mar 2026')).toBeInTheDocument();
+        const submitButton = screen.getByRole('button', { name: 'Register Payment' });
+        expect(submitButton).not.toBeDisabled();
       });
-
-      // Amount should be auto-filled; date is already defaulted to today
-      const submitButton = screen.getByRole('button', { name: 'Register Payment' });
-      expect(submitButton).not.toBeDisabled();
     });
   });
 
@@ -461,24 +455,22 @@ describe('PaymentFormClient', () => {
   });
 
   describe('accessibility', () => {
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('amount field has aria-describedby linking to validation helper', async () => {
+    it('amount field has aria-describedby linking to validation helper', async () => {
       render(<PaymentFormClient {...defaultProps} />);
 
       const unitSelect = screen.getByLabelText('Unit *');
       fireEvent.change(unitSelect, { target: { value: 'unit-1' } });
 
-      await waitFor(() => {
-        expect(screen.getByText('Monthly Fee — Mar 2026')).toBeInTheDocument();
-      });
-
       const amountInput = screen.getByLabelText('Amount *');
       const describedById = amountInput.getAttribute('aria-describedby');
       expect(describedById).toBeTruthy();
 
-      // The helper text element should exist with that id
-      const helperText = document.getElementById(describedById!);
-      expect(helperText).toBeInTheDocument();
+      // Once charges load, the amount auto-fills and the helper text (linked
+      // via aria-describedby) renders with that id.
+      await waitFor(() => {
+        const helperText = document.getElementById(describedById!);
+        expect(helperText).toBeInTheDocument();
+      });
     });
 
     it('charge checkboxes have descriptive aria-labels', async () => {

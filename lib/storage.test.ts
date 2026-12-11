@@ -53,14 +53,16 @@ describe('Storage utilities', () => {
       ).rejects.toThrow('File size exceeds 10MB limit');
     });
 
-    // TODO(#249): outdated assertion — update to the current component and re-enable.
-    it.skip('should reject files with invalid extension', async () => {
-      const mockFile = new File(['test content'], 'document.txt', {
-        type: 'text/plain',
+    it('should reject files with invalid extension', async () => {
+      // uploadFile checks the MIME type before the extension, so use an
+      // allowed MIME type with a disallowed extension to actually exercise
+      // the extension check (a disallowed MIME type would fail earlier).
+      const mockFile = new File(['test content'], 'malware.exe', {
+        type: 'application/pdf',
       });
 
       await expect(
-        uploadFile('condogest-files', 'expenses/123/2024/document.txt', mockFile)
+        uploadFile('condogest-files', 'expenses/123/2024/malware.exe', mockFile)
       ).rejects.toThrow('Invalid file extension');
     });
 

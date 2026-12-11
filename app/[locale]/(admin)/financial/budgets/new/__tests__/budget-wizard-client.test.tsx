@@ -1,12 +1,18 @@
 /**
  * Component tests for BudgetWizardClient
  *
+ * The create-mode wizard has four steps: budget (fiscal year + amount, with
+ * the planned-expenses editor inline below it), distribution & collection
+ * (method, installments, due day, reserve fund %, penalty, notes),
+ * preview (per-unit distribution table), and review (summary + save as
+ * draft).
+ *
  * Tests cover the key interactive behaviors:
- * - Step 1 rendering (all form fields present)
+ * - Step 1 rendering (budget fields + planned expenses section)
  * - Validation: required fields, range checks
- * - Distribution method card selection
+ * - Distribution method card selection (step 2)
  * - Navigation between steps
- * - Step 3 submit triggers createBudgetDraftAction
+ * - Step 4 submit triggers createBudgetDraftAction
  *
  * Run with: npm run test
  */
@@ -60,6 +66,20 @@ jest.mock('../../actions', () => ({
   }),
 }));
 
+// The planned-expenses step (rendered on step 1) fetches previous budgets on
+// mount via these category actions.
+jest.mock('../../category-actions', () => ({
+  createBudgetCategoryAction: jest.fn().mockResolvedValue({ success: true, data: {} }),
+  getPreviousBudgetsWithCategoriesAction: jest.fn().mockResolvedValue({
+    success: true,
+    data: { budgets: [] },
+  }),
+  getPreviousBudgetCategoriesForWizardAction: jest.fn().mockResolvedValue({
+    success: true,
+    data: { categories: [] },
+  }),
+}));
+
 jest.mock('@/components/common/PageHeader', () => ({
   PageHeader: ({ title }: { title: string }) => <div data-testid="page-header">{title}</div>,
 }));
@@ -78,9 +98,10 @@ const defaultProps = {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function fillStep1(overrides: Partial<Record<string, string | boolean>> = {}) {
-  const amount = (overrides.ordinaryAnnualAmount as string) ?? '12000';
-  const year = (overrides.fiscalYear as string) ?? '2027';
+// Step 1 ("budget"): fiscal year + ordinary annual amount.
+function fillStep1(overrides: Partial<Record<string, string>> = {}) {
+  const amount = overrides.ordinaryAnnualAmount ?? '12000';
+  const year = overrides.fiscalYear ?? '2027';
 
   fireEvent.change(screen.getByLabelText(/ordinaryAnnualAmount/i), {
     target: { value: amount },
@@ -88,10 +109,33 @@ function fillStep1(overrides: Partial<Record<string, string | boolean>> = {}) {
   fireEvent.change(screen.getByLabelText(/fiscalYear/i), {
     target: { value: year },
   });
+}
 
-  // Select a distribution method card
-  const methodBtn = screen.getByRole('radio', { name: /BY_PERMILAGE/i });
+// Step 2 ("distribution"): distribution method card (other fields default).
+function fillStep2(method: 'BY_PERMILAGE' | 'EQUAL' | 'CUSTOM' = 'BY_PERMILAGE') {
+  const methodBtn = screen.getByRole('radio', { name: new RegExp(method, 'i') });
   fireEvent.click(methodBtn);
+}
+
+async function goToStep2() {
+  fillStep1();
+  fireEvent.click(screen.getByRole('button', { name: /next/i }));
+  await waitFor(() => {
+    expect(screen.getByRole('radiogroup')).toBeInTheDocument();
+  });
+}
+
+async function goToStep3Preview() {
+  await goToStep2();
+  fillStep2();
+  fireEvent.click(screen.getByRole('button', { name: /next/i }));
+  await waitFor(() => {
+    expect(screen.getByText('A101')).toBeInTheDocument();
+  });
+}
+
+function goToStep4Review() {
+  fireEvent.click(screen.getByRole('button', { name: /next/i }));
 }
 
 // ---------------------------------------------------------------------------
@@ -104,18 +148,15 @@ describe('BudgetWizardClient', () => {
     mockPush.mockReset();
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('renders step 1 with all key fields', () => {
+  it('renders step 1 with budget fields and the planned expenses section', () => {
     render(<BudgetWizardClient {...defaultProps} />);
 
     expect(screen.getByTestId('page-header')).toBeInTheDocument();
     expect(screen.getByLabelText(/fiscalYear/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/ordinaryAnnualAmount/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/installments/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/dueDayOfMonth/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/reserveFundPercentage/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/penaltyEnabled/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/notes/i)).toBeInTheDocument();
+    // Planned expenses editor renders inline below the budget fields.
+    expect(screen.getByText('stepDescription')).toBeInTheDocument();
+    expect(screen.getByText('addCategory')).toBeInTheDocument();
   });
 
   it('pre-fills fiscalYear with current year + 1', () => {
@@ -124,23 +165,23 @@ describe('BudgetWizardClient', () => {
     expect(screen.getByLabelText(/fiscalYear/i)).toHaveValue(nextYear);
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('pre-fills reserveFundPercentage from props', () => {
+  it('pre-fills reserveFundPercentage from props on step 2', async () => {
     render(<BudgetWizardClient {...defaultProps} defaultReserveFundPercentage={15} />);
+    await goToStep2();
     expect(screen.getByLabelText(/reserveFundPercentage/i)).toHaveValue(15);
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('shows distribution method radio cards', () => {
+  it('shows distribution method radio cards on step 2', async () => {
     render(<BudgetWizardClient {...defaultProps} />);
+    await goToStep2();
     expect(screen.getByRole('radio', { name: /BY_PERMILAGE/i })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /EQUAL/i })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /CUSTOM/i })).toBeInTheDocument();
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('marks selected distribution method as checked', () => {
+  it('marks selected distribution method as checked', async () => {
     render(<BudgetWizardClient {...defaultProps} />);
+    await goToStep2();
     const btn = screen.getByRole('radio', { name: /BY_PERMILAGE/i });
     fireEvent.click(btn);
     expect(btn).toHaveAttribute('aria-checked', 'true');
@@ -157,79 +198,56 @@ describe('BudgetWizardClient', () => {
     });
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('advances to step 2 when step 1 is valid', async () => {
-    const { calculateBudgetDistributionAction } = require('../../actions');
+  it('advances to step 2 (distribution & collection) when step 1 is valid', async () => {
+    const { calculateBudgetDistributionAction } = require('../../actions'); // eslint-disable-line @typescript-eslint/no-require-imports
     render(<BudgetWizardClient {...defaultProps} />);
 
-    fillStep1();
+    await goToStep2();
 
-    const nextBtn = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextBtn);
-
-    await waitFor(() => {
-      expect(calculateBudgetDistributionAction).toHaveBeenCalledWith(
-        'condo-1',
-        12000,
-        12, // default installments
-        10, // default rf percentage
-        'BY_PERMILAGE',
-      );
-    });
+    // The distribution calculation is only triggered when leaving step 2,
+    // not step 1.
+    expect(calculateBudgetDistributionAction).not.toHaveBeenCalled();
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('shows distribution preview on step 2', async () => {
+  it('shows distribution preview on step 3 after leaving step 2', async () => {
+    const { calculateBudgetDistributionAction } = require('../../actions'); // eslint-disable-line @typescript-eslint/no-require-imports
     render(<BudgetWizardClient {...defaultProps} />);
-    fillStep1();
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('A101')).toBeInTheDocument();
-      expect(screen.getByText('A102')).toBeInTheDocument();
-    });
+    await goToStep3Preview();
+
+    expect(screen.getByText('A101')).toBeInTheDocument();
+    expect(screen.getByText('A102')).toBeInTheDocument();
+    expect(calculateBudgetDistributionAction).toHaveBeenCalledWith(
+      'condo-1',
+      12000,
+      12, // default installments
+      10, // default rf percentage
+      'BY_PERMILAGE',
+    );
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('navigates back to step 1 from step 2', async () => {
+  it('navigates back to step 2 from step 3', async () => {
     render(<BudgetWizardClient {...defaultProps} />);
-    fillStep1();
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('A101')).toBeInTheDocument();
-    });
+    await goToStep3Preview();
 
     fireEvent.click(screen.getByRole('button', { name: /back/i }));
-    expect(screen.getByLabelText(/fiscalYear/i)).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup')).toBeInTheDocument();
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('advances to step 3 (review) from step 2', async () => {
+  it('advances to step 4 (review) from step 3', async () => {
     render(<BudgetWizardClient {...defaultProps} />);
-    fillStep1();
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    await goToStep3Preview();
 
-    await waitFor(() => {
-      expect(screen.getByText('A101')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    goToStep4Review();
     expect(screen.getByText(/review\.title/i)).toBeInTheDocument();
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('calls createBudgetDraftAction on Save as Draft', async () => {
-    const { createBudgetDraftAction } = require('../../actions');
+  it('calls createBudgetDraftAction on Save as Draft', async () => {
+    const { createBudgetDraftAction } = require('../../actions'); // eslint-disable-line @typescript-eslint/no-require-imports
     render(<BudgetWizardClient {...defaultProps} />);
-    fillStep1();
 
-    // Step 1 → 2
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    await waitFor(() => expect(screen.getByText('A101')).toBeInTheDocument());
-
-    // Step 2 → 3
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    await goToStep3Preview();
+    goToStep4Review();
     expect(screen.getByText(/review\.title/i)).toBeInTheDocument();
 
     // Submit
@@ -249,15 +267,11 @@ describe('BudgetWizardClient', () => {
     });
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('redirects to budget detail on successful save', async () => {
+  it('redirects to budget detail on successful save', async () => {
     render(<BudgetWizardClient {...defaultProps} />);
-    fillStep1();
 
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    await waitFor(() => expect(screen.getByText('A101')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    await goToStep3Preview();
+    goToStep4Review();
     fireEvent.click(screen.getByRole('button', { name: /review\.saveAsDraft/i }));
 
     await waitFor(() => {
@@ -265,21 +279,17 @@ describe('BudgetWizardClient', () => {
     });
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('shows error when createBudgetDraftAction fails', async () => {
-    const { createBudgetDraftAction } = require('../../actions');
+  it('shows error when createBudgetDraftAction fails', async () => {
+    const { createBudgetDraftAction } = require('../../actions'); // eslint-disable-line @typescript-eslint/no-require-imports
     createBudgetDraftAction.mockResolvedValueOnce({
       success: false,
       error: 'A budget already exists for this fiscal year.',
     });
 
     render(<BudgetWizardClient {...defaultProps} />);
-    fillStep1();
 
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    await waitFor(() => expect(screen.getByText('A101')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    await goToStep3Preview();
+    goToStep4Review();
     fireEvent.click(screen.getByRole('button', { name: /review\.saveAsDraft/i }));
 
     await waitFor(() => {
@@ -289,16 +299,16 @@ describe('BudgetWizardClient', () => {
     });
   });
 
-  // TODO(#249): outdated assertion — update to the current component and re-enable.
-  it.skip('shows "no active units" warning when distribution is empty', async () => {
-    const { calculateBudgetDistributionAction } = require('../../actions');
+  it('shows "no active units" warning when distribution is empty', async () => {
+    const { calculateBudgetDistributionAction } = require('../../actions'); // eslint-disable-line @typescript-eslint/no-require-imports
     calculateBudgetDistributionAction.mockResolvedValueOnce({
       success: false,
       error: 'No active units found in this condominium.',
     });
 
     render(<BudgetWizardClient {...defaultProps} />);
-    fillStep1();
+    await goToStep2();
+    fillStep2();
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
 
     await waitFor(() => {
