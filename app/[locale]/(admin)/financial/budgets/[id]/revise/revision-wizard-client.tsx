@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { useRouter } from "@/src/navigation";
-import { useTranslations } from "next-intl";
+import { useRouter, getPathname } from "@/src/navigation";
+import { useTranslations, useLocale } from "next-intl";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -450,6 +450,7 @@ function StepConfirm({
 
 export function RevisionWizardClient({ budget }: RevisionWizardClientProps) {
   const t = useTranslations("budgets.revision");
+  const locale = useLocale();
   const router = useRouter();
 
   const currentMonth = new Date().getMonth() + 1; // 1-based
@@ -543,8 +544,12 @@ export function RevisionWizardClient({ budget }: RevisionWizardClientProps) {
       });
 
       if (result.success) {
-        // Use router.push to navigate to the new budget
-        router.push(`/financial/budgets/${result.data.newBudgetId}`);
+        // Deliberate hard navigation via window.location to bypass Next.js App Router
+        // cache issues after a server-side mutation with revalidatePath (see commit 6a87760).
+        window.location.href = getPathname({
+          href: `/financial/budgets/${result.data.newBudgetId}`,
+          locale,
+        });
         // Keep isSubmitting=true while the browser navigates away.
         return;
       } else {
@@ -555,7 +560,7 @@ export function RevisionWizardClient({ budget }: RevisionWizardClientProps) {
     }
 
     setIsSubmitting(false);
-  }, [budget.id, formData, router]);
+  }, [budget.id, formData, router, locale]);
 
   // ---------------------------------------------------------------------------
   // Render
