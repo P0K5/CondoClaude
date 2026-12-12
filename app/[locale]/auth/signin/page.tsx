@@ -16,7 +16,8 @@ export default async function SignInPage({
 }: SignInPageProps) {
   const { locale } = await params;
   const searchParamsResolved = await searchParams;
-  const callbackUrl = searchParamsResolved.callbackUrl ?? "/auth/callback";
+  const callbackUrl =
+    searchParamsResolved.callbackUrl ?? `/${locale}/auth/callback`;
   const error = searchParamsResolved.error;
 
   const t = await getTranslations("auth");

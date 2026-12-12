@@ -15,19 +15,19 @@ export default async function AuthCallbackPage({ params }: CallbackPageProps) {
   const session = await getServerSession();
 
   if (!session) {
-    redirect({ href: "/auth/signin", locale });
+    return redirect({ href: "/auth/signin", locale });
   }
 
-  const role = session!.user.role;
+  const role = session.user.role;
 
   if (role === "ADMIN") {
-    redirect({ href: "/admin", locale });
+    return redirect({ href: "/admin", locale });
   }
 
   if (role === "OWNER" || role === "TENANT") {
-    redirect({ href: "/portal", locale });
+    return redirect({ href: "/portal", locale });
   }
 
   // Fallback for VIEWER or unknown roles — send to sign-in
-  redirect({ href: "/auth/signin", locale });
+  return redirect({ href: "/auth/signin", locale });
 }
