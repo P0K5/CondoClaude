@@ -1131,7 +1131,8 @@
         "paymentRegistered": "Payment registered by {user}",
         "receiptGenerated": "Receipt {number} generated",
         "receiptEmailed": "Receipt emailed to {email}",
-        "emailFailed": "Email sending failed: {error}"
+        "emailFailed": "Email sending failed: {error}",
+        "systemAction": "System"
       },
       "resendNotYetConfigured": "Email service not yet configured",
       "unknownUser": "Unknown user",
