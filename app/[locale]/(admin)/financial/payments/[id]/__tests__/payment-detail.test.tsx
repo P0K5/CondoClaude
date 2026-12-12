@@ -61,6 +61,10 @@ jest.mock("next-intl", () => ({
         "payments.methods.CASH": "Cash",
         "payments.methods.CHECK": "Check",
         "payments.methods.OTHER": "Other",
+        "payments.charge.penaltyOn": `Penalty on ${vars?.quota}`,
+        "payments.charge.penalty": "Penalty",
+        "payments.charge.adjustment": "Adjustment",
+        "payments.charge.other": "Charge",
         "common.buttons": "Actions",
       };
       return translations[`${namespace}.${key}`] || translations[key] || key;
@@ -200,6 +204,7 @@ const mockPaymentForReceipt: PaymentWithCharge = {
     paidAt: new Date("2026-03-22"),
     kind: "BUDGET" as const,
     parentChargeId: null,
+    parentCharge: null,
     createdAt: new Date("2026-03-01"),
     updatedAt: new Date("2026-03-22"),
     quota: {
@@ -280,6 +285,58 @@ describe("PaymentDetailClient", () => {
 
       const fullLabel = screen.getByText("Full");
       expect(fullLabel).toBeInTheDocument();
+    });
+
+    it("describes a quota-less penalty charge by the quota it penalises", () => {
+      const penaltyPayment: PaymentWithCharge = {
+        ...mockPaymentForReceipt,
+        id: "payment-2",
+        charge: {
+          ...mockPaymentForReceipt.charge,
+          id: "charge-2",
+          quotaId: null,
+          quota: null,
+          kind: "PENALTY" as const,
+          parentChargeId: "charge-1",
+          parentCharge: mockPaymentForReceipt.charge,
+        },
+      };
+
+      render(
+        <PaymentDetailClient
+          {...defaultProps}
+          allPaymentsForReceipt={[penaltyPayment]}
+        />,
+      );
+
+      expect(
+        screen.getByText("Penalty on Monthly Fee — March 2026"),
+      ).toBeInTheDocument();
+    });
+
+    it("falls back to a generic penalty label with no resolvable parent quota", () => {
+      const penaltyPayment: PaymentWithCharge = {
+        ...mockPaymentForReceipt,
+        id: "payment-2",
+        charge: {
+          ...mockPaymentForReceipt.charge,
+          id: "charge-2",
+          quotaId: null,
+          quota: null,
+          kind: "PENALTY" as const,
+          parentChargeId: null,
+          parentCharge: null,
+        },
+      };
+
+      render(
+        <PaymentDetailClient
+          {...defaultProps}
+          allPaymentsForReceipt={[penaltyPayment]}
+        />,
+      );
+
+      expect(screen.getByText("Penalty")).toBeInTheDocument();
     });
   });
 

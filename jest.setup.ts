@@ -40,3 +40,15 @@ jest.mock("@/lib/auth/session", () => ({
   useSession: jest.fn(() => ({ data: null, status: "unauthenticated" })),
   SessionProvider: ({ children }: { children: unknown }) => children,
 }));
+// next-intl/server ships ESM too, and is pulled in transitively by server
+// actions that resolve a request-scoped translator (e.g. getOutstandingChargesForFormAction,
+// #263). Component tests exercise translations via their own `useTranslations`
+// mock (from `next-intl`), never this one — a plain key echo is enough.
+jest.mock("next-intl/server", () => ({
+  getTranslations: jest.fn(
+    async (arg?: string | { namespace?: string }) => (key: string) =>
+      typeof arg === "string" ? `${arg}.${key}` : key,
+  ),
+  getLocale: jest.fn(async () => "pt"),
+  setRequestLocale: jest.fn(),
+}));

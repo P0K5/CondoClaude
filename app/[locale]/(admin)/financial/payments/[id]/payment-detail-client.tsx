@@ -15,6 +15,7 @@ import type {
   PaymentWithDetails,
   PaymentWithCharge,
 } from "@/services/payment.service";
+import { describeCharge } from "@/lib/charge-description";
 import { resendReceiptAction } from "../actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -117,6 +118,7 @@ export function PaymentDetailClient({
   const t = useTranslations("payments.detail");
   const tCommon = useTranslations("common.buttons");
   const tMethods = useTranslations("payments.methods");
+  const tCharge = useTranslations("payments.charge");
 
   const [resendLoading, setResendLoading] = useState(false);
   const [resendMessage, setResendMessage] = useState<{
@@ -322,7 +324,7 @@ export function PaymentDetailClient({
                   >
                     <div className="flex-1">
                       <p className="font-medium text-sm">
-                        {p.charge.quota?.description ?? "Payment"}
+                        {describeCharge(p.charge, tCharge)}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
                         {p.charge.quota?.periodStart

@@ -60,10 +60,17 @@ export type PaymentWithDetails = Prisma.PaymentGetPayload<{
 /**
  * A payment with just its charge/quota included — the shape returned when
  * listing every payment that shares a receipt number (no unit/registeredBy).
+ * `charge.parentCharge.quota` lets quota-less charges (penalty/adjustment)
+ * fall back to a meaningful description — see `lib/charge-description.ts`.
  */
 export type PaymentWithCharge = Prisma.PaymentGetPayload<{
   include: {
-    charge: { include: { quota: true } };
+    charge: {
+      include: {
+        quota: true;
+        parentCharge: { include: { quota: { select: { description: true } } } };
+      };
+    };
   };
 }>;
 
