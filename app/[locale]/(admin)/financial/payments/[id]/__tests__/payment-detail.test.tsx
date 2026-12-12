@@ -49,6 +49,7 @@ jest.mock("next-intl", () => ({
         "payments.detail.auditTrail.receiptGenerated": `Receipt ${vars?.number || "number"} generated`,
         "payments.detail.auditTrail.receiptEmailed": `Receipt emailed to ${vars?.email || "email"}`,
         "payments.detail.auditTrail.emailFailed": `Email sending failed: ${vars?.error || "error"}`,
+        "payments.detail.auditTrail.systemAction": "System",
         "payments.detail.resendNotYetConfigured":
           "Email service not yet configured",
         "payments.detail.unknownUser": "Unknown user",
@@ -362,6 +363,28 @@ describe("PaymentDetailClient", () => {
 
       expect(descriptionTerms.length).toBeGreaterThan(0);
       expect(descriptionDetails.length).toBeGreaterThan(0);
+    });
+
+    it("renders system-generated audit entry with System label when userId is null", () => {
+      const auditLogs = [
+        {
+          id: "audit-system",
+          action: "PAYMENT_REGISTERED",
+          entityType: "Payment",
+          entityId: "payment-1",
+          userId: null,
+          timestamp: new Date("2026-03-22T10:00:00Z"),
+          details: {},
+          condominiumId: "condo-1",
+          user: null,
+        },
+      ];
+
+      render(<PaymentDetailClient {...defaultProps} auditLogs={auditLogs} />);
+
+      expect(
+        screen.getByText(/Payment registered by System/),
+      ).toBeInTheDocument();
     });
   });
 

@@ -180,7 +180,9 @@ export function PaymentDetailClient({
   const formatAuditDescription = (auditLog: AuditLogWithUser): string => {
     const action = auditLog.action;
     const user =
-      auditLog.user?.name || auditLog.user?.email || t("unknownUser");
+      auditLog.userId === null
+        ? t("auditTrail.systemAction")
+        : auditLog.user?.name || auditLog.user?.email || t("unknownUser");
 
     switch (action) {
       case "PAYMENT_REGISTERED":
