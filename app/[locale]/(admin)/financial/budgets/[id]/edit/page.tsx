@@ -1,9 +1,9 @@
-import { redirect } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { prisma } from '@/lib/prisma';
-import { getBudget } from '@/services/budget.service';
-import { BudgetWizardClient } from '../../new/budget-wizard-client';
+import { setRequestLocale } from "next-intl/server";
+import { redirect } from "next/navigation";
+import { getServerSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/prisma";
+import { getBudget } from "@/services/budget.service";
+import { BudgetWizardClient } from "../../new/budget-wizard-client";
 
 interface EditBudgetPageProps {
   params: Promise<{
@@ -18,7 +18,7 @@ export default async function EditBudgetPage({ params }: EditBudgetPageProps) {
 
   const session = await getServerSession();
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    redirect("/auth/signin");
   }
 
   const condominiumId = session.user.condominiumId;
@@ -28,16 +28,16 @@ export default async function EditBudgetPage({ params }: EditBudgetPageProps) {
   try {
     budget = await getBudget(prisma, id);
   } catch {
-    redirect(`/${locale}/financial/budgets`);
+    redirect("/financial/budgets");
   }
 
   if (!budget || budget.condominiumId !== condominiumId) {
-    redirect(`/${locale}/financial/budgets`);
+    redirect("/financial/budgets");
   }
 
   // Only DRAFT budgets can be edited
-  if (budget.status !== 'DRAFT') {
-    redirect(`/${locale}/financial/budgets/${id}`);
+  if (budget.status !== "DRAFT") {
+    redirect(`/financial/budgets/${id}`);
   }
 
   // Fetch the condominium's default reserve fund percentage for the wizard fallback
@@ -45,7 +45,9 @@ export default async function EditBudgetPage({ params }: EditBudgetPageProps) {
     where: { id: condominiumId },
     select: { reserveFundPercentage: true },
   });
-  const defaultReserveFundPercentage = Number(condominium?.reserveFundPercentage ?? 10);
+  const defaultReserveFundPercentage = Number(
+    condominium?.reserveFundPercentage ?? 10,
+  );
 
   const existingBudget = {
     id: budget.id,
@@ -62,7 +64,6 @@ export default async function EditBudgetPage({ params }: EditBudgetPageProps) {
   return (
     <BudgetWizardClient
       condominiumId={condominiumId}
-      locale={locale}
       defaultReserveFundPercentage={defaultReserveFundPercentage}
       existingBudget={existingBudget}
     />

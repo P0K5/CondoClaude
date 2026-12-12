@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { useState, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import type { DistributionMethod } from '@prisma/client';
-import { PageHeader } from '@/components/common/PageHeader';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { useState, useCallback, useRef } from "react";
+import { useRouter } from "@/src/navigation";
+import { useTranslations } from "next-intl";
+import type { DistributionMethod } from "@prisma/client";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -16,18 +16,18 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import {
   createBudgetDraftAction,
   updateBudgetDraftAction,
   calculateBudgetDistributionAction,
-} from '../actions';
+} from "../actions";
 import {
   createBudgetCategoryAction,
   getPreviousBudgetsWithCategoriesAction,
   getPreviousBudgetCategoriesForWizardAction,
-} from '../category-actions';
+} from "../category-actions";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -36,7 +36,7 @@ import {
 interface WizardFormData {
   fiscalYear: string;
   ordinaryAnnualAmount: string;
-  distributionMethod: DistributionMethod | '';
+  distributionMethod: DistributionMethod | "";
   installments: string;
   dueDayOfMonth: string;
   penaltyEnabled: boolean;
@@ -67,10 +67,14 @@ interface CategoryDraftItem {
 // Constants
 // ---------------------------------------------------------------------------
 
-const DISTRIBUTION_METHODS: DistributionMethod[] = ['BY_PERMILAGE', 'EQUAL', 'CUSTOM'];
+const DISTRIBUTION_METHODS: DistributionMethod[] = [
+  "BY_PERMILAGE",
+  "EQUAL",
+  "CUSTOM",
+];
 
-const CREATE_STEPS = ['budget', 'distribution', 'preview', 'review'] as const;
-const EDIT_STEPS = ['budget', 'distribution', 'review'] as const;
+const CREATE_STEPS = ["budget", "distribution", "preview", "review"] as const;
+const EDIT_STEPS = ["budget", "distribution", "review"] as const;
 
 const INSTALLMENT_OPTIONS = [1, 2, 3, 4, 6, 12];
 
@@ -79,9 +83,9 @@ const INSTALLMENT_OPTIONS = [1, 2, 3, 4, 6, 12];
 // ---------------------------------------------------------------------------
 
 function formatCurrency(amount: number): string {
-  return Number(amount).toLocaleString('pt-PT', {
-    style: 'currency',
-    currency: 'EUR',
+  return Number(amount).toLocaleString("pt-PT", {
+    style: "currency",
+    currency: "EUR",
   });
 }
 
@@ -99,13 +103,15 @@ function StepIndicator({
   t: ReturnType<typeof useTranslations>;
 }) {
   const allLabels = [
-    t('steps.budget'),
-    t('steps.distribution'),
-    t('steps.preview'),
-    t('steps.review'),
+    t("steps.budget"),
+    t("steps.distribution"),
+    t("steps.preview"),
+    t("steps.review"),
   ];
   const stepLabels: string[] =
-    totalSteps === 4 ? allLabels : [allLabels[0]!, allLabels[1]!, allLabels[3]!];
+    totalSteps === 4
+      ? allLabels
+      : [allLabels[0]!, allLabels[1]!, allLabels[3]!];
 
   return (
     <div className="flex items-center justify-center py-6">
@@ -119,17 +125,17 @@ function StepIndicator({
             <div className="flex flex-col items-center">
               <div
                 className={cn(
-                  'flex items-center justify-center w-10 h-10 rounded-full text-sm font-semibold transition-colors',
-                  isActive && 'bg-primary text-primary-foreground',
-                  isCompleted && 'bg-status-success text-white',
-                  !isActive && !isCompleted && 'bg-muted text-muted-foreground',
+                  "flex items-center justify-center w-10 h-10 rounded-full text-sm font-semibold transition-colors",
+                  isActive && "bg-primary text-primary-foreground",
+                  isCompleted && "bg-status-success text-white",
+                  !isActive && !isCompleted && "bg-muted text-muted-foreground",
                 )}
-                aria-label={t('stepIndicator', {
+                aria-label={t("stepIndicator", {
                   current: stepNumber,
                   total: stepLabels.length,
                   label,
                 })}
-                aria-current={isActive ? ('step' as const) : undefined}
+                aria-current={isActive ? ("step" as const) : undefined}
               >
                 {isCompleted ? (
                   <svg
@@ -153,10 +159,10 @@ function StepIndicator({
               </div>
               <span
                 className={cn(
-                  'text-xs mt-1.5 font-medium',
-                  isActive && 'text-primary',
-                  isCompleted && 'text-status-success',
-                  !isActive && !isCompleted && 'text-muted-foreground',
+                  "text-xs mt-1.5 font-medium",
+                  isActive && "text-primary",
+                  isCompleted && "text-status-success",
+                  !isActive && !isCompleted && "text-muted-foreground",
                 )}
               >
                 {label}
@@ -166,8 +172,8 @@ function StepIndicator({
             {index < stepLabels.length - 1 && (
               <div
                 className={cn(
-                  'w-16 sm:w-24 h-0.5 mx-2 mb-5',
-                  index < currentStep ? 'bg-status-success' : 'bg-muted',
+                  "w-16 sm:w-24 h-0.5 mx-2 mb-5",
+                  index < currentStep ? "bg-status-success" : "bg-muted",
                 )}
               />
             )}
@@ -202,7 +208,7 @@ function StepBudgetSetup({
               htmlFor="fiscalYear"
               className="block text-sm font-medium text-foreground mb-1.5"
             >
-              {t('fiscalYear')} *
+              {t("fiscalYear")} *
             </label>
             <Input
               id="fiscalYear"
@@ -210,11 +216,13 @@ function StepBudgetSetup({
               min="2000"
               max="2100"
               value={formData.fiscalYear}
-              onChange={(e) => onChange('fiscalYear', e.target.value)}
+              onChange={(e) => onChange("fiscalYear", e.target.value)}
               placeholder="2027"
             />
             {errors.fiscalYear && (
-              <p className="text-sm text-status-danger mt-1">{errors.fiscalYear}</p>
+              <p className="text-sm text-status-danger mt-1">
+                {errors.fiscalYear}
+              </p>
             )}
           </div>
 
@@ -223,7 +231,7 @@ function StepBudgetSetup({
               htmlFor="ordinaryAnnualAmount"
               className="block text-sm font-medium text-foreground mb-1.5"
             >
-              {t('ordinaryAnnualAmount')} *
+              {t("ordinaryAnnualAmount")} *
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
@@ -236,7 +244,9 @@ function StepBudgetSetup({
                 min="0.01"
                 className="pl-8"
                 value={formData.ordinaryAnnualAmount}
-                onChange={(e) => onChange('ordinaryAnnualAmount', e.target.value)}
+                onChange={(e) =>
+                  onChange("ordinaryAnnualAmount", e.target.value)
+                }
                 placeholder="12000.00"
               />
             </div>
@@ -278,9 +288,10 @@ function StepPlannedExpenses({
   t: ReturnType<typeof useTranslations>;
   tCat: ReturnType<typeof useTranslations>;
 }) {
-  const [previousBudgets, setPreviousBudgets] = useState<
-    Array<{ id: string; fiscalYear: number }> | null
-  >(null);
+  const [previousBudgets, setPreviousBudgets] = useState<Array<{
+    id: string;
+    fiscalYear: number;
+  }> | null>(null);
   const [isFetchingPrevious, setIsFetchingPrevious] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -291,7 +302,10 @@ function StepPlannedExpenses({
     hasFetchedRef.current = true;
     setIsFetchingPrevious(true);
     try {
-      const result = await getPreviousBudgetsWithCategoriesAction(condominiumId, fiscalYear);
+      const result = await getPreviousBudgetsWithCategoriesAction(
+        condominiumId,
+        fiscalYear,
+      );
       if (result.success) setPreviousBudgets(result.data.budgets);
     } finally {
       setIsFetchingPrevious(false);
@@ -315,10 +329,17 @@ function StepPlannedExpenses({
 
   function startAdd() {
     const id = newDraftId();
-    onCategoriesChange((prev) => [...prev, { draftId: id, name: '', group: '', plannedAmount: '' }]);
+    onCategoriesChange((prev) => [
+      ...prev,
+      { draftId: id, name: "", group: "", plannedAmount: "" },
+    ]);
   }
 
-  function updateCategory(draftId: string, field: keyof Omit<CategoryDraftItem, 'draftId'>, value: string) {
+  function updateCategory(
+    draftId: string,
+    field: keyof Omit<CategoryDraftItem, "draftId">,
+    value: string,
+  ) {
     onCategoriesChange((prev) =>
       prev.map((c) => (c.draftId === draftId ? { ...c, [field]: value } : c)),
     );
@@ -332,20 +353,21 @@ function StepPlannedExpenses({
     setIsCopying(true);
     setCopyError(null);
     try {
-      const result = await getPreviousBudgetCategoriesForWizardAction(sourceBudgetId);
+      const result =
+        await getPreviousBudgetCategoriesForWizardAction(sourceBudgetId);
       if (result.success) {
         const copied = result.data.categories.map((c) => ({
           draftId: newDraftId(),
           name: c.name,
-          group: c.group ?? '',
+          group: c.group ?? "",
           plannedAmount: c.plannedAmount,
         }));
         onCategoriesChange(copied);
       } else {
-        setCopyError(tCat('errors.copyFailed'));
+        setCopyError(tCat("errors.copyFailed"));
       }
     } catch {
-      setCopyError(tCat('errors.copyFailed'));
+      setCopyError(tCat("errors.copyFailed"));
     } finally {
       setIsCopying(false);
     }
@@ -355,25 +377,31 @@ function StepPlannedExpenses({
     <Card>
       <CardContent className="p-6 space-y-4">
         <div>
-          <p className="text-sm font-medium text-foreground">{tCat('stepDescription')}</p>
-          <p className="text-xs text-muted-foreground mt-1">{tCat('skipGuidance')}</p>
+          <p className="text-sm font-medium text-foreground">
+            {tCat("stepDescription")}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">
+            {tCat("skipGuidance")}
+          </p>
         </div>
 
         {categories.length === 0 ? (
           <div className="rounded-md bg-muted px-4 py-2 text-sm text-muted-foreground">
-            {tCat('banner.noCategories')}
+            {tCat("banner.noCategories")}
           </div>
         ) : overBudget ? (
           <div className="rounded-md bg-status-danger/10 border border-status-danger/30 px-4 py-2 text-sm text-status-danger">
-            {tCat('banner.overBudget', { excess: formatCurrency(Math.abs(diff)) })}
+            {tCat("banner.overBudget", {
+              excess: formatCurrency(Math.abs(diff)),
+            })}
           </div>
         ) : Math.abs(diff) < 0.005 ? (
           <div className="rounded-md bg-status-success/10 border border-status-success/30 px-4 py-2 text-sm text-status-success">
-            {tCat('banner.fullyAllocated')}
+            {tCat("banner.fullyAllocated")}
           </div>
         ) : (
           <div className="rounded-md bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-700">
-            {tCat('banner.mismatchWarning', {
+            {tCat("banner.mismatchWarning", {
               categoryTotal: formatCurrency(categoryTotal),
               budgetTotal: formatCurrency(budgetTotal),
             })}
@@ -382,7 +410,7 @@ function StepPlannedExpenses({
 
         <div className="flex items-center gap-2 flex-wrap">
           <Button type="button" size="sm" onClick={startAdd}>
-            {tCat('addCategory')}
+            {tCat("addCategory")}
           </Button>
           {!isFetchingPrevious &&
             previousBudgets &&
@@ -396,7 +424,7 @@ function StepPlannedExpenses({
                 disabled={isCopying}
                 onClick={() => handleCopyFrom(b.id, b.fiscalYear)}
               >
-                {tCat('copyFrom', { year: b.fiscalYear })}
+                {tCat("copyFrom", { year: b.fiscalYear })}
               </Button>
             ))}
         </div>
@@ -407,9 +435,11 @@ function StepPlannedExpenses({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{tCat('tableHeaders.name')}</TableHead>
-                <TableHead>{tCat('tableHeaders.group')}</TableHead>
-                <TableHead className="text-right">{tCat('tableHeaders.plannedAmount')}</TableHead>
+                <TableHead>{tCat("tableHeaders.name")}</TableHead>
+                <TableHead>{tCat("tableHeaders.group")}</TableHead>
+                <TableHead className="text-right">
+                  {tCat("tableHeaders.plannedAmount")}
+                </TableHead>
                 <TableHead className="w-16" />
               </TableRow>
             </TableHeader>
@@ -419,8 +449,10 @@ function StepPlannedExpenses({
                   <TableCell>
                     <Input
                       value={cat.name}
-                      onChange={(e) => updateCategory(cat.draftId, 'name', e.target.value)}
-                      placeholder={tCat('inlineEdit.namePlaceholder')}
+                      onChange={(e) =>
+                        updateCategory(cat.draftId, "name", e.target.value)
+                      }
+                      placeholder={tCat("inlineEdit.namePlaceholder")}
                       className="h-8 text-sm"
                     />
                   </TableCell>
@@ -428,8 +460,10 @@ function StepPlannedExpenses({
                     <Input
                       list={`groups-${cat.draftId}`}
                       value={cat.group}
-                      onChange={(e) => updateCategory(cat.draftId, 'group', e.target.value)}
-                      placeholder={tCat('inlineEdit.groupPlaceholder')}
+                      onChange={(e) =>
+                        updateCategory(cat.draftId, "group", e.target.value)
+                      }
+                      placeholder={tCat("inlineEdit.groupPlaceholder")}
                       className="h-8 text-sm"
                     />
                     <datalist id={`groups-${cat.draftId}`}>
@@ -448,8 +482,14 @@ function StepPlannedExpenses({
                         step="0.01"
                         min="0"
                         value={cat.plannedAmount}
-                        onChange={(e) => updateCategory(cat.draftId, 'plannedAmount', e.target.value)}
-                        placeholder={tCat('inlineEdit.amountPlaceholder')}
+                        onChange={(e) =>
+                          updateCategory(
+                            cat.draftId,
+                            "plannedAmount",
+                            e.target.value,
+                          )
+                        }
+                        placeholder={tCat("inlineEdit.amountPlaceholder")}
                         className="h-8 text-sm pl-5 text-right"
                       />
                     </div>
@@ -462,7 +502,7 @@ function StepPlannedExpenses({
                       className="h-7 px-2 text-xs text-status-danger hover:text-status-danger"
                       onClick={() => removeCategory(cat.draftId)}
                     >
-                      {t('actions.delete')}
+                      {t("actions.delete")}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -471,7 +511,7 @@ function StepPlannedExpenses({
             <TableFooter>
               <TableRow>
                 <TableCell colSpan={2} className="font-semibold">
-                  {tCat('totals.categoryTotal')}
+                  {tCat("totals.categoryTotal")}
                 </TableCell>
                 <TableCell className="text-right font-semibold font-mono tabular-nums">
                   {formatCurrency(categoryTotal)}
@@ -507,12 +547,12 @@ function StepDistributionAndCollection({
         {/* Distribution Method */}
         <div>
           <label className="block text-sm font-medium text-foreground mb-3">
-            {t('distributionMethod')} *
+            {t("distributionMethod")} *
           </label>
           <div
             className="grid grid-cols-1 sm:grid-cols-3 gap-3"
             role="radiogroup"
-            aria-label={t('distributionMethod')}
+            aria-label={t("distributionMethod")}
           >
             {DISTRIBUTION_METHODS.map((method) => (
               <button
@@ -521,12 +561,12 @@ function StepDistributionAndCollection({
                 role="radio"
                 aria-checked={formData.distributionMethod === method}
                 className={cn(
-                  'flex flex-col items-start p-4 rounded-lg border-2 transition-colors text-left cursor-pointer',
+                  "flex flex-col items-start p-4 rounded-lg border-2 transition-colors text-left cursor-pointer",
                   formData.distributionMethod === method
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-primary/50',
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/50",
                 )}
-                onClick={() => onChange('distributionMethod', method)}
+                onClick={() => onChange("distributionMethod", method)}
               >
                 <span className="text-sm font-semibold text-foreground">
                   {t(`methods.${method}`)}
@@ -538,7 +578,9 @@ function StepDistributionAndCollection({
             ))}
           </div>
           {errors.distributionMethod && (
-            <p className="text-sm text-status-danger mt-1">{errors.distributionMethod}</p>
+            <p className="text-sm text-status-danger mt-1">
+              {errors.distributionMethod}
+            </p>
           )}
         </div>
 
@@ -549,12 +591,12 @@ function StepDistributionAndCollection({
               htmlFor="installments"
               className="block text-sm font-medium text-foreground mb-1.5"
             >
-              {t('installments')}
+              {t("installments")}
             </label>
             <select
               id="installments"
               value={formData.installments}
-              onChange={(e) => onChange('installments', e.target.value)}
+              onChange={(e) => onChange("installments", e.target.value)}
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               {INSTALLMENT_OPTIONS.map((n) => (
@@ -564,7 +606,9 @@ function StepDistributionAndCollection({
               ))}
             </select>
             {errors.installments && (
-              <p className="text-sm text-status-danger mt-1">{errors.installments}</p>
+              <p className="text-sm text-status-danger mt-1">
+                {errors.installments}
+              </p>
             )}
           </div>
 
@@ -573,7 +617,7 @@ function StepDistributionAndCollection({
               htmlFor="dueDayOfMonth"
               className="block text-sm font-medium text-foreground mb-1.5"
             >
-              {t('dueDayOfMonth')} *
+              {t("dueDayOfMonth")} *
             </label>
             <Input
               id="dueDayOfMonth"
@@ -581,11 +625,13 @@ function StepDistributionAndCollection({
               min="1"
               max="31"
               value={formData.dueDayOfMonth}
-              onChange={(e) => onChange('dueDayOfMonth', e.target.value)}
+              onChange={(e) => onChange("dueDayOfMonth", e.target.value)}
               placeholder="10"
             />
             {errors.dueDayOfMonth && (
-              <p className="text-sm text-status-danger mt-1">{errors.dueDayOfMonth}</p>
+              <p className="text-sm text-status-danger mt-1">
+                {errors.dueDayOfMonth}
+              </p>
             )}
           </div>
         </div>
@@ -596,7 +642,7 @@ function StepDistributionAndCollection({
             htmlFor="reserveFundPercentage"
             className="block text-sm font-medium text-foreground mb-1.5"
           >
-            {t('reserveFundPercentage')}
+            {t("reserveFundPercentage")}
           </label>
           <div className="relative w-full sm:w-48">
             <Input
@@ -606,16 +652,22 @@ function StepDistributionAndCollection({
               min="0"
               max="100"
               value={formData.reserveFundPercentage}
-              onChange={(e) => onChange('reserveFundPercentage', e.target.value)}
+              onChange={(e) =>
+                onChange("reserveFundPercentage", e.target.value)
+              }
               placeholder="10"
             />
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
               %
             </span>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">{t('reserveFundHelp')}</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            {t("reserveFundHelp")}
+          </p>
           {errors.reserveFundPercentage && (
-            <p className="text-sm text-status-danger mt-1">{errors.reserveFundPercentage}</p>
+            <p className="text-sm text-status-danger mt-1">
+              {errors.reserveFundPercentage}
+            </p>
           )}
         </div>
 
@@ -625,7 +677,7 @@ function StepDistributionAndCollection({
             id="penaltyEnabled"
             type="checkbox"
             checked={formData.penaltyEnabled}
-            onChange={(e) => onChange('penaltyEnabled', e.target.checked)}
+            onChange={(e) => onChange("penaltyEnabled", e.target.checked)}
             className="mt-1 h-4 w-4 rounded border-input text-primary focus:ring-primary"
           />
           <div>
@@ -633,9 +685,11 @@ function StepDistributionAndCollection({
               htmlFor="penaltyEnabled"
               className="text-sm font-medium text-foreground cursor-pointer"
             >
-              {t('penaltyEnabled')}
+              {t("penaltyEnabled")}
             </label>
-            <p className="text-xs text-muted-foreground mt-0.5">{t('penaltyEnabledHelp')}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {t("penaltyEnabledHelp")}
+            </p>
           </div>
         </div>
 
@@ -645,14 +699,14 @@ function StepDistributionAndCollection({
             htmlFor="notes"
             className="block text-sm font-medium text-foreground mb-1.5"
           >
-            {t('notes')}
+            {t("notes")}
           </label>
           <textarea
             id="notes"
             rows={3}
             value={formData.notes}
-            onChange={(e) => onChange('notes', e.target.value)}
-            placeholder={t('notesPlaceholder')}
+            onChange={(e) => onChange("notes", e.target.value)}
+            placeholder={t("notesPlaceholder")}
             className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
           />
         </div>
@@ -678,9 +732,18 @@ function DistributionTable({
   error: string | null;
   t: ReturnType<typeof useTranslations>;
 }) {
-  const totalAnnual = distribution.reduce((sum, row) => sum + parseFloat(row.annualShare), 0);
-  const totalMonthly = distribution.reduce((sum, row) => sum + parseFloat(row.monthlyShare), 0);
-  const totalRf = distribution.reduce((sum, row) => sum + parseFloat(row.rfMonthly), 0);
+  const totalAnnual = distribution.reduce(
+    (sum, row) => sum + parseFloat(row.annualShare),
+    0,
+  );
+  const totalMonthly = distribution.reduce(
+    (sum, row) => sum + parseFloat(row.monthlyShare),
+    0,
+  );
+  const totalRf = distribution.reduce(
+    (sum, row) => sum + parseFloat(row.rfMonthly),
+    0,
+  );
 
   if (isLoading) {
     return (
@@ -697,8 +760,12 @@ function DistributionTable({
   if (distribution.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
-        <p className="text-muted-foreground font-medium">{t('preview.noActiveUnits')}</p>
-        <p className="text-sm text-muted-foreground">{t('preview.noActiveUnitsHelp')}</p>
+        <p className="text-muted-foreground font-medium">
+          {t("preview.noActiveUnits")}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {t("preview.noActiveUnitsHelp")}
+        </p>
       </div>
     );
   }
@@ -708,10 +775,16 @@ function DistributionTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t('preview.unit')}</TableHead>
-            <TableHead className="text-right">{t('preview.annualShare')}</TableHead>
-            <TableHead className="text-right">{t('preview.monthlyShare')}</TableHead>
-            <TableHead className="text-right">{t('preview.rfMonthly')}</TableHead>
+            <TableHead>{t("preview.unit")}</TableHead>
+            <TableHead className="text-right">
+              {t("preview.annualShare")}
+            </TableHead>
+            <TableHead className="text-right">
+              {t("preview.monthlyShare")}
+            </TableHead>
+            <TableHead className="text-right">
+              {t("preview.rfMonthly")}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -732,7 +805,9 @@ function DistributionTable({
         </TableBody>
         <TableFooter>
           <TableRow>
-            <TableCell className="font-semibold">{t('preview.total')}</TableCell>
+            <TableCell className="font-semibold">
+              {t("preview.total")}
+            </TableCell>
             <TableCell className="text-right font-semibold font-mono tabular-nums">
               {formatCurrency(totalAnnual)}
             </TableCell>
@@ -747,7 +822,7 @@ function DistributionTable({
       </Table>
       {inactiveCount > 0 && (
         <p className="text-xs text-muted-foreground">
-          {t('preview.inactiveNote', { count: inactiveCount })}
+          {t("preview.inactiveNote", { count: inactiveCount })}
         </p>
       )}
     </div>
@@ -770,7 +845,9 @@ function StepDistributionPreview({
   return (
     <Card>
       <CardContent className="p-6 space-y-4">
-        <p className="text-sm text-muted-foreground">{t('preview.description')}</p>
+        <p className="text-sm text-muted-foreground">
+          {t("preview.description")}
+        </p>
         <DistributionTable
           distribution={distribution}
           inactiveCount={inactiveCount}
@@ -809,9 +886,9 @@ function StepReview({
   t: ReturnType<typeof useTranslations>;
 }) {
   const methodLabels: Record<string, string> = {
-    BY_PERMILAGE: t('methods.BY_PERMILAGE'),
-    EQUAL: t('methods.EQUAL'),
-    CUSTOM: t('methods.CUSTOM'),
+    BY_PERMILAGE: t("methods.BY_PERMILAGE"),
+    EQUAL: t("methods.EQUAL"),
+    CUSTOM: t("methods.CUSTOM"),
   };
 
   const annualAmount = parseFloat(formData.ordinaryAnnualAmount) || 0;
@@ -819,51 +896,75 @@ function StepReview({
   return (
     <Card>
       <CardContent className="p-6 space-y-6">
-        <h2 className="text-lg font-semibold text-foreground">{t('review.title')}</h2>
+        <h2 className="text-lg font-semibold text-foreground">
+          {t("review.title")}
+        </h2>
 
         {/* Budget summary */}
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
           <div>
-            <dt className="text-sm text-muted-foreground">{t('review.fiscalYear')}</dt>
-            <dd className="text-sm font-medium text-foreground mt-0.5">{formData.fiscalYear}</dd>
+            <dt className="text-sm text-muted-foreground">
+              {t("review.fiscalYear")}
+            </dt>
+            <dd className="text-sm font-medium text-foreground mt-0.5">
+              {formData.fiscalYear}
+            </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">{t('review.annualAmount')}</dt>
+            <dt className="text-sm text-muted-foreground">
+              {t("review.annualAmount")}
+            </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
               {formatCurrency(annualAmount)}
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">{t('review.distributionMethod')}</dt>
+            <dt className="text-sm text-muted-foreground">
+              {t("review.distributionMethod")}
+            </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
-              {formData.distributionMethod ? methodLabels[formData.distributionMethod] : '—'}
+              {formData.distributionMethod
+                ? methodLabels[formData.distributionMethod]
+                : "—"}
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">{t('review.installments')}</dt>
-            <dd className="text-sm font-medium text-foreground mt-0.5">{formData.installments}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('review.dueDayOfMonth')}</dt>
+            <dt className="text-sm text-muted-foreground">
+              {t("review.installments")}
+            </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
-              {t('review.dueDayValue', { day: formData.dueDayOfMonth })}
+              {formData.installments}
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">{t('review.reserveFundPercentage')}</dt>
+            <dt className="text-sm text-muted-foreground">
+              {t("review.dueDayOfMonth")}
+            </dt>
+            <dd className="text-sm font-medium text-foreground mt-0.5">
+              {t("review.dueDayValue", { day: formData.dueDayOfMonth })}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">
+              {t("review.reserveFundPercentage")}
+            </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
               {formData.reserveFundPercentage}%
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">{t('review.penaltyEnabled')}</dt>
+            <dt className="text-sm text-muted-foreground">
+              {t("review.penaltyEnabled")}
+            </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
-              {formData.penaltyEnabled ? t('review.yes') : t('review.no')}
+              {formData.penaltyEnabled ? t("review.yes") : t("review.no")}
             </dd>
           </div>
           {formData.notes && (
             <div className="sm:col-span-2">
-              <dt className="text-sm text-muted-foreground">{t('review.notes')}</dt>
+              <dt className="text-sm text-muted-foreground">
+                {t("review.notes")}
+              </dt>
               <dd className="text-sm font-medium text-foreground mt-0.5 whitespace-pre-wrap">
                 {formData.notes}
               </dd>
@@ -874,7 +975,7 @@ function StepReview({
         {/* Owner distribution */}
         <div className="border-t border-border pt-6">
           <h3 className="text-sm font-semibold text-foreground mb-4">
-            {t('preview.description')}
+            {t("preview.description")}
           </h3>
           <DistributionTable
             distribution={distribution}
@@ -885,11 +986,17 @@ function StepReview({
           />
         </div>
 
-        {submitError && <p className="text-sm text-status-danger">{submitError}</p>}
+        {submitError && (
+          <p className="text-sm text-status-danger">{submitError}</p>
+        )}
 
         <div className="flex justify-end">
-          <Button onClick={onSubmit} disabled={isSubmitting || isLoadingDistribution} size="lg">
-            {isSubmitting ? t('review.saving') : t('review.saveAsDraft')}
+          <Button
+            onClick={onSubmit}
+            disabled={isSubmitting || isLoadingDistribution}
+            size="lg"
+          >
+            {isSubmitting ? t("review.saving") : t("review.saveAsDraft")}
           </Button>
         </div>
       </CardContent>
@@ -915,19 +1022,17 @@ export interface ExistingBudget {
 
 interface BudgetWizardClientProps {
   condominiumId: string;
-  locale: string;
   defaultReserveFundPercentage: number;
   existingBudget?: ExistingBudget;
 }
 
 export function BudgetWizardClient({
   condominiumId,
-  locale,
   defaultReserveFundPercentage,
   existingBudget,
 }: BudgetWizardClientProps) {
-  const t = useTranslations('budgets.wizard');
-  const tCat = useTranslations('budgets.categories');
+  const t = useTranslations("budgets.wizard");
+  const tCat = useTranslations("budgets.categories");
   const router = useRouter();
 
   const currentYear = new Date().getFullYear();
@@ -946,25 +1051,27 @@ export function BudgetWizardClient({
         dueDayOfMonth: String(existingBudget.dueDayOfMonth),
         penaltyEnabled: existingBudget.penaltyEnabled,
         reserveFundPercentage: existingBudget.reserveFundPercentage,
-        notes: existingBudget.notes ?? '',
+        notes: existingBudget.notes ?? "",
       };
     }
     return {
       fiscalYear: String(currentYear + 1),
-      ordinaryAnnualAmount: '',
-      distributionMethod: '',
-      installments: '12',
-      dueDayOfMonth: '10',
+      ordinaryAnnualAmount: "",
+      distributionMethod: "",
+      installments: "12",
+      dueDayOfMonth: "10",
       penaltyEnabled: false,
       reserveFundPercentage: String(defaultReserveFundPercentage),
-      notes: '',
+      notes: "",
     };
   });
   const [errors, setErrors] = useState<StepErrors>({});
   const [distribution, setDistribution] = useState<DistributionRow[]>([]);
   const [inactiveCount, setInactiveCount] = useState(0);
   const [isLoadingDistribution, setIsLoadingDistribution] = useState(false);
-  const [distributionError, setDistributionError] = useState<string | null>(null);
+  const [distributionError, setDistributionError] = useState<string | null>(
+    null,
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -993,13 +1100,13 @@ export function BudgetWizardClient({
 
     const year = parseInt(formData.fiscalYear, 10);
     if (!formData.fiscalYear || isNaN(year) || year < 2000 || year > 2100) {
-      newErrors.fiscalYear = t('validation.fiscalYearInvalid');
+      newErrors.fiscalYear = t("validation.fiscalYearInvalid");
     }
 
     if (!formData.ordinaryAnnualAmount) {
-      newErrors.ordinaryAnnualAmount = t('validation.amountRequired');
+      newErrors.ordinaryAnnualAmount = t("validation.amountRequired");
     } else if (parseFloat(formData.ordinaryAnnualAmount) <= 0) {
-      newErrors.ordinaryAnnualAmount = t('validation.amountPositive');
+      newErrors.ordinaryAnnualAmount = t("validation.amountPositive");
     }
 
     setErrors(newErrors);
@@ -1014,20 +1121,20 @@ export function BudgetWizardClient({
     const newErrors: StepErrors = {};
 
     if (!formData.distributionMethod) {
-      newErrors.distributionMethod = t('validation.distributionMethodRequired');
+      newErrors.distributionMethod = t("validation.distributionMethodRequired");
     }
 
     const day = parseInt(formData.dueDayOfMonth, 10);
     if (!formData.dueDayOfMonth || isNaN(day) || day < 1 || day > 31) {
-      newErrors.dueDayOfMonth = t('validation.dueDayInvalid');
+      newErrors.dueDayOfMonth = t("validation.dueDayInvalid");
     }
 
     const rfPct = parseFloat(formData.reserveFundPercentage);
     if (
-      formData.reserveFundPercentage !== '' &&
+      formData.reserveFundPercentage !== "" &&
       (isNaN(rfPct) || rfPct < 0 || rfPct > 100)
     ) {
-      newErrors.reserveFundPercentage = t('validation.reserveFundPctInvalid');
+      newErrors.reserveFundPercentage = t("validation.reserveFundPctInvalid");
     }
 
     setErrors(newErrors);
@@ -1063,7 +1170,7 @@ export function BudgetWizardClient({
         setDistributionError(result.error);
       }
     } catch {
-      setDistributionError(t('errors.fetchDistribution'));
+      setDistributionError(t("errors.fetchDistribution"));
     } finally {
       setIsLoadingDistribution(false);
     }
@@ -1093,7 +1200,13 @@ export function BudgetWizardClient({
     } else {
       setCurrentStep((prev) => Math.min(prev + 1, STEPS.length - 1));
     }
-  }, [currentStep, validateStep1, validateStep2, fetchDistribution, STEPS.length]);
+  }, [
+    currentStep,
+    validateStep1,
+    validateStep2,
+    fetchDistribution,
+    STEPS.length,
+  ]);
 
   const handleBack = useCallback(() => {
     setCurrentStep((prev) => Math.max(prev - 1, 0));
@@ -1115,7 +1228,7 @@ export function BudgetWizardClient({
       dueDayOfMonth: parseInt(formData.dueDayOfMonth, 10),
       penaltyEnabled: formData.penaltyEnabled,
       reserveFundPercentage:
-        formData.reserveFundPercentage !== ''
+        formData.reserveFundPercentage !== ""
           ? parseFloat(formData.reserveFundPercentage)
           : null,
       notes: formData.notes.trim() || null,
@@ -1123,9 +1236,12 @@ export function BudgetWizardClient({
 
     try {
       if (isEditMode && existingBudget) {
-        const result = await updateBudgetDraftAction(existingBudget.id, sharedPayload);
+        const result = await updateBudgetDraftAction(
+          existingBudget.id,
+          sharedPayload,
+        );
         if (result.success) {
-          router.push(`/${locale}/financial/budgets/${existingBudget.id}`);
+          router.push(`/financial/budgets/${existingBudget.id}`);
         } else {
           setSubmitError(result.error);
         }
@@ -1147,17 +1263,17 @@ export function BudgetWizardClient({
               sortOrder: i,
             });
           }
-          router.push(`/${locale}/financial/budgets/${budgetId}`);
+          router.push(`/financial/budgets/${budgetId}`);
         } else {
           setSubmitError(result.error);
         }
       }
     } catch {
-      setSubmitError(t('errors.saveDraft'));
+      setSubmitError(t("errors.saveDraft"));
     } finally {
       setIsSubmitting(false);
     }
-  }, [formData, isEditMode, existingBudget, router, locale, t, categoryDrafts]);
+  }, [formData, isEditMode, existingBudget, router, t, categoryDrafts]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -1165,14 +1281,23 @@ export function BudgetWizardClient({
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title={isEditMode ? t('editTitle') : t('title')} />
+      <PageHeader title={isEditMode ? t("editTitle") : t("title")} />
 
-      <StepIndicator currentStep={currentStep} totalSteps={STEPS.length} t={t} />
+      <StepIndicator
+        currentStep={currentStep}
+        totalSteps={STEPS.length}
+        t={t}
+      />
 
       <div className="flex-1">
-        {STEPS[currentStep] === 'budget' && (
+        {STEPS[currentStep] === "budget" && (
           <>
-            <StepBudgetSetup formData={formData} errors={errors} onChange={handleChange} t={t} />
+            <StepBudgetSetup
+              formData={formData}
+              errors={errors}
+              onChange={handleChange}
+              t={t}
+            />
             {!isEditMode && (
               <div className="mt-4">
                 <StepPlannedExpenses
@@ -1191,7 +1316,7 @@ export function BudgetWizardClient({
           </>
         )}
 
-        {STEPS[currentStep] === 'distribution' && (
+        {STEPS[currentStep] === "distribution" && (
           <StepDistributionAndCollection
             formData={formData}
             errors={errors}
@@ -1200,7 +1325,7 @@ export function BudgetWizardClient({
           />
         )}
 
-        {STEPS[currentStep] === 'preview' && (
+        {STEPS[currentStep] === "preview" && (
           <StepDistributionPreview
             distribution={distribution}
             inactiveCount={inactiveCount}
@@ -1210,7 +1335,7 @@ export function BudgetWizardClient({
           />
         )}
 
-        {STEPS[currentStep] === 'review' && (
+        {STEPS[currentStep] === "review" && (
           <StepReview
             formData={formData}
             distribution={distribution}
@@ -1231,20 +1356,24 @@ export function BudgetWizardClient({
           {currentStep === 0 ? (
             <Button
               variant="outline"
-              onClick={() => router.push(`/${locale}/financial/budgets`)}
+              onClick={() => router.push("/financial/budgets")}
             >
-              {t('cancel')}
+              {t("cancel")}
             </Button>
           ) : (
-            <Button variant="outline" onClick={handleBack} disabled={isSubmitting}>
-              {t('back')}
+            <Button
+              variant="outline"
+              onClick={handleBack}
+              disabled={isSubmitting}
+            >
+              {t("back")}
             </Button>
           )}
         </div>
         <div>
           {currentStep < STEPS.length - 1 && (
             <Button onClick={handleNext} disabled={isLoadingDistribution}>
-              {t('next')}
+              {t("next")}
             </Button>
           )}
         </div>

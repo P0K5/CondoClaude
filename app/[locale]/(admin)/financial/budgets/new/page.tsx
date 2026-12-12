@@ -1,8 +1,8 @@
-import { redirect } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { prisma } from '@/lib/prisma';
-import { BudgetWizardClient } from './budget-wizard-client';
+import { setRequestLocale } from "next-intl/server";
+import { redirect } from "next/navigation";
+import { getServerSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/prisma";
+import { BudgetWizardClient } from "./budget-wizard-client";
 
 interface NewBudgetPageProps {
   params: Promise<{ locale: string }>;
@@ -15,7 +15,7 @@ export default async function NewBudgetPage({ params }: NewBudgetPageProps) {
   const session = await getServerSession();
 
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    redirect("/auth/signin");
   }
 
   const condominiumId = session.user.condominiumId;
@@ -33,7 +33,6 @@ export default async function NewBudgetPage({ params }: NewBudgetPageProps) {
   return (
     <BudgetWizardClient
       condominiumId={condominiumId}
-      locale={locale}
       defaultReserveFundPercentage={defaultReserveFundPercentage}
     />
   );

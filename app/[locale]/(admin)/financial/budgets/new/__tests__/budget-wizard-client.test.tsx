@@ -26,7 +26,7 @@ import { BudgetWizardClient } from "../budget-wizard-client";
 
 const mockPush = jest.fn();
 
-jest.mock("next/navigation", () => ({
+jest.mock("@/src/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
@@ -94,7 +94,6 @@ jest.mock("@/components/common/PageHeader", () => ({
 
 const defaultProps = {
   condominiumId: "condo-1",
-  locale: "en",
   defaultReserveFundPercentage: 10,
 };
 

@@ -1,14 +1,14 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import { PageHeader } from '@/components/common/PageHeader';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
-import { reviseBudgetAction } from '../../actions';
+import { useState, useCallback } from "react";
+import { useRouter } from "@/src/navigation";
+import { useTranslations } from "next-intl";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { reviseBudgetAction } from "../../actions";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -23,7 +23,6 @@ interface SerialisedBudget {
 
 interface RevisionWizardClientProps {
   budget: SerialisedBudget;
-  locale: string;
 }
 
 interface WizardFormData {
@@ -40,18 +39,31 @@ interface StepErrors {
 // Constants
 // ---------------------------------------------------------------------------
 
-const STEPS = ['details', 'preview', 'confirm'] as const;
+const STEPS = ["details", "preview", "confirm"] as const;
 
-const MONTH_KEYS = ['1','2','3','4','5','6','7','8','9','10','11','12'] as const;
+const MONTH_KEYS = [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "11",
+  "12",
+] as const;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function formatCurrency(amount: number): string {
-  return Number(amount).toLocaleString('pt-PT', {
-    style: 'currency',
-    currency: 'EUR',
+  return Number(amount).toLocaleString("pt-PT", {
+    style: "currency",
+    currency: "EUR",
   });
 }
 
@@ -67,9 +79,9 @@ function StepIndicator({
   t: ReturnType<typeof useTranslations>;
 }) {
   const stepLabels = [
-    t('steps.details'),
-    t('steps.preview'),
-    t('steps.confirm'),
+    t("steps.details"),
+    t("steps.preview"),
+    t("steps.confirm"),
   ];
 
   return (
@@ -85,17 +97,17 @@ function StepIndicator({
             <div className="flex flex-col items-center">
               <div
                 className={cn(
-                  'flex items-center justify-center w-10 h-10 rounded-full text-sm font-semibold transition-colors',
-                  isActive && 'bg-primary text-primary-foreground',
-                  isCompleted && 'bg-status-success text-white',
-                  !isActive && !isCompleted && 'bg-muted text-muted-foreground',
+                  "flex items-center justify-center w-10 h-10 rounded-full text-sm font-semibold transition-colors",
+                  isActive && "bg-primary text-primary-foreground",
+                  isCompleted && "bg-status-success text-white",
+                  !isActive && !isCompleted && "bg-muted text-muted-foreground",
                 )}
-                aria-label={t('stepIndicator', {
+                aria-label={t("stepIndicator", {
                   current: stepNumber,
                   total: 3,
                   label,
                 })}
-                aria-current={isActive ? 'step' : undefined}
+                aria-current={isActive ? "step" : undefined}
               >
                 {isCompleted ? (
                   <svg
@@ -119,10 +131,10 @@ function StepIndicator({
               </div>
               <span
                 className={cn(
-                  'text-xs mt-1.5 font-medium',
-                  isActive && 'text-primary',
-                  isCompleted && 'text-status-success',
-                  !isActive && !isCompleted && 'text-muted-foreground',
+                  "text-xs mt-1.5 font-medium",
+                  isActive && "text-primary",
+                  isCompleted && "text-status-success",
+                  !isActive && !isCompleted && "text-muted-foreground",
                 )}
               >
                 {label}
@@ -133,8 +145,8 @@ function StepIndicator({
             {index < stepLabels.length - 1 && (
               <div
                 className={cn(
-                  'w-16 sm:w-24 h-0.5 mx-2 mb-5',
-                  index < currentStep ? 'bg-status-success' : 'bg-muted',
+                  "w-16 sm:w-24 h-0.5 mx-2 mb-5",
+                  index < currentStep ? "bg-status-success" : "bg-muted",
                 )}
               />
             )}
@@ -163,7 +175,9 @@ function StepRevisionDetails({
   return (
     <Card>
       <CardContent className="p-6 space-y-6">
-        <h2 className="text-lg font-semibold text-foreground">{t('step1.title')}</h2>
+        <h2 className="text-lg font-semibold text-foreground">
+          {t("step1.title")}
+        </h2>
 
         {/* New Annual Amount */}
         <div>
@@ -171,7 +185,7 @@ function StepRevisionDetails({
             htmlFor="newOrdinaryAnnualAmount"
             className="block text-sm font-medium text-foreground mb-1.5"
           >
-            {t('step1.newAmount')} *
+            {t("step1.newAmount")} *
           </label>
           <div className="relative w-full sm:w-72">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
@@ -184,7 +198,9 @@ function StepRevisionDetails({
               min="0.01"
               className="pl-8"
               value={formData.newOrdinaryAnnualAmount}
-              onChange={(e) => onChange('newOrdinaryAnnualAmount', e.target.value)}
+              onChange={(e) =>
+                onChange("newOrdinaryAnnualAmount", e.target.value)
+              }
               placeholder="12000.00"
             />
           </div>
@@ -201,12 +217,12 @@ function StepRevisionDetails({
             htmlFor="effectiveFromMonth"
             className="block text-sm font-medium text-foreground mb-1.5"
           >
-            {t('step1.effectiveFromMonth')} *
+            {t("step1.effectiveFromMonth")} *
           </label>
           <select
             id="effectiveFromMonth"
             value={formData.effectiveFromMonth}
-            onChange={(e) => onChange('effectiveFromMonth', e.target.value)}
+            onChange={(e) => onChange("effectiveFromMonth", e.target.value)}
             className="flex h-10 w-full sm:w-72 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             {MONTH_KEYS.map((key) => (
@@ -228,14 +244,14 @@ function StepRevisionDetails({
             htmlFor="reason"
             className="block text-sm font-medium text-foreground mb-1.5"
           >
-            {t('step1.reason')} *
+            {t("step1.reason")} *
           </label>
           <textarea
             id="reason"
             rows={4}
             value={formData.reason}
-            onChange={(e) => onChange('reason', e.target.value)}
-            placeholder={t('step1.reasonPlaceholder')}
+            onChange={(e) => onChange("reason", e.target.value)}
+            placeholder={t("step1.reasonPlaceholder")}
             className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
           />
           {errors.reason && (
@@ -280,11 +296,15 @@ function StepPreviewImpact({
   return (
     <Card>
       <CardContent className="p-6 space-y-6">
-        <h2 className="text-lg font-semibold text-foreground">{t('step2.title')}</h2>
+        <h2 className="text-lg font-semibold text-foreground">
+          {t("step2.title")}
+        </h2>
 
         {noChange ? (
           <div className="rounded-lg bg-muted p-4">
-            <p className="text-sm text-muted-foreground">{t('step2.noChange')}</p>
+            <p className="text-sm text-muted-foreground">
+              {t("step2.noChange")}
+            </p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -292,15 +312,15 @@ function StepPreviewImpact({
             {pastMonths > 0 && (
               <div className="rounded-lg border border-border p-4 space-y-1">
                 <p className="text-sm font-semibold text-foreground">
-                  {t('step2.pastSection')}
+                  {t("step2.pastSection")}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {isCredit
-                    ? t('step2.pastDescriptionCredit', {
+                    ? t("step2.pastDescriptionCredit", {
                         count: pastMonths,
                         delta: formatCurrency(Math.abs(delta)),
                       })
-                    : t('step2.pastDescription', {
+                    : t("step2.pastDescription", {
                         count: pastMonths,
                         delta: formatCurrency(delta),
                       })}
@@ -311,10 +331,10 @@ function StepPreviewImpact({
             {/* Future months */}
             <div className="rounded-lg border border-border p-4 space-y-1">
               <p className="text-sm font-semibold text-foreground">
-                {t('step2.futureSection')}
+                {t("step2.futureSection")}
               </p>
               <p className="text-sm text-muted-foreground">
-                {t('step2.futureDescription', { count: futureMonths })}
+                {t("step2.futureDescription", { count: futureMonths })}
               </p>
             </div>
           </div>
@@ -327,28 +347,44 @@ function StepPreviewImpact({
             onClick={() => setShowUnits((prev) => !prev)}
             className="text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none"
           >
-            {showUnits ? t('step2.collapseUnits') : t('step2.expandUnits')}
+            {showUnits ? t("step2.collapseUnits") : t("step2.expandUnits")}
           </button>
 
           {showUnits && (
             <div className="mt-3 rounded-lg border border-border p-4 space-y-2">
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <div className="text-muted-foreground">Old monthly / unit (avg)</div>
-                <div className="font-mono text-right">{formatCurrency(oldMonthlyAmount)}</div>
-                <div className="text-muted-foreground">New monthly / unit (avg)</div>
-                <div className="font-mono text-right">{formatCurrency(newMonthlyAmount)}</div>
-                <div className="text-muted-foreground">Delta / unit / month</div>
+                <div className="text-muted-foreground">
+                  Old monthly / unit (avg)
+                </div>
+                <div className="font-mono text-right">
+                  {formatCurrency(oldMonthlyAmount)}
+                </div>
+                <div className="text-muted-foreground">
+                  New monthly / unit (avg)
+                </div>
+                <div className="font-mono text-right">
+                  {formatCurrency(newMonthlyAmount)}
+                </div>
+                <div className="text-muted-foreground">
+                  Delta / unit / month
+                </div>
                 <div
                   className={cn(
-                    'font-mono text-right font-semibold',
-                    delta > 0 ? 'text-status-danger' : delta < 0 ? 'text-status-success' : '',
+                    "font-mono text-right font-semibold",
+                    delta > 0
+                      ? "text-status-danger"
+                      : delta < 0
+                        ? "text-status-success"
+                        : "",
                   )}
                 >
-                  {delta >= 0 ? '+' : ''}{formatCurrency(delta)}
+                  {delta >= 0 ? "+" : ""}
+                  {formatCurrency(delta)}
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                * Amounts shown are averages. Exact per-unit amounts depend on distribution method and permilage.
+                * Amounts shown are averages. Exact per-unit amounts depend on
+                distribution method and permilage.
               </p>
             </div>
           )}
@@ -376,11 +412,15 @@ function StepConfirm({
   return (
     <Card>
       <CardContent className="p-6 space-y-6">
-        <h2 className="text-lg font-semibold text-foreground">{t('step3.title')}</h2>
+        <h2 className="text-lg font-semibold text-foreground">
+          {t("step3.title")}
+        </h2>
 
         {/* Warning banner */}
         <div className="rounded-lg border border-status-warning bg-status-warning/10 p-4">
-          <p className="text-sm text-status-warning font-medium">{t('step3.warning')}</p>
+          <p className="text-sm text-status-warning font-medium">
+            {t("step3.warning")}
+          </p>
         </div>
 
         {submitError && (
@@ -396,7 +436,7 @@ function StepConfirm({
             size="lg"
             variant="destructive"
           >
-            {isSubmitting ? '...' : t('step3.applyButton')}
+            {isSubmitting ? "..." : t("step3.applyButton")}
           </Button>
         </div>
       </CardContent>
@@ -408,8 +448,8 @@ function StepConfirm({
 // Main Wizard Component
 // ---------------------------------------------------------------------------
 
-export function RevisionWizardClient({ budget, locale }: RevisionWizardClientProps) {
-  const t = useTranslations('budgets.revision');
+export function RevisionWizardClient({ budget }: RevisionWizardClientProps) {
+  const t = useTranslations("budgets.revision");
   const router = useRouter();
 
   const currentMonth = new Date().getMonth() + 1; // 1-based
@@ -418,7 +458,7 @@ export function RevisionWizardClient({ budget, locale }: RevisionWizardClientPro
   const [formData, setFormData] = useState<WizardFormData>({
     newOrdinaryAnnualAmount: budget.ordinaryAnnualAmount,
     effectiveFromMonth: String(currentMonth),
-    reason: '',
+    reason: "",
   });
   const [errors, setErrors] = useState<StepErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -448,18 +488,23 @@ export function RevisionWizardClient({ budget, locale }: RevisionWizardClientPro
     const newErrors: StepErrors = {};
 
     if (!formData.newOrdinaryAnnualAmount) {
-      newErrors.newOrdinaryAnnualAmount = t('validation.newAmountRequired');
+      newErrors.newOrdinaryAnnualAmount = t("validation.newAmountRequired");
     } else if (parseFloat(formData.newOrdinaryAnnualAmount) <= 0) {
-      newErrors.newOrdinaryAnnualAmount = t('validation.newAmountPositive');
+      newErrors.newOrdinaryAnnualAmount = t("validation.newAmountPositive");
     }
 
     const month = parseInt(formData.effectiveFromMonth, 10);
-    if (!formData.effectiveFromMonth || isNaN(month) || month < 1 || month > 12) {
-      newErrors.effectiveFromMonth = t('validation.monthRange');
+    if (
+      !formData.effectiveFromMonth ||
+      isNaN(month) ||
+      month < 1 ||
+      month > 12
+    ) {
+      newErrors.effectiveFromMonth = t("validation.monthRange");
     }
 
     if (!formData.reason.trim()) {
-      newErrors.reason = t('validation.reasonRequired');
+      newErrors.reason = t("validation.reasonRequired");
     }
 
     setErrors(newErrors);
@@ -498,20 +543,19 @@ export function RevisionWizardClient({ budget, locale }: RevisionWizardClientPro
       });
 
       if (result.success) {
-        // Use hard navigation to bypass Next.js App Router cache issues
-        // after a server-side mutation with revalidatePath.
-        window.location.href = `/${locale}/financial/budgets/${result.data.newBudgetId}`;
+        // Use router.push to navigate to the new budget
+        router.push(`/financial/budgets/${result.data.newBudgetId}`);
         // Keep isSubmitting=true while the browser navigates away.
         return;
       } else {
         setSubmitError(result.error);
       }
     } catch {
-      setSubmitError('An unexpected error occurred. Please try again.');
+      setSubmitError("An unexpected error occurred. Please try again.");
     }
 
     setIsSubmitting(false);
-  }, [budget.id, formData, locale]);
+  }, [budget.id, formData, router]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -520,8 +564,8 @@ export function RevisionWizardClient({ budget, locale }: RevisionWizardClientPro
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title={t('title')}
-        description={t('subtitle', { year: budget.fiscalYear })}
+        title={t("title")}
+        description={t("subtitle", { year: budget.fiscalYear })}
       />
 
       <StepIndicator currentStep={currentStep} t={t} />
@@ -538,11 +582,7 @@ export function RevisionWizardClient({ budget, locale }: RevisionWizardClientPro
         )}
 
         {currentStep === 1 && (
-          <StepPreviewImpact
-            formData={formData}
-            budget={budget}
-            t={t}
-          />
+          <StepPreviewImpact formData={formData} budget={budget} t={t} />
         )}
 
         {currentStep === 2 && (
@@ -561,21 +601,23 @@ export function RevisionWizardClient({ budget, locale }: RevisionWizardClientPro
           {currentStep === 0 ? (
             <Button
               variant="outline"
-              onClick={() => router.push(`/${locale}/financial/budgets/${budget.id}`)}
+              onClick={() => router.push(`/financial/budgets/${budget.id}`)}
             >
-              {t('cancel')}
+              {t("cancel")}
             </Button>
           ) : (
-            <Button variant="outline" onClick={handleBack} disabled={isSubmitting}>
-              {t('back')}
+            <Button
+              variant="outline"
+              onClick={handleBack}
+              disabled={isSubmitting}
+            >
+              {t("back")}
             </Button>
           )}
         </div>
         <div>
           {currentStep < STEPS.length - 1 && (
-            <Button onClick={handleNext}>
-              {t('next')}
-            </Button>
+            <Button onClick={handleNext}>{t("next")}</Button>
           )}
         </div>
       </div>

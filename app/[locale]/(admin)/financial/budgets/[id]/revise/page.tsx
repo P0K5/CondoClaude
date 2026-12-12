@@ -1,9 +1,9 @@
-import { redirect } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { prisma } from '@/lib/prisma';
-import { getBudget } from '@/services/budget.service';
-import { RevisionWizardClient } from './revision-wizard-client';
+import { setRequestLocale } from "next-intl/server";
+import { redirect } from "next/navigation";
+import { getServerSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/prisma";
+import { getBudget } from "@/services/budget.service";
+import { RevisionWizardClient } from "./revision-wizard-client";
 
 interface ReviseBudgetPageProps {
   params: Promise<{
@@ -12,13 +12,15 @@ interface ReviseBudgetPageProps {
   }>;
 }
 
-export default async function ReviseBudgetPage({ params }: ReviseBudgetPageProps) {
+export default async function ReviseBudgetPage({
+  params,
+}: ReviseBudgetPageProps) {
   const { locale, id } = await params;
   setRequestLocale(locale);
 
   const session = await getServerSession();
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    redirect("/auth/signin");
   }
 
   const condominiumId = session.user.condominiumId;
@@ -28,16 +30,16 @@ export default async function ReviseBudgetPage({ params }: ReviseBudgetPageProps
   try {
     budget = await getBudget(prisma, id);
   } catch {
-    redirect(`/${locale}/financial/budgets`);
+    redirect("/financial/budgets");
   }
 
   if (!budget || budget.condominiumId !== condominiumId) {
-    redirect(`/${locale}/financial/budgets`);
+    redirect("/financial/budgets");
   }
 
   // Only ACTIVE budgets can be revised
-  if (budget.status !== 'ACTIVE') {
-    redirect(`/${locale}/financial/budgets/${id}`);
+  if (budget.status !== "ACTIVE") {
+    redirect(`/financial/budgets/${id}`);
   }
 
   const serialisedBudget = {
@@ -47,10 +49,5 @@ export default async function ReviseBudgetPage({ params }: ReviseBudgetPageProps
     installments: budget.installments,
   };
 
-  return (
-    <RevisionWizardClient
-      budget={serialisedBudget}
-      locale={locale}
-    />
-  );
+  return <RevisionWizardClient budget={serialisedBudget} />;
 }
