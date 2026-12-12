@@ -1,11 +1,10 @@
-import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getServerSession } from "@/lib/auth/session";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PaymentsClient } from "./payments-client";
 import { getPaymentsAction, getPaymentKPIsAction } from "./actions";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { Link, redirect } from "@/src/navigation";
 import type { PaymentFilter } from "@/services/payment.service";
 import type { PaymentMethod } from "@prisma/client";
 
@@ -34,7 +33,7 @@ export default async function PaymentsPage({
   const t = await getTranslations("payments");
 
   if (!session?.user?.condominiumId) {
-    redirect("/auth/signin");
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;
@@ -101,7 +100,7 @@ export default async function PaymentsPage({
         title={t("listing.title")}
         description={t("listing.description")}
         actions={
-          <Link href={`/${locale}/financial/payments/new`}>
+          <Link href="/financial/payments/new">
             <Button>{t("listing.createButton")}</Button>
           </Link>
         }

@@ -1,35 +1,34 @@
-'use client';
+"use client";
 
-import { useState, useEffect, useCallback, useTransition, useId } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, useCallback, useTransition, useId } from "react";
+import { useRouter } from "@/src/navigation";
 import {
   Landmark,
   Smartphone,
   Banknote,
   FileCheck,
   MoreHorizontal,
-} from 'lucide-react';
-import { PageHeader } from '@/components/common/PageHeader';
-import { StatusBadge } from '@/components/common/StatusBadge';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
-import type { UnitForPayment, ChargeForForm } from '../actions';
+} from "lucide-react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { StatusBadge } from "@/components/common/StatusBadge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { UnitForPayment, ChargeForForm } from "../actions";
 import {
   getOutstandingChargesForFormAction,
   registerPaymentAction,
-} from '../actions';
+} from "../actions";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-type PaymentMethod = 'TRANSFER' | 'MBWAY' | 'CASH' | 'CHECK' | 'OTHER';
+type PaymentMethod = "TRANSFER" | "MBWAY" | "CASH" | "CHECK" | "OTHER";
 
 interface PaymentFormClientProps {
   condominiumId: string;
-  locale: string;
   initialUnits: UnitForPayment[];
   preselectedUnitId?: string;
   preselectedChargeId?: string;
@@ -39,12 +38,16 @@ interface PaymentFormClientProps {
 // Constants
 // ---------------------------------------------------------------------------
 
-const PAYMENT_METHODS: { value: PaymentMethod; label: string; Icon: React.ElementType }[] = [
-  { value: 'TRANSFER', label: 'Bank Transfer', Icon: Landmark },
-  { value: 'MBWAY', label: 'MB WAY', Icon: Smartphone },
-  { value: 'CASH', label: 'Cash', Icon: Banknote },
-  { value: 'CHECK', label: 'Check', Icon: FileCheck },
-  { value: 'OTHER', label: 'Other', Icon: MoreHorizontal },
+const PAYMENT_METHODS: {
+  value: PaymentMethod;
+  label: string;
+  Icon: React.ElementType;
+}[] = [
+  { value: "TRANSFER", label: "Bank Transfer", Icon: Landmark },
+  { value: "MBWAY", label: "MB WAY", Icon: Smartphone },
+  { value: "CASH", label: "Cash", Icon: Banknote },
+  { value: "CHECK", label: "Check", Icon: FileCheck },
+  { value: "OTHER", label: "Other", Icon: MoreHorizontal },
 ];
 
 // ---------------------------------------------------------------------------
@@ -52,37 +55,37 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string; Icon: React.Elemen
 // ---------------------------------------------------------------------------
 
 const fmt = (v: number | string) =>
-  new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(
+  new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(
     Number(v),
   );
 
 function formatDate(isoString: string): string {
-  return new Date(isoString).toLocaleDateString('pt-PT', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
+  return new Date(isoString).toLocaleDateString("pt-PT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
   });
 }
 
 function todayString(): string {
-  return new Date().toISOString().split('T')[0] ?? '';
+  return new Date().toISOString().split("T")[0] ?? "";
 }
 
 // ---------------------------------------------------------------------------
 // Amount validation helper
 // ---------------------------------------------------------------------------
 
-type AmountValidationState = 'match' | 'partial' | 'over' | 'empty';
+type AmountValidationState = "match" | "partial" | "over" | "empty";
 
 function getAmountValidation(
   amount: string,
   selectedTotal: number,
 ): AmountValidationState {
   const val = Number(amount);
-  if (!amount || isNaN(val) || val <= 0) return 'empty';
-  if (Math.abs(val - selectedTotal) < 0.005) return 'match';
-  if (val < selectedTotal) return 'partial';
-  return 'over';
+  if (!amount || isNaN(val) || val <= 0) return "empty";
+  if (Math.abs(val - selectedTotal) < 0.005) return "match";
+  if (val < selectedTotal) return "partial";
+  return "over";
 }
 
 // ---------------------------------------------------------------------------
@@ -91,7 +94,6 @@ function getAmountValidation(
 
 export function PaymentFormClient({
   condominiumId,
-  locale,
   initialUnits,
   preselectedUnitId,
   preselectedChargeId,
@@ -101,35 +103,38 @@ export function PaymentFormClient({
   const [isPending, startTransition] = useTransition();
 
   // ---- Section 1: Unit selection ----
-  const [unitSearch, setUnitSearch] = useState('');
+  const [unitSearch, setUnitSearch] = useState("");
   const [showAllUnits, setShowAllUnits] = useState(false);
-  const [selectedUnitId, setSelectedUnitId] = useState(preselectedUnitId ?? '');
+  const [selectedUnitId, setSelectedUnitId] = useState(preselectedUnitId ?? "");
 
   // ---- Section 2: Outstanding charges ----
   const [charges, setCharges] = useState<ChargeForForm[]>([]);
   const [loadingCharges, setLoadingCharges] = useState(false);
   const [chargesError, setChargesError] = useState<string | null>(null);
-  const [selectedChargeIds, setSelectedChargeIds] = useState<Set<string>>(new Set());
+  const [selectedChargeIds, setSelectedChargeIds] = useState<Set<string>>(
+    new Set(),
+  );
 
   // ---- Section 3: Payment details ----
-  const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<PaymentMethod>('TRANSFER');
-  const [reference, setReference] = useState('');
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("TRANSFER");
+  const [reference, setReference] = useState("");
   const [paymentDate, setPaymentDate] = useState(todayString());
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState("");
 
   // ---- Form feedback ----
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // ---- Derived values ----
-  const selectedUnit = initialUnits.find((u) => u.id === selectedUnitId) ?? null;
+  const selectedUnit =
+    initialUnits.find((u) => u.id === selectedUnitId) ?? null;
 
   const filteredUnits = initialUnits.filter((u) => {
     const matchesSearch =
       !unitSearch ||
       u.identifier.toLowerCase().includes(unitSearch.toLowerCase()) ||
-      (u.ownerName ?? '').toLowerCase().includes(unitSearch.toLowerCase());
+      (u.ownerName ?? "").toLowerCase().includes(unitSearch.toLowerCase());
     const matchesFilter = showAllUnits || u.hasOutstandingCharges;
     return matchesSearch && matchesFilter;
   });
@@ -141,36 +146,42 @@ export function PaymentFormClient({
   const amountValidation = getAmountValidation(amount, selectedTotal);
 
   // ---- Load charges when unit changes ----
-  const loadCharges = useCallback(async (unitId: string) => {
-    if (!unitId) {
-      setCharges([]);
-      setSelectedChargeIds(new Set());
-      setChargesError(null);
-      return;
-    }
-    setLoadingCharges(true);
-    setChargesError(null);
-    try {
-      const result = await getOutstandingChargesForFormAction(unitId);
-      if (result.success) {
-        setCharges(result.data);
-        // Pre-check all charges by default, or specific charge from query param
-        if (preselectedChargeId && result.data.some((c) => c.id === preselectedChargeId)) {
-          setSelectedChargeIds(new Set([preselectedChargeId]));
-        } else {
-          setSelectedChargeIds(new Set(result.data.map((c) => c.id)));
-        }
-      } else {
-        setChargesError(result.error);
+  const loadCharges = useCallback(
+    async (unitId: string) => {
+      if (!unitId) {
         setCharges([]);
+        setSelectedChargeIds(new Set());
+        setChargesError(null);
+        return;
       }
-    } catch {
-      setChargesError('Failed to load outstanding charges.');
-      setCharges([]);
-    } finally {
-      setLoadingCharges(false);
-    }
-  }, [preselectedChargeId]);
+      setLoadingCharges(true);
+      setChargesError(null);
+      try {
+        const result = await getOutstandingChargesForFormAction(unitId);
+        if (result.success) {
+          setCharges(result.data);
+          // Pre-check all charges by default, or specific charge from query param
+          if (
+            preselectedChargeId &&
+            result.data.some((c) => c.id === preselectedChargeId)
+          ) {
+            setSelectedChargeIds(new Set([preselectedChargeId]));
+          } else {
+            setSelectedChargeIds(new Set(result.data.map((c) => c.id)));
+          }
+        } else {
+          setChargesError(result.error);
+          setCharges([]);
+        }
+      } catch {
+        setChargesError("Failed to load outstanding charges.");
+        setCharges([]);
+      } finally {
+        setLoadingCharges(false);
+      }
+    },
+    [preselectedChargeId],
+  );
 
   // ---- Initial load for preselected unit ----
   useEffect(() => {
@@ -187,7 +198,7 @@ export function PaymentFormClient({
         .reduce((sum, c) => sum + (c.amount - c.paidAmount), 0);
       setAmount(total.toFixed(2));
     } else {
-      setAmount('');
+      setAmount("");
     }
   }, [selectedChargeIds, charges]);
 
@@ -195,7 +206,7 @@ export function PaymentFormClient({
 
   function handleUnitChange(unitId: string) {
     setSelectedUnitId(unitId);
-    setAmount('');
+    setAmount("");
     setSubmitError(null);
     loadCharges(unitId);
   }
@@ -217,19 +228,19 @@ export function PaymentFormClient({
     setSuccessMessage(null);
 
     if (!selectedUnitId) {
-      setSubmitError('Please select a unit.');
+      setSubmitError("Please select a unit.");
       return;
     }
     if (selectedChargeIds.size === 0) {
-      setSubmitError('Please select at least one charge.');
+      setSubmitError("Please select at least one charge.");
       return;
     }
     if (!amount || Number(amount) <= 0) {
-      setSubmitError('Please enter a valid amount.');
+      setSubmitError("Please enter a valid amount.");
       return;
     }
     if (!paymentDate) {
-      setSubmitError('Please enter a payment date.');
+      setSubmitError("Please enter a payment date.");
       return;
     }
 
@@ -250,7 +261,7 @@ export function PaymentFormClient({
           `Payment registered. Receipt ${result.data.receiptNumber} created.`,
         );
         setTimeout(() => {
-          router.push(`/${locale}/financial/payments`);
+          router.push("/financial/payments");
         }, 1500);
       } else {
         setSubmitError(result.error);
@@ -262,21 +273,21 @@ export function PaymentFormClient({
   function renderAmountHelper() {
     if (!amount || selectedTotal === 0) return null;
 
-    if (amountValidation === 'match') {
+    if (amountValidation === "match") {
       return (
         <p id={amountHelpId} className="text-sm text-status-success mt-1">
           &#10003; Matches selected charges
         </p>
       );
     }
-    if (amountValidation === 'partial') {
+    if (amountValidation === "partial") {
       return (
         <p id={amountHelpId} className="text-sm text-status-warning mt-1">
           Partial payment — {fmt(amount)} of {fmt(selectedTotal)}
         </p>
       );
     }
-    if (amountValidation === 'over') {
+    if (amountValidation === "over") {
       return (
         <p id={amountHelpId} className="text-sm text-status-danger mt-1">
           &#9888; Amount exceeds outstanding balance ({fmt(selectedTotal)})
@@ -356,8 +367,10 @@ export function PaymentFormClient({
                 {filteredUnits.map((unit) => (
                   <option key={unit.id} value={unit.id}>
                     {unit.identifier}
-                    {unit.ownerName ? ` — ${unit.ownerName}` : ''}
-                    {!unit.hasOutstandingCharges ? ' (no outstanding charges)' : ''}
+                    {unit.ownerName ? ` — ${unit.ownerName}` : ""}
+                    {!unit.hasOutstandingCharges
+                      ? " (no outstanding charges)"
+                      : ""}
                   </option>
                 ))}
               </select>
@@ -397,11 +410,14 @@ export function PaymentFormClient({
               <p className="text-sm text-status-danger">{chargesError}</p>
             )}
 
-            {selectedUnitId && !loadingCharges && !chargesError && charges.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                No outstanding charges found for this unit.
-              </p>
-            )}
+            {selectedUnitId &&
+              !loadingCharges &&
+              !chargesError &&
+              charges.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  No outstanding charges found for this unit.
+                </p>
+              )}
 
             {selectedUnitId && !loadingCharges && charges.length > 0 && (
               <>
@@ -443,10 +459,7 @@ export function PaymentFormClient({
                             <span className="text-xs text-muted-foreground">
                               Due {formatDate(charge.dueDate)}
                             </span>
-                            <StatusBadge
-                              status={charge.status}
-                              size="sm"
-                            />
+                            <StatusBadge status={charge.status} size="sm" />
                           </div>
                         </label>
                       </div>
@@ -524,7 +537,9 @@ export function PaymentFormClient({
               </div>
               {/* Icon indicator for selected method */}
               {(() => {
-                const selected = PAYMENT_METHODS.find((m) => m.value === method);
+                const selected = PAYMENT_METHODS.find(
+                  (m) => m.value === method,
+                );
                 if (!selected) return null;
                 const { Icon, label } = selected;
                 return (
@@ -542,8 +557,10 @@ export function PaymentFormClient({
                 htmlFor="reference"
                 className="block text-sm font-medium text-foreground mb-1.5"
               >
-                Reference{' '}
-                <span className="text-muted-foreground font-normal">(optional)</span>
+                Reference{" "}
+                <span className="text-muted-foreground font-normal">
+                  (optional)
+                </span>
               </label>
               <Input
                 id="reference"
@@ -576,8 +593,10 @@ export function PaymentFormClient({
                 htmlFor="notes"
                 className="block text-sm font-medium text-foreground mb-1.5"
               >
-                Notes{' '}
-                <span className="text-muted-foreground font-normal">(optional)</span>
+                Notes{" "}
+                <span className="text-muted-foreground font-normal">
+                  (optional)
+                </span>
               </label>
               <textarea
                 id="notes"
@@ -607,9 +626,11 @@ export function PaymentFormClient({
                 </dd>
               </div>
               <div className="flex gap-2">
-                <dt className="text-sm text-muted-foreground">Will be sent to:</dt>
+                <dt className="text-sm text-muted-foreground">
+                  Will be sent to:
+                </dt>
                 <dd className="text-sm font-medium text-foreground">
-                  {selectedUnit?.ownerEmail ?? '—'}
+                  {selectedUnit?.ownerEmail ?? "—"}
                 </dd>
               </div>
             </dl>
@@ -639,7 +660,7 @@ export function PaymentFormClient({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => router.push(`/${locale}/financial/payments`)}
+                onClick={() => router.push("/financial/payments")}
                 disabled={isPending}
               >
                 Cancel
@@ -665,7 +686,7 @@ export function PaymentFormClient({
                     Registering...
                   </span>
                 ) : (
-                  'Register Payment'
+                  "Register Payment"
                 )}
               </Button>
             </div>

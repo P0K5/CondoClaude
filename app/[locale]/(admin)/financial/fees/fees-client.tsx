@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useMemo } from "react";
-import { useTranslations, useLocale } from "next-intl";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useRouter } from "@/src/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -161,7 +162,6 @@ export function FeesClient({
 }: FeesClientProps) {
   const t = useTranslations("fees");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   const [searchInput, setSearchInput] = useState(searchParams.search || "");
@@ -226,7 +226,7 @@ export function FeesClient({
       if (value) newParams.set("search", value);
       else newParams.delete("search");
       newParams.set("page", "1");
-      router.push(`/${locale}/financial/fees?${newParams.toString()}`);
+      router.push(`/financial/fees?${newParams.toString()}`);
     }, 350);
   };
 
@@ -235,12 +235,12 @@ export function FeesClient({
     if (value && value !== "all") newParams.set(filterId, value);
     else newParams.delete(filterId);
     newParams.set("page", "1");
-    router.push(`/${locale}/financial/fees?${newParams.toString()}`);
+    router.push(`/financial/fees?${newParams.toString()}`);
   };
 
   const handleReset = () => {
     setSearchInput("");
-    router.push(`/${locale}/financial/fees`);
+    router.push("/financial/fees");
   };
 
   // ---------------------------------------------------------------------------
@@ -311,8 +311,7 @@ export function FeesClient({
               description={t("listing.empty.description")}
               action={{
                 label: t("listing.createButton"),
-                onClick: () =>
-                  router.push(`/${locale}/financial/fees/extraordinary/new`),
+                onClick: () => router.push("/financial/fees/extraordinary/new"),
               }}
             />
           )}
@@ -363,7 +362,7 @@ export function FeesClient({
                           key={quota.id}
                           className="cursor-pointer hover:bg-muted/50"
                           onClick={() =>
-                            router.push(`/${locale}/financial/fees/${quota.id}`)
+                            router.push(`/financial/fees/${quota.id}`)
                           }
                         >
                           <TableCell className="font-medium">
@@ -413,9 +412,7 @@ export function FeesClient({
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem
                                   onClick={() =>
-                                    router.push(
-                                      `/${locale}/financial/fees/${quota.id}`,
-                                    )
+                                    router.push(`/financial/fees/${quota.id}`)
                                   }
                                 >
                                   {t("actions.view")}
@@ -453,9 +450,7 @@ export function FeesClient({
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
                     newParams.set("page", String(data.page - 1));
-                    router.push(
-                      `/${locale}/financial/fees?${newParams.toString()}`,
-                    );
+                    router.push(`/financial/fees?${newParams.toString()}`);
                   }}
                 >
                   {tCommon("pagination.previous")}
@@ -467,9 +462,7 @@ export function FeesClient({
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
                     newParams.set("page", String(data.page + 1));
-                    router.push(
-                      `/${locale}/financial/fees?${newParams.toString()}`,
-                    );
+                    router.push(`/financial/fees?${newParams.toString()}`);
                   }}
                 >
                   {tCommon("pagination.next")}

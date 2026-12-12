@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
-import { getServerSession } from '@/lib/auth/session';
-import { FeeWizardClient } from './fee-wizard-client';
+import { redirect } from "@/src/navigation";
+import { getServerSession } from "@/lib/auth/session";
+import { FeeWizardClient } from "./fee-wizard-client";
 
 interface NewFeePageProps {
   params: Promise<{
@@ -13,15 +13,10 @@ export default async function NewFeePage({ params }: NewFeePageProps) {
   const session = await getServerSession();
 
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;
 
-  return (
-    <FeeWizardClient
-      condominiumId={condominiumId}
-      locale={locale}
-    />
-  );
+  return <FeeWizardClient condominiumId={condominiumId} />;
 }

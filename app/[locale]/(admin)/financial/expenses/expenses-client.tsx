@@ -1,9 +1,10 @@
-'use client';
+"use client";
 
-import { useState, useRef, useTransition } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
+import { useState, useRef, useTransition } from "react";
+import { useRouter } from "@/src/navigation";
+import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -11,17 +12,20 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { FilterBar, type FilterDefinition } from '@/components/common/FilterBar';
-import { EmptyState } from '@/components/common/EmptyState';
-import { KPICard } from '@/components/common/KPICard';
-import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+} from "@/components/ui/dropdown-menu";
+import {
+  FilterBar,
+  type FilterDefinition,
+} from "@/components/common/FilterBar";
+import { EmptyState } from "@/components/common/EmptyState";
+import { KPICard } from "@/components/common/KPICard";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import {
   Wrench,
   Sparkles,
@@ -35,9 +39,13 @@ import {
   TrendingDown,
   Calendar,
   Tag,
-} from 'lucide-react';
-import { deleteExpenseAction } from './actions';
-import type { SerializedPaginatedExpenses, SerializedExpense, SerializedExpenseStats } from './actions';
+} from "lucide-react";
+import { deleteExpenseAction } from "./actions";
+import type {
+  SerializedPaginatedExpenses,
+  SerializedExpense,
+  SerializedExpenseStats,
+} from "./actions";
 
 // ---------------------------------------------------------------------------
 // Category config (icons and colors only — labels come from translations)
@@ -45,15 +53,18 @@ import type { SerializedPaginatedExpenses, SerializedExpense, SerializedExpenseS
 
 export const EXPENSE_CATEGORY_CONFIG: Record<
   string,
-  { Icon: React.ComponentType<{ size?: number; className?: string }>; colorClass: string }
+  {
+    Icon: React.ComponentType<{ size?: number; className?: string }>;
+    colorClass: string;
+  }
 > = {
-  MAINTENANCE: { Icon: Wrench, colorClass: 'text-amber-500' },
-  CLEANING: { Icon: Sparkles, colorClass: 'text-blue-500' },
-  INSURANCE: { Icon: Shield, colorClass: 'text-primary' },
-  ELEVATOR: { Icon: ArrowUpDown, colorClass: 'text-muted-foreground' },
-  UTILITIES: { Icon: Zap, colorClass: 'text-amber-500' },
-  ADMIN: { Icon: Briefcase, colorClass: 'text-primary' },
-  OTHER: { Icon: MoreHorizontal, colorClass: 'text-muted-foreground' },
+  MAINTENANCE: { Icon: Wrench, colorClass: "text-amber-500" },
+  CLEANING: { Icon: Sparkles, colorClass: "text-blue-500" },
+  INSURANCE: { Icon: Shield, colorClass: "text-primary" },
+  ELEVATOR: { Icon: ArrowUpDown, colorClass: "text-muted-foreground" },
+  UTILITIES: { Icon: Zap, colorClass: "text-amber-500" },
+  ADMIN: { Icon: Briefcase, colorClass: "text-primary" },
+  OTHER: { Icon: MoreHorizontal, colorClass: "text-muted-foreground" },
 };
 
 // ---------------------------------------------------------------------------
@@ -61,27 +72,31 @@ export const EXPENSE_CATEGORY_CONFIG: Record<
 // ---------------------------------------------------------------------------
 
 function fmt(v: string | number) {
-  return Number(v).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+  return Number(v).toLocaleString("pt-PT", {
+    style: "currency",
+    currency: "EUR",
+  });
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('pt-PT');
+  return new Date(iso).toLocaleDateString("pt-PT");
 }
 
 function CategoryBadge({ category }: { category: string }) {
-  const t = useTranslations('expenses');
-  const cfg = EXPENSE_CATEGORY_CONFIG[category] ?? EXPENSE_CATEGORY_CONFIG['OTHER']!;
+  const t = useTranslations("expenses");
+  const cfg =
+    EXPENSE_CATEGORY_CONFIG[category] ?? EXPENSE_CATEGORY_CONFIG["OTHER"]!;
   const { Icon, colorClass } = cfg;
   const labels: Record<string, string> = {
-    MAINTENANCE: t('categories.MAINTENANCE'),
-    CLEANING: t('categories.CLEANING'),
-    INSURANCE: t('categories.INSURANCE'),
-    ELEVATOR: t('categories.ELEVATOR'),
-    UTILITIES: t('categories.UTILITIES'),
-    ADMIN: t('categories.ADMIN'),
-    OTHER: t('categories.OTHER'),
+    MAINTENANCE: t("categories.MAINTENANCE"),
+    CLEANING: t("categories.CLEANING"),
+    INSURANCE: t("categories.INSURANCE"),
+    ELEVATOR: t("categories.ELEVATOR"),
+    UTILITIES: t("categories.UTILITIES"),
+    ADMIN: t("categories.ADMIN"),
+    OTHER: t("categories.OTHER"),
   };
-  const label = labels[category] ?? labels['OTHER']!;
+  const label = labels[category] ?? labels["OTHER"]!;
   return (
     <span className="flex items-center gap-1.5">
       <Icon size={14} className={colorClass} />
@@ -100,7 +115,7 @@ function BudgetCategoryBadge({
   }
   return (
     <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-      {budgetCategory.group ? `${budgetCategory.group} / ` : ''}
+      {budgetCategory.group ? `${budgetCategory.group} / ` : ""}
       {budgetCategory.name}
     </span>
   );
@@ -135,14 +150,15 @@ export function ExpensesClient({
   currentPage,
   searchParams,
 }: ExpensesClientProps) {
-  const locale = useLocale();
-  const t = useTranslations('expenses');
+  const t = useTranslations("expenses");
   const router = useRouter();
   const params = useSearchParams();
   const [isPending, startTransition] = useTransition();
-  const [deleteTarget, setDeleteTarget] = useState<SerializedExpense | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SerializedExpense | null>(
+    null,
+  );
   const [isDeleting, setIsDeleting] = useState(false);
-  const [searchInput, setSearchInput] = useState(searchParams.search || '');
+  const [searchInput, setSearchInput] = useState(searchParams.search || "");
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ---------------------------------------------------------------------------
@@ -152,35 +168,39 @@ export function ExpensesClient({
   const navigate = (updates: Record<string, string | undefined>) => {
     const newParams = new URLSearchParams(params);
     for (const [k, v] of Object.entries(updates)) {
-      if (v && v !== 'all') newParams.set(k, v);
+      if (v && v !== "all") newParams.set(k, v);
       else newParams.delete(k);
     }
-    newParams.set('page', '1');
+    newParams.set("page", "1");
     startTransition(() => {
-      router.push(`/${locale}/financial/expenses?${newParams.toString()}`);
+      router.push(`/financial/expenses?${newParams.toString()}`);
     });
   };
 
   const handleSearchChange = (value: string) => {
     setSearchInput(value);
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => navigate({ search: value }), 350);
+    searchDebounceRef.current = setTimeout(
+      () => navigate({ search: value }),
+      350,
+    );
   };
 
-  const handleFilterChange = (filterId: string, value: string) => navigate({ [filterId]: value });
+  const handleFilterChange = (filterId: string, value: string) =>
+    navigate({ [filterId]: value });
 
   const handleReset = () => {
-    setSearchInput('');
+    setSearchInput("");
     startTransition(() => {
-      router.push(`/${locale}/financial/expenses`);
+      router.push("/financial/expenses");
     });
   };
 
   const handlePageChange = (newPage: number) => {
     const newParams = new URLSearchParams(params);
-    newParams.set('page', String(newPage));
+    newParams.set("page", String(newPage));
     startTransition(() => {
-      router.push(`/${locale}/financial/expenses?${newParams.toString()}`);
+      router.push(`/financial/expenses?${newParams.toString()}`);
     });
   };
 
@@ -194,7 +214,7 @@ export function ExpensesClient({
     try {
       const result = await deleteExpenseAction(deleteTarget.id);
       if (!result.success) {
-        console.error('Delete failed:', result.error);
+        console.error("Delete failed:", result.error);
       } else {
         router.refresh();
       }
@@ -209,17 +229,17 @@ export function ExpensesClient({
   // ---------------------------------------------------------------------------
 
   const categoryLabels: Record<string, string> = {
-    MAINTENANCE: t('categories.MAINTENANCE'),
-    CLEANING: t('categories.CLEANING'),
-    INSURANCE: t('categories.INSURANCE'),
-    ELEVATOR: t('categories.ELEVATOR'),
-    UTILITIES: t('categories.UTILITIES'),
-    ADMIN: t('categories.ADMIN'),
-    OTHER: t('categories.OTHER'),
+    MAINTENANCE: t("categories.MAINTENANCE"),
+    CLEANING: t("categories.CLEANING"),
+    INSURANCE: t("categories.INSURANCE"),
+    ELEVATOR: t("categories.ELEVATOR"),
+    UTILITIES: t("categories.UTILITIES"),
+    ADMIN: t("categories.ADMIN"),
+    OTHER: t("categories.OTHER"),
   };
 
   const categoryOptions = [
-    { value: 'all', label: t('filters.allCategories') },
+    { value: "all", label: t("filters.allCategories") },
     ...Object.keys(EXPENSE_CATEGORY_CONFIG).map((value) => ({
       value,
       label: categoryLabels[value] ?? value,
@@ -227,26 +247,26 @@ export function ExpensesClient({
   ];
 
   const supplierOptions = [
-    { value: 'all', label: t('filters.allSuppliers') },
+    { value: "all", label: t("filters.allSuppliers") },
     ...suppliers.map((s) => ({ value: s, label: s })),
   ];
 
   const filters: FilterDefinition[] = [
     {
-      id: 'category',
-      label: t('filters.categoryFilter'),
+      id: "category",
+      label: t("filters.categoryFilter"),
       options: categoryOptions,
     },
     {
-      id: 'supplier',
-      label: t('filters.supplierFilter'),
+      id: "supplier",
+      label: t("filters.supplierFilter"),
       options: supplierOptions,
     },
   ];
 
   const filterValues: Record<string, string> = {
-    category: searchParams.category || '',
-    supplier: searchParams.supplier || '',
+    category: searchParams.category || "",
+    supplier: searchParams.supplier || "",
   };
 
   // ---------------------------------------------------------------------------
@@ -256,17 +276,19 @@ export function ExpensesClient({
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center py-12 px-4 flex-1">
-        <p className="text-status-danger">{t('listing.error')}</p>
+        <p className="text-status-danger">{t("listing.error")}</p>
       </div>
     );
   }
 
   const topCfg = statsData?.topCategory
-    ? (EXPENSE_CATEGORY_CONFIG[statsData.topCategory.category] ?? EXPENSE_CATEGORY_CONFIG['OTHER']!)
+    ? (EXPENSE_CATEGORY_CONFIG[statsData.topCategory.category] ??
+      EXPENSE_CATEGORY_CONFIG["OTHER"]!)
     : null;
 
   const topCategoryLabel = statsData?.topCategory
-    ? (categoryLabels[statsData.topCategory.category] ?? statsData.topCategory.category)
+    ? (categoryLabels[statsData.topCategory.category] ??
+      statsData.topCategory.category)
     : null;
 
   return (
@@ -276,21 +298,27 @@ export function ExpensesClient({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <KPICard
             icon={<TrendingDown size={20} />}
-            label={t('kpi.thisMonth')}
+            label={t("kpi.thisMonth")}
             value={fmt(statsData.thisMonth.total)}
           />
           <KPICard
             icon={<Calendar size={20} />}
-            label={t('kpi.thisYear')}
+            label={t("kpi.thisYear")}
             value={fmt(statsData.thisYear.total)}
           />
           <KPICard
-            icon={topCfg ? <topCfg.Icon size={20} className={topCfg.colorClass} /> : <Tag size={20} />}
-            label={t('kpi.topCategory')}
+            icon={
+              topCfg ? (
+                <topCfg.Icon size={20} className={topCfg.colorClass} />
+              ) : (
+                <Tag size={20} />
+              )
+            }
+            label={t("kpi.topCategory")}
             value={
               statsData.topCategory
                 ? `${topCategoryLabel} — ${statsData.topCategory.percentage}%`
-                : '—'
+                : "—"
             }
           />
         </div>
@@ -300,7 +328,7 @@ export function ExpensesClient({
       <FilterBar
         searchValue={searchInput}
         onSearchChange={handleSearchChange}
-        searchPlaceholder={t('filters.searchPlaceholder')}
+        searchPlaceholder={t("filters.searchPlaceholder")}
         filters={filters}
         values={filterValues}
         onFilterChange={handleFilterChange}
@@ -311,11 +339,19 @@ export function ExpensesClient({
       {data.expenses.length === 0 ? (
         <EmptyState
           icon={<TrendingDown size={32} />}
-          title={searchParams.search || searchParams.category || searchParams.supplier ? t('listing.noResults.title') : t('listing.empty.title')}
+          title={
+            searchParams.search ||
+            searchParams.category ||
+            searchParams.supplier
+              ? t("listing.noResults.title")
+              : t("listing.empty.title")
+          }
           description={
-            searchParams.search || searchParams.category || searchParams.supplier
-              ? t('listing.noResults.description')
-              : t('listing.empty.description')
+            searchParams.search ||
+            searchParams.category ||
+            searchParams.supplier
+              ? t("listing.noResults.description")
+              : t("listing.empty.description")
           }
         />
       ) : (
@@ -324,11 +360,13 @@ export function ExpensesClient({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('table.date')}</TableHead>
-                  <TableHead>{t('table.category')}</TableHead>
-                  <TableHead>{t('table.budgetCategory')}</TableHead>
-                  <TableHead>{t('table.description')}</TableHead>
-                  <TableHead className="text-right">{t('table.amount')}</TableHead>
+                  <TableHead>{t("table.date")}</TableHead>
+                  <TableHead>{t("table.category")}</TableHead>
+                  <TableHead>{t("table.budgetCategory")}</TableHead>
+                  <TableHead>{t("table.description")}</TableHead>
+                  <TableHead className="text-right">
+                    {t("table.amount")}
+                  </TableHead>
                   <TableHead className="text-center">
                     <Paperclip size={14} className="mx-auto" />
                   </TableHead>
@@ -340,45 +378,65 @@ export function ExpensesClient({
                   <TableRow
                     key={expense.id}
                     className="cursor-pointer hover:bg-secondary/40"
-                    onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}`)}
+                    onClick={() =>
+                      router.push(`/financial/expenses/${expense.id}`)
+                    }
                   >
-                    <TableCell className="text-sm">{formatDate(expense.date)}</TableCell>
+                    <TableCell className="text-sm">
+                      {formatDate(expense.date)}
+                    </TableCell>
                     <TableCell>
                       <CategoryBadge category={expense.category} />
                     </TableCell>
                     <TableCell>
-                      <BudgetCategoryBadge budgetCategory={expense.budgetCategory} />
+                      <BudgetCategoryBadge
+                        budgetCategory={expense.budgetCategory}
+                      />
                     </TableCell>
-                    <TableCell className="max-w-xs truncate text-sm">{expense.description}</TableCell>
+                    <TableCell className="max-w-xs truncate text-sm">
+                      {expense.description}
+                    </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
                       {fmt(expense.amount)}
                     </TableCell>
                     <TableCell className="text-center text-sm text-muted-foreground">
-                      {expense.attachments.length > 0 ? expense.attachments.length : '—'}
+                      {expense.attachments.length > 0
+                        ? expense.attachments.length
+                        : "—"}
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                          >
                             <MoreVertical size={16} />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
-                            onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}`)}
+                            onClick={() =>
+                              router.push(`/financial/expenses/${expense.id}`)
+                            }
                           >
-                            {t('actions.view')}
+                            {t("actions.view")}
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}/edit`)}
+                            onClick={() =>
+                              router.push(
+                                `/financial/expenses/${expense.id}/edit`,
+                              )
+                            }
                           >
-                            {t('actions.edit')}
+                            {t("actions.edit")}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive"
                             onClick={() => setDeleteTarget(expense)}
                           >
-                            {t('actions.delete')}
+                            {t("actions.delete")}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -393,7 +451,7 @@ export function ExpensesClient({
           {data.totalPages > 1 && (
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>
-                {t('listing.pagination', {
+                {t("listing.pagination", {
                   from: (currentPage - 1) * data.pageSize + 1,
                   to: Math.min(currentPage * data.pageSize, data.total),
                   total: data.total,
@@ -406,7 +464,7 @@ export function ExpensesClient({
                   disabled={currentPage <= 1 || isPending}
                   onClick={() => handlePageChange(currentPage - 1)}
                 >
-                  {t('listing.previous')}
+                  {t("listing.previous")}
                 </Button>
                 <Button
                   variant="outline"
@@ -414,7 +472,7 @@ export function ExpensesClient({
                   disabled={currentPage >= data.totalPages || isPending}
                   onClick={() => handlePageChange(currentPage + 1)}
                 >
-                  {t('listing.next')}
+                  {t("listing.next")}
                 </Button>
               </div>
             </div>
@@ -425,10 +483,14 @@ export function ExpensesClient({
       {/* Delete confirmation */}
       <ConfirmDialog
         open={!!deleteTarget}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-        title={t('detail.deleteTitle')}
-        description={t('listing.deleteDescription', { name: deleteTarget?.description ?? '' })}
-        confirmLabel={t('actions.delete')}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title={t("detail.deleteTitle")}
+        description={t("listing.deleteDescription", {
+          name: deleteTarget?.description ?? "",
+        })}
+        confirmLabel={t("actions.delete")}
         onConfirm={handleDelete}
         isLoading={isDeleting}
       />

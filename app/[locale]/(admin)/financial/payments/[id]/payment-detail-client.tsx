@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/src/navigation";
 import {
   FileDown,
   Mail,
@@ -59,7 +60,6 @@ interface PaymentDetailClientProps {
   payment: PaymentWithDetails;
   allPaymentsForReceipt: PaymentWithCharge[];
   auditLogs: AuditLogWithUser[];
-  locale: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,7 +113,6 @@ export function PaymentDetailClient({
   payment,
   allPaymentsForReceipt,
   auditLogs,
-  locale,
 }: PaymentDetailClientProps) {
   const t = useTranslations("payments.detail");
   const tCommon = useTranslations("common.buttons");
@@ -217,12 +216,9 @@ export function PaymentDetailClient({
       <nav className="flex items-center gap-2 text-sm text-muted-foreground">
         <span>{t("breadcrumb.financial")}</span>
         <span>/</span>
-        <a
-          href={`/${locale}/financial/payments`}
-          className="hover:text-foreground"
-        >
+        <Link href="/financial/payments" className="hover:text-foreground">
           {t("breadcrumb.payments")}
-        </a>
+        </Link>
         <span>/</span>
         <span className="text-foreground font-medium font-mono">
           {payment.receiptNumber}

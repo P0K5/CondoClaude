@@ -1,13 +1,16 @@
-import { redirect } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { PageHeader } from '@/components/common/PageHeader';
-import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import { ExpensesClient } from './expenses-client';
-import { getExpensesAction, getExpenseStatsAction, listSuppliersAction } from './actions';
-import type { ExpenseFilter } from '@/services/expense.service';
-import type { ExpenseCategory } from '@prisma/client';
+import { setRequestLocale } from "next-intl/server";
+import { getServerSession } from "@/lib/auth/session";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Link, redirect } from "@/src/navigation";
+import { ExpensesClient } from "./expenses-client";
+import {
+  getExpensesAction,
+  getExpenseStatsAction,
+  listSuppliersAction,
+} from "./actions";
+import type { ExpenseFilter } from "@/services/expense.service";
+import type { ExpenseCategory } from "@prisma/client";
 
 interface ExpensesPageProps {
   params: Promise<{ locale: string }>;
@@ -21,7 +24,10 @@ interface ExpensesPageProps {
   }>;
 }
 
-export default async function ExpensesPage({ params, searchParams }: ExpensesPageProps) {
+export default async function ExpensesPage({
+  params,
+  searchParams,
+}: ExpensesPageProps) {
   const [{ locale }, resolvedSearch, session] = await Promise.all([
     params,
     searchParams,
@@ -30,19 +36,20 @@ export default async function ExpensesPage({ params, searchParams }: ExpensesPag
   setRequestLocale(locale);
 
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: "/auth/signin", locale });
   }
 
-  const page = parseInt(resolvedSearch.page || '1', 10);
+  const page = parseInt(resolvedSearch.page || "1", 10);
   const filters: ExpenseFilter = {};
   if (resolvedSearch.search) filters.search = resolvedSearch.search;
-  if (resolvedSearch.category && resolvedSearch.category !== 'all') {
+  if (resolvedSearch.category && resolvedSearch.category !== "all") {
     filters.category = resolvedSearch.category as ExpenseCategory;
   }
-  if (resolvedSearch.supplier && resolvedSearch.supplier !== 'all') {
+  if (resolvedSearch.supplier && resolvedSearch.supplier !== "all") {
     filters.supplier = resolvedSearch.supplier;
   }
-  if (resolvedSearch.dateFrom) filters.dateFrom = new Date(resolvedSearch.dateFrom);
+  if (resolvedSearch.dateFrom)
+    filters.dateFrom = new Date(resolvedSearch.dateFrom);
   if (resolvedSearch.dateTo) filters.dateTo = new Date(resolvedSearch.dateTo);
 
   const [expensesResult, statsResult, suppliersResult] = await Promise.all([
@@ -51,12 +58,9 @@ export default async function ExpensesPage({ params, searchParams }: ExpensesPag
     listSuppliersAction(),
   ]);
 
-  const expensesData =
-    expensesResult.success ? expensesResult.data : null;
-  const statsData =
-    statsResult.success ? statsResult.data : null;
-  const suppliersData =
-    suppliersResult.success ? suppliersResult.data : [];
+  const expensesData = expensesResult.success ? expensesResult.data : null;
+  const statsData = statsResult.success ? statsResult.data : null;
+  const suppliersData = suppliersResult.success ? suppliersResult.data : [];
 
   return (
     <div className="flex flex-col h-full">
@@ -64,7 +68,7 @@ export default async function ExpensesPage({ params, searchParams }: ExpensesPag
         title="Expenses"
         description="Track condominium spending"
         actions={
-          <Link href={`/${locale}/financial/expenses/new`}>
+          <Link href="/financial/expenses/new">
             <Button>+ Add Expense</Button>
           </Link>
         }
@@ -75,11 +79,11 @@ export default async function ExpensesPage({ params, searchParams }: ExpensesPag
         suppliers={suppliersData}
         currentPage={page}
         searchParams={{
-          search: resolvedSearch.search || '',
-          category: resolvedSearch.category || '',
-          supplier: resolvedSearch.supplier || '',
-          dateFrom: resolvedSearch.dateFrom || '',
-          dateTo: resolvedSearch.dateTo || '',
+          search: resolvedSearch.search || "",
+          category: resolvedSearch.category || "",
+          supplier: resolvedSearch.supplier || "",
+          dateFrom: resolvedSearch.dateFrom || "",
+          dateTo: resolvedSearch.dateTo || "",
         }}
       />
     </div>

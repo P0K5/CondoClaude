@@ -1,40 +1,51 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { deleteExpenseAction } from '../actions';
-import type { SerializedExpense } from '../actions';
-import { EXPENSE_CATEGORY_CONFIG } from '../expenses-client';
-import { FileText, Download, Edit, Trash2, X } from 'lucide-react';
+import { useState } from "react";
+import { useRouter } from "@/src/navigation";
+import { useTranslations } from "next-intl";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { deleteExpenseAction } from "../actions";
+import type { SerializedExpense } from "../actions";
+import { EXPENSE_CATEGORY_CONFIG } from "../expenses-client";
+import { FileText, Download, Edit, Trash2, X } from "lucide-react";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function fmt(v: string | number) {
-  return Number(v).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+  return Number(v).toLocaleString("pt-PT", {
+    style: "currency",
+    currency: "EUR",
+  });
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('pt-PT');
+  return new Date(iso).toLocaleDateString("pt-PT");
 }
 
 function formatDateTime(iso: string) {
   const d = new Date(iso);
-  return `${d.toLocaleDateString('pt-PT')} ${d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`;
+  return `${d.toLocaleDateString("pt-PT")} ${d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 // ---------------------------------------------------------------------------
 // Lightbox
 // ---------------------------------------------------------------------------
 
-function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+function Lightbox({
+  src,
+  alt,
+  onClose,
+}: {
+  src: string;
+  alt: string;
+  onClose: () => void;
+}) {
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') onClose();
+    if (e.key === "Escape") onClose();
   };
 
   return (
@@ -78,43 +89,45 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
 
 interface ExpenseDetailClientProps {
   expense: SerializedExpense;
-  locale: string;
 }
 
 // ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
 
-export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProps) {
-  const t = useTranslations('expenses');
+export function ExpenseDetailClient({ expense }: ExpenseDetailClientProps) {
+  const t = useTranslations("expenses");
   const router = useRouter();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
-  const [lightboxAlt, setLightboxAlt] = useState('');
+  const [lightboxAlt, setLightboxAlt] = useState("");
 
-  const cfg = EXPENSE_CATEGORY_CONFIG[expense.category] ?? EXPENSE_CATEGORY_CONFIG['OTHER']!;
+  const cfg =
+    EXPENSE_CATEGORY_CONFIG[expense.category] ??
+    EXPENSE_CATEGORY_CONFIG["OTHER"]!;
   const { Icon, colorClass } = cfg;
 
   const categoryLabels: Record<string, string> = {
-    MAINTENANCE: t('categories.MAINTENANCE'),
-    CLEANING: t('categories.CLEANING'),
-    INSURANCE: t('categories.INSURANCE'),
-    ELEVATOR: t('categories.ELEVATOR'),
-    UTILITIES: t('categories.UTILITIES'),
-    ADMIN: t('categories.ADMIN'),
-    OTHER: t('categories.OTHER'),
+    MAINTENANCE: t("categories.MAINTENANCE"),
+    CLEANING: t("categories.CLEANING"),
+    INSURANCE: t("categories.INSURANCE"),
+    ELEVATOR: t("categories.ELEVATOR"),
+    UTILITIES: t("categories.UTILITIES"),
+    ADMIN: t("categories.ADMIN"),
+    OTHER: t("categories.OTHER"),
   };
-  const categoryLabel = categoryLabels[expense.category] ?? categoryLabels['OTHER']!;
+  const categoryLabel =
+    categoryLabels[expense.category] ?? categoryLabels["OTHER"]!;
 
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
       const result = await deleteExpenseAction(expense.id);
       if (result.success) {
-        router.push(`/${locale}/financial/expenses`);
+        router.push("/financial/expenses");
       } else {
-        console.error('Delete failed:', result.error);
+        console.error("Delete failed:", result.error);
       }
     } finally {
       setIsDeleting(false);
@@ -141,10 +154,12 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}/edit`)}
+                onClick={() =>
+                  router.push(`/financial/expenses/${expense.id}/edit`)
+                }
               >
                 <Edit size={14} className="mr-1.5" />
-                {t('detail.edit')}
+                {t("detail.edit")}
               </Button>
               <Button
                 variant="outline"
@@ -153,36 +168,50 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
                 onClick={() => setShowDeleteDialog(true)}
               >
                 <Trash2 size={14} className="mr-1.5" />
-                {t('detail.delete')}
+                {t("detail.delete")}
               </Button>
             </div>
           </div>
 
           <dl className="grid gap-y-4">
             <div>
-              <dt className="text-sm text-muted-foreground">{t('detail.description')}</dt>
+              <dt className="text-sm text-muted-foreground">
+                {t("detail.description")}
+              </dt>
               <dd className="mt-0.5 font-medium">{expense.description}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">{t('detail.amount')}</dt>
-              <dd className="mt-0.5 font-semibold text-lg tabular-nums">{fmt(expense.amount)}</dd>
+              <dt className="text-sm text-muted-foreground">
+                {t("detail.amount")}
+              </dt>
+              <dd className="mt-0.5 font-semibold text-lg tabular-nums">
+                {fmt(expense.amount)}
+              </dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">{t('detail.date')}</dt>
+              <dt className="text-sm text-muted-foreground">
+                {t("detail.date")}
+              </dt>
               <dd className="mt-0.5">{formatDate(expense.date)}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">{t('detail.supplier')}</dt>
-              <dd className="mt-0.5">{expense.supplier ?? '—'}</dd>
+              <dt className="text-sm text-muted-foreground">
+                {t("detail.supplier")}
+              </dt>
+              <dd className="mt-0.5">{expense.supplier ?? "—"}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">{t('detail.invoiceNumber')}</dt>
-              <dd className="mt-0.5">{expense.invoiceNumber ?? '—'}</dd>
+              <dt className="text-sm text-muted-foreground">
+                {t("detail.invoiceNumber")}
+              </dt>
+              <dd className="mt-0.5">{expense.invoiceNumber ?? "—"}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">{t('detail.registeredBy')}</dt>
+              <dt className="text-sm text-muted-foreground">
+                {t("detail.registeredBy")}
+              </dt>
               <dd className="mt-0.5">
-                {expense.registeredBy.name ?? expense.registeredBy.email},{' '}
+                {expense.registeredBy.name ?? expense.registeredBy.email},{" "}
                 {formatDateTime(expense.createdAt)}
               </dd>
             </div>
@@ -194,10 +223,10 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
       {expense.attachments.length > 0 && (
         <Card>
           <CardContent className="pt-6">
-            <h2 className="font-semibold mb-4">{t('detail.attachments')}</h2>
+            <h2 className="font-semibold mb-4">{t("detail.attachments")}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {expense.attachments.map((att) => {
-                const isImage = att.mimeType?.startsWith('image/') ?? false;
+                const isImage = att.mimeType?.startsWith("image/") ?? false;
                 return (
                   <div
                     key={att.id}
@@ -207,13 +236,15 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
                       <button
                         type="button"
                         className="w-full"
-                        onClick={() => openLightbox(att.url, att.filename ?? 'attachment')}
+                        onClick={() =>
+                          openLightbox(att.url, att.filename ?? "attachment")
+                        }
                         aria-label={`Preview ${att.filename}`}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={att.url}
-                          alt={att.filename ?? 'attachment'}
+                          alt={att.filename ?? "attachment"}
                           className="w-full h-32 object-cover"
                         />
                       </button>
@@ -230,11 +261,11 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
                     )}
                     <div className="p-2 flex items-center justify-between gap-2 border-t bg-background">
                       <span className="text-xs truncate text-muted-foreground">
-                        {att.filename ?? 'attachment'}
+                        {att.filename ?? "attachment"}
                       </span>
                       <a
                         href={att.url}
-                        download={att.filename ?? 'attachment'}
+                        download={att.filename ?? "attachment"}
                         className="shrink-0"
                         aria-label={`Download ${att.filename}`}
                       >
@@ -264,9 +295,11 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
       <ConfirmDialog
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
-        title={t('detail.deleteTitle')}
-        description={t('detail.deleteDescription', { name: expense.description })}
-        confirmLabel={t('detail.delete')}
+        title={t("detail.deleteTitle")}
+        description={t("detail.deleteDescription", {
+          name: expense.description,
+        })}
+        confirmLabel={t("detail.delete")}
         onConfirm={handleDelete}
         isLoading={isDeleting}
       />

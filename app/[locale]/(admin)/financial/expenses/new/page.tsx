@@ -1,7 +1,7 @@
-import { redirect } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { ExpenseForm } from './expense-form';
+import { setRequestLocale } from "next-intl/server";
+import { getServerSession } from "@/lib/auth/session";
+import { ExpenseForm } from "./expense-form";
+import { redirect } from "@/src/navigation";
 
 interface NewExpensePageProps {
   params: Promise<{ locale: string }>;
@@ -13,8 +13,8 @@ export default async function NewExpensePage({ params }: NewExpensePageProps) {
 
   const session = await getServerSession();
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: "/auth/signin", locale });
   }
 
-  return <ExpenseForm locale={locale} />;
+  return <ExpenseForm />;
 }

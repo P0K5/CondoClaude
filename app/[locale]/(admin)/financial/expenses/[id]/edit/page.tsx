@@ -1,20 +1,23 @@
-import { notFound, redirect } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { ExpenseForm } from '../../new/expense-form';
-import { getExpenseByIdAction } from '../../actions';
+import { notFound } from "next/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { getServerSession } from "@/lib/auth/session";
+import { ExpenseForm } from "../../new/expense-form";
+import { getExpenseByIdAction } from "../../actions";
+import { redirect } from "@/src/navigation";
 
 interface EditExpensePageProps {
   params: Promise<{ locale: string; id: string }>;
 }
 
-export default async function EditExpensePage({ params }: EditExpensePageProps) {
+export default async function EditExpensePage({
+  params,
+}: EditExpensePageProps) {
   const { locale, id } = await params;
   setRequestLocale(locale);
 
   const session = await getServerSession();
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const result = await getExpenseByIdAction(id);
@@ -22,5 +25,5 @@ export default async function EditExpensePage({ params }: EditExpensePageProps) 
     notFound();
   }
 
-  return <ExpenseForm locale={locale} expense={result.data} />;
+  return <ExpenseForm expense={result.data} />;
 }

@@ -1,8 +1,8 @@
-import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { getServerSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { ExtraordinaryFeeWizardClient } from "./extraordinary-fee-wizard-client";
+import { redirect } from "@/src/navigation";
 
 interface NewExtraordinaryFeePageProps {
   params: Promise<{ locale: string }>;
@@ -16,7 +16,7 @@ export default async function NewExtraordinaryFeePage({
 
   const session = await getServerSession();
   if (!session?.user?.condominiumId) {
-    redirect("/auth/signin");
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;
@@ -30,7 +30,6 @@ export default async function NewExtraordinaryFeePage({
   return (
     <ExtraordinaryFeeWizardClient
       condominiumId={condominiumId}
-      locale={locale}
       activeUnitCount={activeUnits.length}
     />
   );

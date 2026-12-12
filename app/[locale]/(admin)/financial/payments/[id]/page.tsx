@@ -1,8 +1,9 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { getPaymentById } from "@/services/payment.service";
 import { PaymentDetailClient } from "./payment-detail-client";
+import { redirect } from "@/src/navigation";
 
 interface PaymentDetailPageProps {
   params: Promise<{
@@ -18,7 +19,7 @@ export default async function PaymentDetailPage({
   const session = await getServerSession();
 
   if (!session?.user?.condominiumId) {
-    redirect("/auth/signin");
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;
@@ -59,7 +60,6 @@ export default async function PaymentDetailPage({
       payment={payment}
       allPaymentsForReceipt={allPaymentsForReceipt}
       auditLogs={auditLogs}
-      locale={locale}
     />
   );
 }
