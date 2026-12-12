@@ -26,7 +26,7 @@ import { BudgetWizardClient } from "../budget-wizard-client";
 
 const mockPush = jest.fn();
 
-jest.mock("next/navigation", () => ({
+jest.mock("@/src/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
@@ -94,7 +94,6 @@ jest.mock("@/components/common/PageHeader", () => ({
 
 const defaultProps = {
   condominiumId: "condo-1",
-  locale: "en",
   defaultReserveFundPercentage: 10,
 };
 
@@ -296,7 +295,7 @@ describe("BudgetWizardClient", () => {
     );
 
     await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith("/en/financial/budgets/budget-123");
+      expect(mockPush).toHaveBeenCalledWith("/financial/budgets/budget-123");
     });
   });
 
@@ -344,6 +343,6 @@ describe("BudgetWizardClient", () => {
   it("cancel button on step 1 navigates to budgets listing", () => {
     render(<BudgetWizardClient {...defaultProps} />);
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
-    expect(mockPush).toHaveBeenCalledWith("/en/financial/budgets");
+    expect(mockPush).toHaveBeenCalledWith("/financial/budgets");
   });
 });

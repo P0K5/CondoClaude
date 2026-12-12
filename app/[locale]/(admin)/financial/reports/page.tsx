@@ -1,8 +1,8 @@
-import { redirect } from 'next/navigation';
-import { setRequestLocale, getTranslations } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { PageHeader } from '@/components/common/PageHeader';
-import { ReportsClient } from './reports-client';
+import { setRequestLocale, getTranslations } from "next-intl/server";
+import { redirect } from "@/src/navigation";
+import { getServerSession } from "@/lib/auth/session";
+import { PageHeader } from "@/components/common/PageHeader";
+import { ReportsClient } from "./reports-client";
 
 interface ReportsPageProps {
   params: Promise<{ locale: string }>;
@@ -13,21 +13,18 @@ export default async function ReportsPage({ params }: ReportsPageProps) {
   setRequestLocale(locale);
 
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: "/auth/signin", locale });
   }
 
-  if (session.user.role !== 'ADMIN') {
-    redirect(`/${locale}/dashboard`);
+  if (session.user.role !== "ADMIN") {
+    return redirect({ href: "/dashboard", locale });
   }
 
-  const t = await getTranslations({ locale, namespace: 'financial.reports' });
+  const t = await getTranslations({ locale, namespace: "financial.reports" });
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader
-        title={t('title')}
-        description={t('description')}
-      />
+      <PageHeader title={t("title")} description={t("description")} />
       <ReportsClient locale={locale} />
     </div>
   );

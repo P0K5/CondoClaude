@@ -1,9 +1,9 @@
-import { redirect } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { prisma } from '@/lib/prisma';
-import { Prisma } from '@prisma/client';
-import { getBudget, listBudgets } from '@/services/budget.service';
+import { setRequestLocale } from "next-intl/server";
+import { redirect } from "@/src/navigation";
+import { getServerSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+import { getBudget, listBudgets } from "@/services/budget.service";
 import {
   getBudgetExecution,
   getBudgetIncomeTracking,
@@ -11,8 +11,8 @@ import {
   type BudgetExecutionResult,
   type BudgetIncomeTracking,
   type ReserveFundYearSummary,
-} from '@/services/budget-execution.service';
-import { BudgetDetailClient } from './budget-detail-client';
+} from "@/services/budget-execution.service";
+import { BudgetDetailClient } from "./budget-detail-client";
 
 interface BudgetDetailPageProps {
   params: Promise<{
@@ -21,13 +21,15 @@ interface BudgetDetailPageProps {
   }>;
 }
 
-export default async function BudgetDetailPage({ params }: BudgetDetailPageProps) {
+export default async function BudgetDetailPage({
+  params,
+}: BudgetDetailPageProps) {
   const { locale, id } = await params;
   setRequestLocale(locale);
 
   const session = await getServerSession();
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;
@@ -37,11 +39,11 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
   try {
     budget = await getBudget(prisma, id);
   } catch {
-    redirect(`/${locale}/financial/budgets`);
+    return redirect({ href: "/financial/budgets", locale });
   }
 
   if (!budget || budget.condominiumId !== condominiumId) {
-    redirect(`/${locale}/financial/budgets`);
+    return redirect({ href: "/financial/budgets", locale });
   }
 
   // Fetch quotas for this budget
@@ -58,14 +60,19 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
         },
       },
     },
-    orderBy: [{ periodStart: 'asc' }, { type: 'asc' }],
+    orderBy: [{ periodStart: "asc" }, { type: "asc" }],
   });
 
   // Fetch all versions for the same fiscal year (for version history strip)
-  const allVersions = await listBudgets(prisma, condominiumId, budget.fiscalYear);
+  const allVersions = await listBudgets(
+    prisma,
+    condominiumId,
+    budget.fiscalYear,
+  );
 
   // Find next/successor budget (the one that lists this budget as previousBudgetId)
-  const successorBudget = allVersions.find((b) => b.previousBudgetId === id) ?? null;
+  const successorBudget =
+    allVersions.find((b) => b.previousBudgetId === id) ?? null;
 
   // Fetch active unit count for activation dialog
   const activeUnitCount = await prisma.unit.count({
@@ -87,7 +94,7 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
   let incomeData: BudgetIncomeTracking | null = null;
   let reserveFundData: ReserveFundYearSummary | null = null;
 
-  if (budget.status === 'ACTIVE') {
+  if (budget.status === "ACTIVE") {
     [executionData, incomeData, reserveFundData] = await Promise.all([
       getBudgetExecution(prisma, id),
       getBudgetIncomeTracking(prisma, condominiumId, budget.fiscalYear),
@@ -101,10 +108,13 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
     condominiumId: budget.condominiumId,
     fiscalYear: budget.fiscalYear,
     version: budget.version,
-    status: budget.status as 'DRAFT' | 'ACTIVE' | 'SUPERSEDED',
+    status: budget.status as "DRAFT" | "ACTIVE" | "SUPERSEDED",
     ordinaryAnnualAmount: budget.ordinaryAnnualAmount.toString(),
     reserveFundPercentage: budget.reserveFundPercentage.toString(),
-    distributionMethod: budget.distributionMethod as 'BY_PERMILAGE' | 'EQUAL' | 'CUSTOM',
+    distributionMethod: budget.distributionMethod as
+      | "BY_PERMILAGE"
+      | "EQUAL"
+      | "CUSTOM",
     installments: budget.installments,
     dueDayOfMonth: budget.dueDayOfMonth,
     effectiveFromMonth: budget.effectiveFromMonth,
@@ -132,19 +142,19 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
 
   const serialisedQuotas = (quotas as QuotaRow[]).map((q) => ({
     id: q.id,
-    type: q.type as 'ORDINARY' | 'RESERVE_FUND' | 'EXTRAORDINARY',
+    type: q.type as "ORDINARY" | "RESERVE_FUND" | "EXTRAORDINARY",
     description: q.description,
     totalAmount: q.totalAmount.toString(),
     periodStart: q.periodStart.toISOString(),
     periodEnd: q.periodEnd.toISOString(),
     dueDate: q.dueDate.toISOString(),
-    status: q.status as 'ACTIVE' | 'SUPERSEDED',
+    status: q.status as "ACTIVE" | "SUPERSEDED",
     parentQuotaId: q.parentQuotaId,
     charges: q.charges.map((c) => ({
       id: c.id,
       amount: c.amount.toString(),
       paidAmount: c.paidAmount.toString(),
-      status: c.status as 'PENDING' | 'PARTIAL' | 'PAID' | 'OVERDUE',
+      status: c.status as "PENDING" | "PARTIAL" | "PAID" | "OVERDUE",
       unitId: c.unitId,
     })),
   }));
@@ -152,7 +162,7 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
   const serialisedVersions = allVersions.map((b) => ({
     id: b.id,
     version: b.version,
-    status: b.status as 'DRAFT' | 'ACTIVE' | 'SUPERSEDED',
+    status: b.status as "DRAFT" | "ACTIVE" | "SUPERSEDED",
     fiscalYear: b.fiscalYear,
     createdAt: b.createdAt.toISOString(),
   }));
@@ -161,7 +171,7 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
     ? {
         id: successorBudget.id,
         version: successorBudget.version,
-        status: successorBudget.status as 'DRAFT' | 'ACTIVE' | 'SUPERSEDED',
+        status: successorBudget.status as "DRAFT" | "ACTIVE" | "SUPERSEDED",
       }
     : null;
 
@@ -227,7 +237,6 @@ export default async function BudgetDetailPage({ params }: BudgetDetailPageProps
       quotas={serialisedQuotas}
       versions={serialisedVersions}
       successorBudget={serialisedSuccessor}
-      locale={locale}
       activeUnitCount={activeUnitCount}
       executionData={serialisedExecution}
       incomeData={serialisedIncome}
