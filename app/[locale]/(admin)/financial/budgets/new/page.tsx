@@ -1,5 +1,5 @@
 import { setRequestLocale } from "next-intl/server";
-import { redirect } from "next/navigation";
+import { redirect } from "@/src/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { BudgetWizardClient } from "./budget-wizard-client";
@@ -15,7 +15,7 @@ export default async function NewBudgetPage({ params }: NewBudgetPageProps) {
   const session = await getServerSession();
 
   if (!session?.user?.condominiumId) {
-    redirect("/auth/signin");
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;

@@ -1,5 +1,5 @@
 import { setRequestLocale, getTranslations } from "next-intl/server";
-import { redirect } from "next/navigation";
+import { redirect } from "@/src/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ReportsClient } from "./reports-client";
@@ -13,11 +13,11 @@ export default async function ReportsPage({ params }: ReportsPageProps) {
   setRequestLocale(locale);
 
   if (!session?.user?.condominiumId) {
-    redirect("/auth/signin");
+    return redirect({ href: "/auth/signin", locale });
   }
 
   if (session.user.role !== "ADMIN") {
-    redirect("/dashboard");
+    return redirect({ href: "/dashboard", locale });
   }
 
   const t = await getTranslations({ locale, namespace: "financial.reports" });

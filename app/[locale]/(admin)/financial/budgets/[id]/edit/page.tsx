@@ -1,5 +1,5 @@
 import { setRequestLocale } from "next-intl/server";
-import { redirect } from "next/navigation";
+import { redirect } from "@/src/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { getBudget } from "@/services/budget.service";
@@ -18,7 +18,7 @@ export default async function EditBudgetPage({ params }: EditBudgetPageProps) {
 
   const session = await getServerSession();
   if (!session?.user?.condominiumId) {
-    redirect("/auth/signin");
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;
@@ -28,16 +28,16 @@ export default async function EditBudgetPage({ params }: EditBudgetPageProps) {
   try {
     budget = await getBudget(prisma, id);
   } catch {
-    redirect("/financial/budgets");
+    return redirect({ href: "/financial/budgets", locale });
   }
 
   if (!budget || budget.condominiumId !== condominiumId) {
-    redirect("/financial/budgets");
+    return redirect({ href: "/financial/budgets", locale });
   }
 
   // Only DRAFT budgets can be edited
   if (budget.status !== "DRAFT") {
-    redirect(`/financial/budgets/${id}`);
+    return redirect({ href: `/financial/budgets/${id}`, locale });
   }
 
   // Fetch the condominium's default reserve fund percentage for the wizard fallback

@@ -1,6 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Link } from "@/src/navigation";
-import { redirect } from "next/navigation";
+import { Link, redirect } from "@/src/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { PageHeader } from "@/components/common/PageHeader";
 import { BudgetsClient } from "./budgets-client";
@@ -26,7 +25,7 @@ export default async function BudgetsPage({
   const t = await getTranslations("budgets");
 
   if (!session?.user?.condominiumId) {
-    redirect("/auth/signin");
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;
