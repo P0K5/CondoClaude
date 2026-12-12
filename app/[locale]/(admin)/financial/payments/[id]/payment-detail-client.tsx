@@ -59,7 +59,6 @@ interface PaymentDetailClientProps {
   payment: PaymentWithDetails;
   allPaymentsForReceipt: PaymentWithCharge[];
   auditLogs: AuditLogWithUser[];
-  locale: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,7 +112,6 @@ export function PaymentDetailClient({
   payment,
   allPaymentsForReceipt,
   auditLogs,
-  locale,
 }: PaymentDetailClientProps) {
   const t = useTranslations("payments.detail");
   const tCommon = useTranslations("common.buttons");
@@ -218,7 +216,7 @@ export function PaymentDetailClient({
         <span>{t("breadcrumb.financial")}</span>
         <span>/</span>
         <a
-          href={`/${locale}/financial/payments`}
+          href="/financial/payments"
           className="hover:text-foreground"
         >
           {t("breadcrumb.payments")}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/src/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,7 +46,6 @@ interface WizardFormData {
 
 interface ExtraordinaryFeeWizardClientProps {
   condominiumId: string;
-  locale: string;
   activeUnitCount: number;
 }
 
@@ -125,7 +124,6 @@ function StepIndicator({ currentStep }: { currentStep: number }) {
 
 export function ExtraordinaryFeeWizardClient({
   condominiumId,
-  locale,
   activeUnitCount,
 }: ExtraordinaryFeeWizardClientProps) {
   const t = useTranslations('fees.extraordinary.wizard');
@@ -236,7 +234,7 @@ export function ExtraordinaryFeeWizardClient({
       if (!result.success) {
         setSubmitError(result.error);
       } else {
-        router.push(`/${locale}/financial/fees/${result.data.quotaId}`);
+        router.push(`/financial/fees/${result.data.quotaId}`);
       }
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Unexpected error.');

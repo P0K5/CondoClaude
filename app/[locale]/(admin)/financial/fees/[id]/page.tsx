@@ -1,9 +1,10 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { getServerSession } from '@/lib/auth/session';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { getQuotaById } from '@/services/quota.service';
 import { FeeDetailClient } from './fee-detail-client';
+import { redirect } from '@/src/navigation';
 import type { SerializedRelatedCharge } from './fee-detail-client';
 
 type RelatedCharge = Prisma.ChargeGetPayload<{
@@ -22,7 +23,7 @@ export default async function FeeDetailPage({ params }: FeeDetailPageProps) {
   const session = await getServerSession();
 
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: '/auth/signin', locale });
   }
 
   const condominiumId = session.user.condominiumId;
@@ -66,7 +67,6 @@ export default async function FeeDetailPage({ params }: FeeDetailPageProps) {
   return (
     <FeeDetailClient
       quota={quota}
-      locale={locale}
       relatedCharges={serializedRelated}
     />
   );

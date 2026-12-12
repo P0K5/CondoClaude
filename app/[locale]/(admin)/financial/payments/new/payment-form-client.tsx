@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useTransition, useId } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/src/navigation';
 import {
   Landmark,
   Smartphone,
@@ -29,7 +29,6 @@ type PaymentMethod = 'TRANSFER' | 'MBWAY' | 'CASH' | 'CHECK' | 'OTHER';
 
 interface PaymentFormClientProps {
   condominiumId: string;
-  locale: string;
   initialUnits: UnitForPayment[];
   preselectedUnitId?: string;
   preselectedChargeId?: string;
@@ -91,7 +90,6 @@ function getAmountValidation(
 
 export function PaymentFormClient({
   condominiumId,
-  locale,
   initialUnits,
   preselectedUnitId,
   preselectedChargeId,
@@ -250,7 +248,7 @@ export function PaymentFormClient({
           `Payment registered. Receipt ${result.data.receiptNumber} created.`,
         );
         setTimeout(() => {
-          router.push(`/${locale}/financial/payments`);
+          router.push("/financial/payments");
         }, 1500);
       } else {
         setSubmitError(result.error);
@@ -639,7 +637,7 @@ export function PaymentFormClient({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => router.push(`/${locale}/financial/payments`)}
+                onClick={() => router.push("/financial/payments")}
                 disabled={isPending}
               >
                 Cancel

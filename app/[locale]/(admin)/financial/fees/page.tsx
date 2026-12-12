@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getServerSession } from '@/lib/auth/session';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -7,7 +6,7 @@ import { getQuotas } from '@/services/quota.service';
 import type { QuotaFilter } from '@/services/quota.service';
 import { prisma } from '@/lib/prisma';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
+import { Link, redirect } from '@/src/navigation';
 import type { QuotaType } from '@prisma/client';
 
 interface FeesPageProps {
@@ -32,7 +31,7 @@ export default async function FeesPage({ params, searchParams }: FeesPageProps) 
   const t = await getTranslations('fees');
 
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: '/auth/signin', locale });
   }
 
   const condominiumId = session.user.condominiumId;
@@ -75,7 +74,7 @@ export default async function FeesPage({ params, searchParams }: FeesPageProps) 
         title={t('listing.title')}
         description={t('listing.description')}
         actions={
-          <Link href={`/${locale}/financial/fees/new`}>
+          <Link href="/financial/fees/new">
             <Button>{t('listing.createButton')}</Button>
           </Link>
         }

@@ -1,9 +1,8 @@
-import { redirect } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import { getServerSession } from '@/lib/auth/session';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
+import { Link, redirect } from '@/src/navigation';
 import { ExpensesClient } from './expenses-client';
 import { getExpensesAction, getExpenseStatsAction, listSuppliersAction } from './actions';
 import type { ExpenseFilter } from '@/services/expense.service';
@@ -30,7 +29,7 @@ export default async function ExpensesPage({ params, searchParams }: ExpensesPag
   setRequestLocale(locale);
 
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: '/auth/signin', locale });
   }
 
   const page = parseInt(resolvedSearch.page || '1', 10);
@@ -64,7 +63,7 @@ export default async function ExpensesPage({ params, searchParams }: ExpensesPag
         title="Expenses"
         description="Track condominium spending"
         actions={
-          <Link href={`/${locale}/financial/expenses/new`}>
+          <Link href="/financial/expenses/new">
             <Button>+ Add Expense</Button>
           </Link>
         }

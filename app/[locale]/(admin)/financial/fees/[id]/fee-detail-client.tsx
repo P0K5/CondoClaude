@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/src/navigation';
 import { useTranslations } from 'next-intl';
 import {
   MoreHorizontal,
@@ -54,7 +54,6 @@ export interface SerializedRelatedCharge {
 
 interface FeeDetailClientProps {
   quota: QuotaWithCharges;
-  locale: string;
   relatedCharges?: SerializedRelatedCharge[];
 }
 
@@ -100,7 +99,6 @@ function KindBadge({ kind }: { kind: string }) {
 
 export function FeeDetailClient({
   quota,
-  locale,
   relatedCharges = [],
 }: FeeDetailClientProps) {
   const t = useTranslations('fees.detail');
@@ -122,7 +120,7 @@ export function FeeDetailClient({
     try {
       const result = await deleteQuotaAction(quota.id);
       if (result.success) {
-        router.push(`/${locale}/financial/fees`);
+        router.push("/financial/fees");
       }
     } finally {
       setDeleteLoading(false);

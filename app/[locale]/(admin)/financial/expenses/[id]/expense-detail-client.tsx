@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/src/navigation';
 import { useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -78,14 +78,13 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
 
 interface ExpenseDetailClientProps {
   expense: SerializedExpense;
-  locale: string;
 }
 
 // ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
 
-export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProps) {
+export function ExpenseDetailClient({ expense }: ExpenseDetailClientProps) {
   const t = useTranslations('expenses');
   const router = useRouter();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -112,7 +111,7 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
     try {
       const result = await deleteExpenseAction(expense.id);
       if (result.success) {
-        router.push(`/${locale}/financial/expenses`);
+        router.push("/financial/expenses");
       } else {
         console.error('Delete failed:', result.error);
       }
@@ -141,7 +140,7 @@ export function ExpenseDetailClient({ expense, locale }: ExpenseDetailClientProp
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}/edit`)}
+                onClick={() => router.push(`/financial/expenses/${expense.id}/edit`)}
               >
                 <Edit size={14} className="mr-1.5" />
                 {t('detail.edit')}

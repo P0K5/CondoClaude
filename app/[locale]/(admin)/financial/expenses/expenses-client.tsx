@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useRef, useTransition } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from '@/src/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -135,7 +136,6 @@ export function ExpensesClient({
   currentPage,
   searchParams,
 }: ExpensesClientProps) {
-  const locale = useLocale();
   const t = useTranslations('expenses');
   const router = useRouter();
   const params = useSearchParams();
@@ -157,7 +157,7 @@ export function ExpensesClient({
     }
     newParams.set('page', '1');
     startTransition(() => {
-      router.push(`/${locale}/financial/expenses?${newParams.toString()}`);
+      router.push("/financial/expenses?${newParams.toString()}`);
     });
   };
 
@@ -172,7 +172,7 @@ export function ExpensesClient({
   const handleReset = () => {
     setSearchInput('');
     startTransition(() => {
-      router.push(`/${locale}/financial/expenses`);
+      router.push("/financial/expenses`);
     });
   };
 
@@ -180,7 +180,7 @@ export function ExpensesClient({
     const newParams = new URLSearchParams(params);
     newParams.set('page', String(newPage));
     startTransition(() => {
-      router.push(`/${locale}/financial/expenses?${newParams.toString()}`);
+      router.push("/financial/expenses?${newParams.toString()}`);
     });
   };
 
@@ -340,7 +340,7 @@ export function ExpensesClient({
                   <TableRow
                     key={expense.id}
                     className="cursor-pointer hover:bg-secondary/40"
-                    onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}`)}
+                    onClick={() => router.push("/financial/expenses/${expense.id}`)}
                   >
                     <TableCell className="text-sm">{formatDate(expense.date)}</TableCell>
                     <TableCell>
@@ -365,12 +365,12 @@ export function ExpensesClient({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
-                            onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}`)}
+                            onClick={() => router.push("/financial/expenses/${expense.id}`)}
                           >
                             {t('actions.view')}
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            onClick={() => router.push(`/${locale}/financial/expenses/${expense.id}/edit`)}
+                            onClick={() => router.push("/financial/expenses/${expense.id}/edit`)}
                           >
                             {t('actions.edit')}
                           </DropdownMenuItem>

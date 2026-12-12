@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/src/navigation';
 import { useTranslations } from 'next-intl';
 import type { QuotaType, DistributionMethod } from '@prisma/client';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -690,12 +690,10 @@ function StepReview({
 
 interface FeeWizardClientProps {
   condominiumId: string;
-  locale: string;
 }
 
 export function FeeWizardClient({
   condominiumId,
-  locale,
 }: FeeWizardClientProps) {
   const t = useTranslations('fees.wizard');
   const tFeeTypes = useTranslations('fees.types');
@@ -944,7 +942,7 @@ export function FeeWizardClient({
       });
 
       if (result.success) {
-        router.push(`/${locale}/financial/fees/${result.data.quotaId}`);
+        router.push(`/financial/fees/${result.data.quotaId}`);
       } else {
         setErrors({ submit: result.error });
       }
@@ -1016,7 +1014,7 @@ export function FeeWizardClient({
           {currentStep === 0 ? (
             <Button
               variant="outline"
-              onClick={() => router.push(`/${locale}/financial/fees`)}
+              onClick={() => router.push("/financial/fees")}
             >
               {t('cancel')}
             </Button>

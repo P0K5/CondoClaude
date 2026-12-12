@@ -1,7 +1,7 @@
-import { redirect } from 'next/navigation';
 import { getServerSession } from '@/lib/auth/session';
 import { PaymentFormClient } from './payment-form-client';
 import { getUnitsForPaymentAction } from '../actions';
+import { redirect } from '@/src/navigation';
 
 interface NewPaymentPageProps {
   params: Promise<{
@@ -24,7 +24,7 @@ export default async function NewPaymentPage({
   ]);
 
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: '/auth/signin', locale });
   }
 
   const condominiumId = session.user.condominiumId;
@@ -36,7 +36,6 @@ export default async function NewPaymentPage({
   return (
     <PaymentFormClient
       condominiumId={condominiumId}
-      locale={locale}
       initialUnits={units}
       preselectedUnitId={resolvedSearch.unitId}
       preselectedChargeId={resolvedSearch.chargeId}

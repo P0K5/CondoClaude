@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useTransition, useEffect, type ChangeEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/src/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,7 +54,6 @@ interface ExistingAttachment {
 }
 
 interface ExpenseFormProps {
-  locale: string;
   expense?: SerializedExpense;
 }
 
@@ -79,7 +78,7 @@ function isImageFile(file: File) {
 // Main component
 // ---------------------------------------------------------------------------
 
-export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
+export function ExpenseForm({ expense }: ExpenseFormProps) {
   const isEdit = !!expense;
   const t = useTranslations('expenses');
   const router = useRouter();
@@ -263,7 +262,7 @@ export function ExpenseForm({ locale, expense }: ExpenseFormProps) {
           setDuplicateWarning(t('form.duplicateWarning', { date: warnDate }));
         }
 
-        router.push(`/${locale}/financial/expenses`);
+        router.push("/financial/expenses");
       } catch (err) {
         setSubmitError(err instanceof Error ? err.message : 'Unknown error.');
       }

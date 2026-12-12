@@ -1,8 +1,9 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import { getServerSession } from '@/lib/auth/session';
 import { ExpenseDetailClient } from './expense-detail-client';
 import { getExpenseByIdAction } from '../actions';
+import { redirect } from '@/src/navigation';
 
 interface ExpenseDetailPageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -14,7 +15,7 @@ export default async function ExpenseDetailPage({ params }: ExpenseDetailPagePro
 
   const session = await getServerSession();
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: '/auth/signin', locale });
   }
 
   const result = await getExpenseByIdAction(id);
@@ -22,5 +23,5 @@ export default async function ExpenseDetailPage({ params }: ExpenseDetailPagePro
     notFound();
   }
 
-  return <ExpenseDetailClient expense={result.data} locale={locale} />;
+  return <ExpenseDetailClient expense={result.data} />;
 }

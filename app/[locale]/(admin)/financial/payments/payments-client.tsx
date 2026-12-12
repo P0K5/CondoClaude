@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { useTranslations, useLocale } from 'next-intl';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useRouter } from '@/src/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -56,7 +57,6 @@ export function PaymentsClient({
 }: PaymentsClientProps) {
   const t = useTranslations('payments');
   const tCommon = useTranslations('common');
-  const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   const [searchInput, setSearchInput] = useState(searchParams.search || '');
@@ -78,7 +78,7 @@ export function PaymentsClient({
       if (value) newParams.set('search', value);
       else newParams.delete('search');
       newParams.set('page', '1');
-      router.push(`/${locale}/financial/payments?${newParams.toString()}`);
+      router.push(`/financial/payments?${newParams.toString()}`);
     }, 350);
   };
 
@@ -87,7 +87,7 @@ export function PaymentsClient({
     if (value && value !== 'all') newParams.set(filterId, value);
     else newParams.delete(filterId);
     newParams.set('page', '1');
-    router.push(`/${locale}/financial/payments?${newParams.toString()}`);
+    router.push(`/financial/payments?${newParams.toString()}`);
   };
 
   const handleDateChange = (dateType: 'dateFrom' | 'dateTo', value: string) => {
@@ -95,12 +95,12 @@ export function PaymentsClient({
     if (value) newParams.set(dateType, value);
     else newParams.delete(dateType);
     newParams.set('page', '1');
-    router.push(`/${locale}/financial/payments?${newParams.toString()}`);
+    router.push(`/financial/payments?${newParams.toString()}`);
   };
 
   const handleReset = () => {
     setSearchInput('');
-    router.push(`/${locale}/financial/payments`);
+    router.push("/financial/payments");
   };
 
   const filters: FilterDefinition[] = [
@@ -141,7 +141,7 @@ export function PaymentsClient({
   };
 
   const handleViewDetails = (paymentId: string) => {
-    router.push(`/${locale}/financial/payments/${paymentId}`);
+    router.push(`/financial/payments/${paymentId}`);
   };
 
   const handleDownloadReceipt = (paymentId: string) => {
@@ -233,7 +233,7 @@ export function PaymentsClient({
               action={{
                 label: t('listing.createButton'),
                 onClick: () =>
-                  router.push(`/${locale}/financial/payments/new`),
+                  router.push("/financial/payments/new"),
               }}
             />
           )}
@@ -335,7 +335,7 @@ export function PaymentsClient({
                     const newParams = new URLSearchParams(params);
                     newParams.set('page', String(data.page - 1));
                     router.push(
-                      `/${locale}/financial/payments?${newParams.toString()}`
+                      `/financial/payments?${newParams.toString()}`
                     );
                   }}
                 >
@@ -349,7 +349,7 @@ export function PaymentsClient({
                     const newParams = new URLSearchParams(params);
                     newParams.set('page', String(data.page + 1));
                     router.push(
-                      `/${locale}/financial/payments?${newParams.toString()}`
+                      `/financial/payments?${newParams.toString()}`
                     );
                   }}
                 >
