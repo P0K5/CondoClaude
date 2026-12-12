@@ -1,9 +1,8 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useState } from "react";
+import { useRouter, Link } from "@/src/navigation";
+import { useTranslations } from "next-intl";
 import {
   Home,
   Store,
@@ -18,31 +17,31 @@ import {
   User,
   Mail,
   BadgeCheck,
-} from 'lucide-react';
-import type { UnitType } from '@prisma/client';
-import type { UnitWithOwner } from '@/services/unit.service';
-import type { UserWithUnits } from '@/services/user.service';
-import { PageHeader } from '@/components/common/PageHeader';
-import { KPICard } from '@/components/common/KPICard';
-import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { StatusBadge } from '@/components/common/StatusBadge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+} from "lucide-react";
+import type { UnitType } from "@prisma/client";
+import type { UnitWithOwner } from "@/services/unit.service";
+import type { UserWithUnits } from "@/services/user.service";
+import { PageHeader } from "@/components/common/PageHeader";
+import { KPICard } from "@/components/common/KPICard";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { StatusBadge } from "@/components/common/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -50,16 +49,21 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
+} from "@/components/ui/breadcrumb";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { deactivateUnitAction, changeOwnerAction, assignOwnerAction, removeOwnerAction } from '@/app/[locale]/(admin)/units/actions';
-import UnitFormDialog from '@/components/units/unit-form-dialog';
+} from "@/components/ui/select";
+import {
+  deactivateUnitAction,
+  changeOwnerAction,
+  assignOwnerAction,
+  removeOwnerAction,
+} from "@/app/[locale]/(admin)/units/actions";
+import UnitFormDialog from "@/components/units/unit-form-dialog";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -81,7 +85,7 @@ interface CreditEntryType {
   condominiumId: string;
   unitId: string;
   amount: string;
-  source: 'BUDGET_REVISION' | 'MANUAL';
+  source: "BUDGET_REVISION" | "MANUAL";
   sourceRef: string | null;
   relatedPaymentId: string | null;
   notes: string | null;
@@ -89,7 +93,11 @@ interface CreditEntryType {
 }
 
 interface UnitDetailClientProps {
-  unit: UnitWithOwner & { condominiumId: string; permilage: { toString(): string }; area: { toString(): string } | null };
+  unit: UnitWithOwner & {
+    condominiumId: string;
+    permilage: { toString(): string };
+    area: { toString(): string } | null;
+  };
   ownerHistory: OwnerHistoryEntry[];
   availableUsers: UserWithUnits[];
   creditBalance: string;
@@ -120,17 +128,17 @@ export function UnitDetailClient({
   creditEntries,
   locale,
 }: UnitDetailClientProps) {
-  const t = useTranslations('units.detail');
-  const tTypes = useTranslations('units.types');
-  const tCommon = useTranslations('common.buttons');
-  const tCredit = useTranslations('units.detail.credit');
+  const t = useTranslations("units.detail");
+  const tTypes = useTranslations("units.types");
+  const tCommon = useTranslations("common.buttons");
+  const tCredit = useTranslations("units.detail.credit");
 
   const router = useRouter();
 
   const [editOpen, setEditOpen] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [changeOwnerOpen, setChangeOwnerOpen] = useState(false);
-  const [selectedNewOwnerId, setSelectedNewOwnerId] = useState<string>('');
+  const [selectedNewOwnerId, setSelectedNewOwnerId] = useState<string>("");
   const [changeOwnerLoading, setChangeOwnerLoading] = useState(false);
   const [changeOwnerError, setChangeOwnerError] = useState<string | null>(null);
   const [deactivateLoading, setDeactivateLoading] = useState(false);
@@ -147,7 +155,7 @@ export function UnitDetailClient({
     try {
       const result = await deactivateUnitAction(unit.id);
       if (result.success) {
-        router.push(`/${locale}/units`);
+        router.push("/units");
       }
     } finally {
       setDeactivateLoading(false);
@@ -192,24 +200,27 @@ export function UnitDetailClient({
   // ---------------------------------------------------------------------------
 
   const typeLabel: Record<UnitType, string> = {
-    APARTMENT: tTypes('apartment'),
-    SHOP: tTypes('shop'),
-    GARAGE: tTypes('garage'),
-    STORAGE: tTypes('storage'),
+    APARTMENT: tTypes("apartment"),
+    SHOP: tTypes("shop"),
+    GARAGE: tTypes("garage"),
+    STORAGE: tTypes("storage"),
   };
 
-  const unitTitle = `${t('headerTitle', { identifier: unit.identifier })} — ${unit.floor ? `${unit.floor} ` : ''}${typeLabel[unit.type]}`;
-  const permilageDisplay = Number(unit.permilage).toFixed(3).replace(/\.?0+$/, '');
-  const areaDisplay = unit.area ? `${Number(unit.area).toFixed(2)} m²` : '—';
+  const unitTitle = `${t("headerTitle", { identifier: unit.identifier })} — ${unit.floor ? `${unit.floor} ` : ""}${typeLabel[unit.type]}`;
+  const permilageDisplay = Number(unit.permilage)
+    .toFixed(3)
+    .replace(/\.?0+$/, "");
+  const areaDisplay = unit.area ? `${Number(unit.area).toFixed(2)} m²` : "—";
 
   // Credit-related computations
   const creditBalanceNum = Number(creditBalance);
-  const creditBalanceFormatted = creditBalanceNum.toFixed(2).replace('.', ',');
-  const sourceLabel = (source: 'BUDGET_REVISION' | 'MANUAL') => tCredit(`source.${source}`);
+  const creditBalanceFormatted = creditBalanceNum.toFixed(2).replace(".", ",");
+  const sourceLabel = (source: "BUDGET_REVISION" | "MANUAL") =>
+    tCredit(`source.${source}`);
   const amountDisplay = (amount: string) => {
     const num = Number(amount);
-    const sign = num >= 0 ? '+' : '';
-    const formatted = Math.abs(num).toFixed(2).replace('.', ',');
+    const sign = num >= 0 ? "+" : "";
+    const formatted = Math.abs(num).toFixed(2).replace(".", ",");
     return `${sign}€${formatted}`;
   };
 
@@ -225,13 +236,13 @@ export function UnitDetailClient({
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <Link href={`/${locale}/units`}>{t('breadcrumbUnits')}</Link>
+                <Link href="/units">{t("breadcrumbUnits")}</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
               <BreadcrumbPage>
-                {t('breadcrumbUnit', { identifier: unit.identifier })}
+                {t("breadcrumbUnit", { identifier: unit.identifier })}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
@@ -243,13 +254,21 @@ export function UnitDetailClient({
         title={unitTitle}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditOpen(true)}
+            >
               <Pencil size={14} className="mr-1.5" />
-              {tCommon('edit')}
+              {tCommon("edit")}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" aria-label={t('moreActions')}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={t("moreActions")}
+                >
                   <MoreHorizontal size={16} />
                 </Button>
               </DropdownMenuTrigger>
@@ -261,7 +280,7 @@ export function UnitDetailClient({
                   disabled={!unit.isActive}
                 >
                   <UserX size={14} className="mr-2" />
-                  {t('deactivate')}
+                  {t("deactivate")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -274,31 +293,46 @@ export function UnitDetailClient({
         {/* Unit Details */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t('unitDetails.title')}</CardTitle>
+            <CardTitle className="text-base">
+              {t("unitDetails.title")}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground w-24">{t('unitDetails.type')}</span>
+              <span className="text-muted-foreground w-24">
+                {t("unitDetails.type")}
+              </span>
               <span className="flex items-center gap-1.5">
                 {UNIT_TYPE_ICONS[unit.type]}
                 {typeLabel[unit.type]}
               </span>
             </div>
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground w-24">{t('unitDetails.floor')}</span>
-              <span>{unit.floor || '—'}</span>
+              <span className="text-muted-foreground w-24">
+                {t("unitDetails.floor")}
+              </span>
+              <span>{unit.floor || "—"}</span>
             </div>
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground w-24">{t('unitDetails.permilage')}</span>
+              <span className="text-muted-foreground w-24">
+                {t("unitDetails.permilage")}
+              </span>
               <span>{permilageDisplay}‰</span>
             </div>
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground w-24">{t('unitDetails.area')}</span>
+              <span className="text-muted-foreground w-24">
+                {t("unitDetails.area")}
+              </span>
               <span>{areaDisplay}</span>
             </div>
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground w-24">{t('unitDetails.status')}</span>
-              <StatusBadge status={unit.isActive ? 'ACTIVE' : 'INACTIVE'} size="sm" />
+              <span className="text-muted-foreground w-24">
+                {t("unitDetails.status")}
+              </span>
+              <StatusBadge
+                status={unit.isActive ? "ACTIVE" : "INACTIVE"}
+                size="sm"
+              />
             </div>
           </CardContent>
         </Card>
@@ -306,7 +340,9 @@ export function UnitDetailClient({
         {/* Current Owner */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t('currentOwner.title')}</CardTitle>
+            <CardTitle className="text-base">
+              {t("currentOwner.title")}
+            </CardTitle>
           </CardHeader>
           <CardContent>
             {unit.currentOwner ? (
@@ -317,13 +353,15 @@ export function UnitDetailClient({
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <Mail size={14} className="text-muted-foreground" />
-                  <span className="text-muted-foreground">{unit.currentOwner.email}</span>
+                  <span className="text-muted-foreground">
+                    {unit.currentOwner.email}
+                  </span>
                 </div>
                 {unit.currentOwner.nif && (
                   <div className="flex items-center gap-2 text-sm">
                     <BadgeCheck size={14} className="text-muted-foreground" />
                     <span className="text-muted-foreground">
-                      {t('currentOwner.nif')}: {unit.currentOwner.nif}
+                      {t("currentOwner.nif")}: {unit.currentOwner.nif}
                     </span>
                   </div>
                 )}
@@ -333,7 +371,7 @@ export function UnitDetailClient({
                     variant="outline"
                     onClick={() => setChangeOwnerOpen(true)}
                   >
-                    {t('currentOwner.changeOwner')}
+                    {t("currentOwner.changeOwner")}
                   </Button>
                   <Button
                     size="sm"
@@ -341,19 +379,21 @@ export function UnitDetailClient({
                     className="text-destructive hover:text-destructive"
                     onClick={() => setRemoveOwnerOpen(true)}
                   >
-                    {t('currentOwner.removeOwner')}
+                    {t("currentOwner.removeOwner")}
                   </Button>
                 </div>
               </div>
             ) : (
               <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">{t('currentOwner.noOwner')}</p>
+                <p className="text-sm text-muted-foreground">
+                  {t("currentOwner.noOwner")}
+                </p>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => setChangeOwnerOpen(true)}
                 >
-                  {t('currentOwner.assignOwner')}
+                  {t("currentOwner.assignOwner")}
                 </Button>
               </div>
             )}
@@ -363,32 +403,38 @@ export function UnitDetailClient({
         {/* Credit Balance */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{tCredit('balance')}</CardTitle>
+            <CardTitle className="text-base">{tCredit("balance")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {creditBalanceNum > 0 ? (
               <>
                 <div className="flex items-center gap-2">
                   <CreditCard size={16} className="text-green-600" />
-                  <span className="text-lg font-semibold text-green-600">€{creditBalanceFormatted}</span>
+                  <span className="text-lg font-semibold text-green-600">
+                    €{creditBalanceFormatted}
+                  </span>
                 </div>
-                <p className="text-sm text-muted-foreground">{tCredit('autoApplied')}</p>
+                <p className="text-sm text-muted-foreground">
+                  {tCredit("autoApplied")}
+                </p>
                 <button
                   onClick={() => setCreditHistoryOpen(!creditHistoryOpen)}
                   className="text-sm text-blue-600 hover:text-blue-700 underline"
                 >
-                  {creditHistoryOpen ? 'Hide' : 'Show'} {tCredit('history')}
+                  {creditHistoryOpen ? "Hide" : "Show"} {tCredit("history")}
                 </button>
               </>
             ) : (
               <>
-                <p className="text-sm text-muted-foreground">{tCredit('noCredit')}</p>
+                <p className="text-sm text-muted-foreground">
+                  {tCredit("noCredit")}
+                </p>
                 <button
                   onClick={() => setCreditHistoryOpen(!creditHistoryOpen)}
                   className="text-sm text-blue-600 hover:text-blue-700 underline"
                   disabled={creditEntries.length === 0}
                 >
-                  {creditHistoryOpen ? 'Hide' : 'Show'} {tCredit('history')}
+                  {creditHistoryOpen ? "Hide" : "Show"} {tCredit("history")}
                 </button>
               </>
             )}
@@ -400,25 +446,38 @@ export function UnitDetailClient({
       {creditHistoryOpen && (
         <Card className="mt-6">
           <CardHeader>
-            <CardTitle className="text-base">{tCredit('history')}</CardTitle>
+            <CardTitle className="text-base">{tCredit("history")}</CardTitle>
           </CardHeader>
           <CardContent>
             {creditEntries.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">{tCredit('noHistory')}</p>
+              <p className="text-sm text-muted-foreground text-center py-6">
+                {tCredit("noHistory")}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border">
-                      <th className="text-left py-2 px-3 font-medium text-muted-foreground">{tCredit('date')}</th>
-                      <th className="text-right py-2 px-3 font-medium text-muted-foreground">{tCredit('amount')}</th>
-                      <th className="text-left py-2 px-3 font-medium text-muted-foreground">{tCredit('source_label')}</th>
-                      <th className="text-left py-2 px-3 font-medium text-muted-foreground">{tCredit('notes')}</th>
+                      <th className="text-left py-2 px-3 font-medium text-muted-foreground">
+                        {tCredit("date")}
+                      </th>
+                      <th className="text-right py-2 px-3 font-medium text-muted-foreground">
+                        {tCredit("amount")}
+                      </th>
+                      <th className="text-left py-2 px-3 font-medium text-muted-foreground">
+                        {tCredit("source_label")}
+                      </th>
+                      <th className="text-left py-2 px-3 font-medium text-muted-foreground">
+                        {tCredit("notes")}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {creditEntries.map((entry) => (
-                      <tr key={entry.id} className="border-b border-border hover:bg-muted/50">
+                      <tr
+                        key={entry.id}
+                        className="border-b border-border hover:bg-muted/50"
+                      >
                         <td className="py-2 px-3 text-muted-foreground">
                           {new Date(entry.createdAt).toLocaleDateString()}
                         </td>
@@ -429,7 +488,7 @@ export function UnitDetailClient({
                           {sourceLabel(entry.source)}
                         </td>
                         <td className="py-2 px-3 text-muted-foreground">
-                          {entry.notes || '—'}
+                          {entry.notes || "—"}
                         </td>
                       </tr>
                     ))}
@@ -445,9 +504,15 @@ export function UnitDetailClient({
       <div className="mt-6 flex-1">
         <Tabs defaultValue="financial">
           <TabsList>
-            <TabsTrigger value="financial">{t('tabs.financialSummary')}</TabsTrigger>
-            <TabsTrigger value="payments">{t('tabs.paymentHistory')}</TabsTrigger>
-            <TabsTrigger value="ownership">{t('tabs.ownerHistory')}</TabsTrigger>
+            <TabsTrigger value="financial">
+              {t("tabs.financialSummary")}
+            </TabsTrigger>
+            <TabsTrigger value="payments">
+              {t("tabs.paymentHistory")}
+            </TabsTrigger>
+            <TabsTrigger value="ownership">
+              {t("tabs.ownerHistory")}
+            </TabsTrigger>
           </TabsList>
 
           {/* Financial Summary */}
@@ -455,22 +520,22 @@ export function UnitDetailClient({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <KPICard
                 icon={<DollarSign size={20} />}
-                label={t('financialSummary.outstanding')}
+                label={t("financialSummary.outstanding")}
                 value="€ 0,00"
               />
               <KPICard
                 icon={<CreditCard size={20} />}
-                label={t('financialSummary.paidThisYear')}
+                label={t("financialSummary.paidThisYear")}
                 value="€ 0,00"
               />
               <KPICard
                 icon={<CalendarDays size={20} />}
-                label={t('financialSummary.nextDue')}
-                value={t('financialSummary.notAvailable')}
+                label={t("financialSummary.nextDue")}
+                value={t("financialSummary.notAvailable")}
               />
             </div>
             <p className="mt-4 text-sm text-muted-foreground">
-              {t('financialSummary.placeholder')}
+              {t("financialSummary.placeholder")}
             </p>
           </TabsContent>
 
@@ -479,7 +544,7 @@ export function UnitDetailClient({
             <Card>
               <CardContent className="py-12 text-center">
                 <p className="text-muted-foreground text-sm">
-                  {t('paymentHistory.placeholder')}
+                  {t("paymentHistory.placeholder")}
                 </p>
               </CardContent>
             </Card>
@@ -491,7 +556,7 @@ export function UnitDetailClient({
               <Card>
                 <CardContent className="py-12 text-center">
                   <p className="text-muted-foreground text-sm">
-                    {t('ownerHistory.empty')}
+                    {t("ownerHistory.empty")}
                   </p>
                 </CardContent>
               </Card>
@@ -504,19 +569,23 @@ export function UnitDetailClient({
                         <span className="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border border-background bg-primary" />
                         <p className="text-sm font-medium">
                           {entry.newOwner
-                            ? t('ownerHistory.changedTo', { name: entry.newOwner.name })
-                            : t('ownerHistory.ownerRemoved')}
+                            ? t("ownerHistory.changedTo", {
+                                name: entry.newOwner.name,
+                              })
+                            : t("ownerHistory.ownerRemoved")}
                         </p>
                         {entry.previousOwner && (
                           <p className="text-xs text-muted-foreground">
-                            {t('ownerHistory.from', { name: entry.previousOwner.name })}
+                            {t("ownerHistory.from", {
+                              name: entry.previousOwner.name,
+                            })}
                           </p>
                         )}
                         <p className="text-xs text-muted-foreground">
                           {new Date(entry.changedAt).toLocaleDateString()}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {t('ownerHistory.changedBy', { by: entry.changedBy })}
+                          {t("ownerHistory.changedBy", { by: entry.changedBy })}
                         </p>
                       </li>
                     ))}
@@ -552,9 +621,11 @@ export function UnitDetailClient({
       <ConfirmDialog
         open={deactivateOpen}
         onOpenChange={setDeactivateOpen}
-        title={t('deactivateDialog.title')}
-        description={t('deactivateDialog.description', { identifier: unit.identifier })}
-        confirmLabel={t('deactivate')}
+        title={t("deactivateDialog.title")}
+        description={t("deactivateDialog.description", {
+          identifier: unit.identifier,
+        })}
+        confirmLabel={t("deactivate")}
         onConfirm={handleDeactivate}
         isLoading={deactivateLoading}
       />
@@ -563,9 +634,11 @@ export function UnitDetailClient({
       <ConfirmDialog
         open={removeOwnerOpen}
         onOpenChange={setRemoveOwnerOpen}
-        title={t('currentOwner.removeOwnerConfirmTitle')}
-        description={t('currentOwner.removeOwnerConfirmDescription', { name: unit.currentOwner?.name ?? '' })}
-        confirmLabel={t('currentOwner.removeOwner')}
+        title={t("currentOwner.removeOwnerConfirmTitle")}
+        description={t("currentOwner.removeOwnerConfirmDescription", {
+          name: unit.currentOwner?.name ?? "",
+        })}
+        confirmLabel={t("currentOwner.removeOwner")}
         onConfirm={handleRemoveOwner}
         isLoading={removeOwnerLoading}
       />
@@ -576,8 +649,8 @@ export function UnitDetailClient({
           <DialogHeader>
             <DialogTitle>
               {unit.currentOwner
-                ? t('changeOwnerDialog.titleChange')
-                : t('changeOwnerDialog.titleAssign')}
+                ? t("changeOwnerDialog.titleChange")
+                : t("changeOwnerDialog.titleAssign")}
             </DialogTitle>
           </DialogHeader>
 
@@ -589,14 +662,16 @@ export function UnitDetailClient({
             )}
             <div className="space-y-2">
               <label className="text-sm font-medium">
-                {t('changeOwnerDialog.selectLabel')}
+                {t("changeOwnerDialog.selectLabel")}
               </label>
               <Select
                 value={selectedNewOwnerId}
                 onValueChange={setSelectedNewOwnerId}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder={t('changeOwnerDialog.placeholder')} />
+                  <SelectValue
+                    placeholder={t("changeOwnerDialog.placeholder")}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   {availableUsers
@@ -617,15 +692,15 @@ export function UnitDetailClient({
               onClick={() => setChangeOwnerOpen(false)}
               disabled={changeOwnerLoading}
             >
-              {tCommon('cancel')}
+              {tCommon("cancel")}
             </Button>
             <Button
               onClick={handleChangeOwner}
               disabled={!selectedNewOwnerId || changeOwnerLoading}
             >
               {changeOwnerLoading
-                ? t('changeOwnerDialog.submitting')
-                : t('changeOwnerDialog.submit')}
+                ? t("changeOwnerDialog.submitting")
+                : t("changeOwnerDialog.submit")}
             </Button>
           </DialogFooter>
         </DialogContent>

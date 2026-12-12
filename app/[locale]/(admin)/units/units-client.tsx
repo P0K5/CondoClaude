@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { useTranslations, useLocale } from "next-intl";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useRouter } from "@/src/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -95,7 +96,6 @@ export function UnitsClient({
   const t = useTranslations("units");
   const tCommon = useTranslations("common");
   const router = useRouter();
-  const locale = useLocale();
   const params = useSearchParams();
   const [searchInput, setSearchInput] = useState(searchParams.search || "");
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -125,7 +125,7 @@ export function UnitsClient({
       if (value) newParams.set("search", value);
       else newParams.delete("search");
       newParams.set("page", "1");
-      router.push(`/${locale}/units?${newParams.toString()}`);
+      router.push(`/units?${newParams.toString()}`);
     }, 350);
   };
 
@@ -134,12 +134,12 @@ export function UnitsClient({
     if (value && value !== "all") newParams.set(filterId, value);
     else newParams.delete(filterId);
     newParams.set("page", "1");
-    router.push(`/${locale}/units?${newParams.toString()}`);
+    router.push(`/units?${newParams.toString()}`);
   };
 
   const handleReset = () => {
     setSearchInput("");
-    router.push(`/${locale}/units`);
+    router.push("/units");
   };
 
   const filters: FilterDefinition[] = [
@@ -418,7 +418,7 @@ export function UnitsClient({
                   <TableRow
                     key={unit.id}
                     className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => router.push(`/${locale}/units/${unit.id}`)}
+                    onClick={() => router.push(`/units/${unit.id}`)}
                   >
                     <TableCell className="font-medium">
                       {unit.identifier}
@@ -458,9 +458,7 @@ export function UnitsClient({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
-                            onClick={() =>
-                              router.push(`/${locale}/units/${unit.id}`)
-                            }
+                            onClick={() => router.push(`/units/${unit.id}`)}
                           >
                             {t("actions.view")}
                           </DropdownMenuItem>

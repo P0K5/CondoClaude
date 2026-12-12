@@ -19,34 +19,34 @@ Administrators and unit owners need a clear, professional, and easy-to-navigate 
 
 The palette is built for a **professional financial/property management** context. It must convey trust, clarity, and calmness. We use shadcn/ui's CSS variable system mapped to HSL values.
 
-| Token | HSL Value | Hex (approx) | Usage |
-|---|---|---|---|
-| `--primary` | `222 47% 31%` | `#2A3F6F` | Primary actions, sidebar active state, links |
-| `--primary-foreground` | `210 40% 98%` | `#F8FAFC` | Text on primary backgrounds |
-| `--secondary` | `210 40% 96%` | `#F1F5F9` | Secondary buttons, subtle backgrounds |
-| `--secondary-foreground` | `222 47% 11%` | `#0F172A` | Text on secondary backgrounds |
-| `--accent` | `199 89% 48%` | `#0EA5E9` | Highlights, info badges, hover states |
-| `--accent-foreground` | `210 40% 98%` | `#F8FAFC` | Text on accent backgrounds |
-| `--destructive` | `0 84% 60%` | `#EF4444` | Delete actions, errors, overdue badges |
-| `--destructive-foreground` | `210 40% 98%` | `#F8FAFC` | Text on destructive backgrounds |
-| `--muted` | `210 40% 96%` | `#F1F5F9` | Disabled elements, muted text backgrounds |
-| `--muted-foreground` | `215 16% 47%` | `#64748B` | Secondary text, placeholders |
-| `--background` | `0 0% 100%` | `#FFFFFF` | Page background |
-| `--foreground` | `222 47% 11%` | `#0F172A` | Primary text |
-| `--card` | `0 0% 100%` | `#FFFFFF` | Card backgrounds |
-| `--card-foreground` | `222 47% 11%` | `#0F172A` | Card text |
-| `--border` | `214 32% 91%` | `#E2E8F0` | Borders, dividers |
-| `--input` | `214 32% 91%` | `#E2E8F0` | Input borders |
-| `--ring` | `222 47% 31%` | `#2A3F6F` | Focus rings |
+| Token                      | HSL Value     | Hex (approx) | Usage                                        |
+| -------------------------- | ------------- | ------------ | -------------------------------------------- |
+| `--primary`                | `222 47% 31%` | `#2A3F6F`    | Primary actions, sidebar active state, links |
+| `--primary-foreground`     | `210 40% 98%` | `#F8FAFC`    | Text on primary backgrounds                  |
+| `--secondary`              | `210 40% 96%` | `#F1F5F9`    | Secondary buttons, subtle backgrounds        |
+| `--secondary-foreground`   | `222 47% 11%` | `#0F172A`    | Text on secondary backgrounds                |
+| `--accent`                 | `199 89% 48%` | `#0EA5E9`    | Highlights, info badges, hover states        |
+| `--accent-foreground`      | `210 40% 98%` | `#F8FAFC`    | Text on accent backgrounds                   |
+| `--destructive`            | `0 84% 60%`   | `#EF4444`    | Delete actions, errors, overdue badges       |
+| `--destructive-foreground` | `210 40% 98%` | `#F8FAFC`    | Text on destructive backgrounds              |
+| `--muted`                  | `210 40% 96%` | `#F1F5F9`    | Disabled elements, muted text backgrounds    |
+| `--muted-foreground`       | `215 16% 47%` | `#64748B`    | Secondary text, placeholders                 |
+| `--background`             | `0 0% 100%`   | `#FFFFFF`    | Page background                              |
+| `--foreground`             | `222 47% 11%` | `#0F172A`    | Primary text                                 |
+| `--card`                   | `0 0% 100%`   | `#FFFFFF`    | Card backgrounds                             |
+| `--card-foreground`        | `222 47% 11%` | `#0F172A`    | Card text                                    |
+| `--border`                 | `214 32% 91%` | `#E2E8F0`    | Borders, dividers                            |
+| `--input`                  | `214 32% 91%` | `#E2E8F0`    | Input borders                                |
+| `--ring`                   | `222 47% 31%` | `#2A3F6F`    | Focus rings                                  |
 
 **Semantic colors (status):**
 
-| Token | HSL Value | Hex (approx) | Usage |
-|---|---|---|---|
-| `--status-success` | `142 71% 45%` | `#22C55E` | Paid badges, success toasts |
-| `--status-warning` | `38 92% 50%` | `#F59E0B` | Partial payment, pending states |
-| `--status-danger` | `0 84% 60%` | `#EF4444` | Overdue, urgent priority |
-| `--status-info` | `199 89% 48%` | `#0EA5E9` | Informational badges, links |
+| Token              | HSL Value     | Hex (approx) | Usage                           |
+| ------------------ | ------------- | ------------ | ------------------------------- |
+| `--status-success` | `142 71% 45%` | `#22C55E`    | Paid badges, success toasts     |
+| `--status-warning` | `38 92% 50%`  | `#F59E0B`    | Partial payment, pending states |
+| `--status-danger`  | `0 84% 60%`   | `#EF4444`    | Overdue, urgent priority        |
+| `--status-info`    | `199 89% 48%` | `#0EA5E9`    | Informational badges, links     |
 
 **Rationale:** The deep navy primary (`#2A3F6F`) conveys professionalism and financial trustworthiness. The sky blue accent provides energy without casualness. Status colors follow universally understood conventions (green=good, amber=caution, red=problem).
 
@@ -54,15 +54,15 @@ The palette is built for a **professional financial/property management** contex
 
 Using **Inter** (via `next/font/google`) — an excellent UI typeface with clear number rendering (critical for financial data).
 
-| Token | Size | Weight | Line Height | Usage |
-|---|---|---|---|---|
-| `--font-heading-1` | 30px / 1.875rem | 700 (bold) | 1.2 | Page titles |
-| `--font-heading-2` | 24px / 1.5rem | 600 (semibold) | 1.3 | Section headings |
-| `--font-heading-3` | 20px / 1.25rem | 600 (semibold) | 1.4 | Card titles, subsections |
-| `--font-body` | 16px / 1rem | 400 (regular) | 1.5 | Body text, form labels |
-| `--font-body-sm` | 14px / 0.875rem | 400 (regular) | 1.5 | Table cells, secondary text, captions |
-| `--font-caption` | 12px / 0.75rem | 500 (medium) | 1.4 | Badges, timestamps, helper text |
-| `--font-mono` | 14px / 0.875rem | 400 (regular) | 1.5 | Receipt numbers, financial figures |
+| Token              | Size            | Weight         | Line Height | Usage                                 |
+| ------------------ | --------------- | -------------- | ----------- | ------------------------------------- |
+| `--font-heading-1` | 30px / 1.875rem | 700 (bold)     | 1.2         | Page titles                           |
+| `--font-heading-2` | 24px / 1.5rem   | 600 (semibold) | 1.3         | Section headings                      |
+| `--font-heading-3` | 20px / 1.25rem  | 600 (semibold) | 1.4         | Card titles, subsections              |
+| `--font-body`      | 16px / 1rem     | 400 (regular)  | 1.5         | Body text, form labels                |
+| `--font-body-sm`   | 14px / 0.875rem | 400 (regular)  | 1.5         | Table cells, secondary text, captions |
+| `--font-caption`   | 12px / 0.75rem  | 500 (medium)   | 1.4         | Badges, timestamps, helper text       |
+| `--font-mono`      | 14px / 0.875rem | 400 (regular)  | 1.5         | Receipt numbers, financial figures    |
 
 **Number formatting:** All monetary values use `font-variant-numeric: tabular-nums` for proper column alignment in tables.
 
@@ -72,33 +72,33 @@ Using **Inter** (via `next/font/google`) — an excellent UI typeface with clear
 
 Following a 4px base unit with Tailwind's spacing scale:
 
-| Token | Value | Usage |
-|---|---|---|
-| `space-1` | 4px | Tight gaps (icon-to-text) |
-| `space-2` | 8px | Compact spacing (badge padding, inline gaps) |
-| `space-3` | 12px | Standard input padding, small card gaps |
-| `space-4` | 16px | Default component gap, card padding (sm) |
-| `space-6` | 24px | Card padding (md), section spacing |
-| `space-8` | 32px | Card padding (lg), major section gaps |
-| `space-12` | 48px | Page-level section separators |
-| `space-16` | 64px | Page top/bottom padding |
+| Token      | Value | Usage                                        |
+| ---------- | ----- | -------------------------------------------- |
+| `space-1`  | 4px   | Tight gaps (icon-to-text)                    |
+| `space-2`  | 8px   | Compact spacing (badge padding, inline gaps) |
+| `space-3`  | 12px  | Standard input padding, small card gaps      |
+| `space-4`  | 16px  | Default component gap, card padding (sm)     |
+| `space-6`  | 24px  | Card padding (md), section spacing           |
+| `space-8`  | 32px  | Card padding (lg), major section gaps        |
+| `space-12` | 48px  | Page-level section separators                |
+| `space-16` | 64px  | Page top/bottom padding                      |
 
 ### 1.4 Border Radius
 
-| Token | Value | Usage |
-|---|---|---|
-| `--radius-sm` | 6px | Badges, small buttons |
-| `--radius-md` | 8px | Inputs, standard buttons, cards |
-| `--radius-lg` | 12px | Modals, large cards, dropdowns |
-| `--radius-full` | 9999px | Avatars, circular elements |
+| Token           | Value  | Usage                           |
+| --------------- | ------ | ------------------------------- |
+| `--radius-sm`   | 6px    | Badges, small buttons           |
+| `--radius-md`   | 8px    | Inputs, standard buttons, cards |
+| `--radius-lg`   | 12px   | Modals, large cards, dropdowns  |
+| `--radius-full` | 9999px | Avatars, circular elements      |
 
 ### 1.5 Shadows
 
-| Token | Value | Usage |
-|---|---|---|
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | Cards at rest |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.07)` | Cards on hover, dropdowns |
-| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, overlays |
+| Token         | Value                         | Usage                     |
+| ------------- | ----------------------------- | ------------------------- |
+| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)`  | Cards at rest             |
+| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.07)`  | Cards on hover, dropdowns |
+| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, overlays          |
 
 ---
 
@@ -108,35 +108,35 @@ All components use shadcn/ui as the base. Below are project-specific configurati
 
 ### 2.1 Core Components
 
-| Component | shadcn/ui Base | Customization |
-|---|---|---|
-| **Button** | `Button` | Variants: `default` (primary navy), `secondary`, `destructive`, `outline`, `ghost`, `link`. Size: `sm`, `default`, `lg`. All buttons min-height 40px for touch targets. |
-| **Input** | `Input` | Height: 40px. Border: `--border`. Focus: 2px ring `--ring`. Error state: red border + helper text below. |
-| **Select** | `Select` | Same height as Input. Chevron icon right-aligned. |
-| **Table** | `Table` | Striped rows (alternate `--secondary` background). Sticky header. Hover row highlight. Tabular nums for monetary columns. |
-| **Card** | `Card` | Padding: `space-6`. Border: `--border`. Shadow: `--shadow-sm`. Hover: `--shadow-md` (when clickable). |
-| **Badge** | `Badge` | Status variants: `success` (green), `warning` (amber), `danger` (red), `info` (blue), `default` (gray). Size: compact (font-caption). |
-| **Dialog/Modal** | `Dialog` | Max-width: 480px (sm), 640px (md), 800px (lg). Overlay: semi-transparent dark. |
-| **Toast** | `Sonner` | Position: bottom-right. Auto-dismiss: 5s (info), persistent (error). Variants: success, error, info, warning. |
-| **Tabs** | `Tabs` | Underline style for page-level tabs. Pill style for in-card filter tabs. |
-| **DataTable** | `Table` + custom | Sorting, filtering, pagination. Column visibility toggle. Bulk actions toolbar. |
-| **Skeleton** | `Skeleton` | Used for all loading states. Match layout dimensions of real content. |
-| **Avatar** | `Avatar` | Initials fallback. Size: 32px (sm), 40px (md), 64px (lg). |
-| **Breadcrumb** | `Breadcrumb` | Show on all detail pages. Pattern: Module > List > Detail. |
+| Component        | shadcn/ui Base   | Customization                                                                                                                                                           |
+| ---------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Button**       | `Button`         | Variants: `default` (primary navy), `secondary`, `destructive`, `outline`, `ghost`, `link`. Size: `sm`, `default`, `lg`. All buttons min-height 40px for touch targets. |
+| **Input**        | `Input`          | Height: 40px. Border: `--border`. Focus: 2px ring `--ring`. Error state: red border + helper text below.                                                                |
+| **Select**       | `Select`         | Same height as Input. Chevron icon right-aligned.                                                                                                                       |
+| **Table**        | `Table`          | Striped rows (alternate `--secondary` background). Sticky header. Hover row highlight. Tabular nums for monetary columns.                                               |
+| **Card**         | `Card`           | Padding: `space-6`. Border: `--border`. Shadow: `--shadow-sm`. Hover: `--shadow-md` (when clickable).                                                                   |
+| **Badge**        | `Badge`          | Status variants: `success` (green), `warning` (amber), `danger` (red), `info` (blue), `default` (gray). Size: compact (font-caption).                                   |
+| **Dialog/Modal** | `Dialog`         | Max-width: 480px (sm), 640px (md), 800px (lg). Overlay: semi-transparent dark.                                                                                          |
+| **Toast**        | `Sonner`         | Position: bottom-right. Auto-dismiss: 5s (info), persistent (error). Variants: success, error, info, warning.                                                           |
+| **Tabs**         | `Tabs`           | Underline style for page-level tabs. Pill style for in-card filter tabs.                                                                                                |
+| **DataTable**    | `Table` + custom | Sorting, filtering, pagination. Column visibility toggle. Bulk actions toolbar.                                                                                         |
+| **Skeleton**     | `Skeleton`       | Used for all loading states. Match layout dimensions of real content.                                                                                                   |
+| **Avatar**       | `Avatar`         | Initials fallback. Size: 32px (sm), 40px (md), 64px (lg).                                                                                                               |
+| **Breadcrumb**   | `Breadcrumb`     | Show on all detail pages. Pattern: Module > List > Detail.                                                                                                              |
 
 ### 2.2 Custom Composite Components
 
 These are project-specific components built from shadcn/ui primitives:
 
-| Component | Description |
-|---|---|
-| **KPICard** | Card with: icon (left), metric label (muted), large number (heading-2 + tabular-nums), optional trend indicator (↑↓ with color). |
-| **StatusBadge** | Badge that maps entity status enums to colors: PAID→green, PENDING→amber, OVERDUE→red, PARTIAL→amber, OPEN→blue, etc. |
-| **CurrencyDisplay** | Formatted monetary display: `€ 1.234,56` (Portuguese locale). Uses mono font + tabular-nums. Right-aligned in tables. |
-| **EmptyState** | Centered illustration/icon + heading + description + optional CTA button. Used when lists/tables have no data. |
-| **PageHeader** | Page title (h1) + optional description + right-aligned action buttons. Consistent across all pages. |
-| **FilterBar** | Horizontal bar with filter dropdowns, search input, and reset button. Consistent across all listing pages. |
-| **ConfirmDialog** | Modal for destructive actions: icon + warning text + cancel/confirm buttons. Confirm button is `destructive` variant. |
+| Component           | Description                                                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **KPICard**         | Card with: icon (left), metric label (muted), large number (heading-2 + tabular-nums), optional trend indicator (↑↓ with color). |
+| **StatusBadge**     | Badge that maps entity status enums to colors: PAID→green, PENDING→amber, OVERDUE→red, PARTIAL→amber, OPEN→blue, etc.            |
+| **CurrencyDisplay** | Formatted monetary display: `€ 1.234,56` (Portuguese locale). Uses mono font + tabular-nums. Right-aligned in tables.            |
+| **EmptyState**      | Centered illustration/icon + heading + description + optional CTA button. Used when lists/tables have no data.                   |
+| **PageHeader**      | Page title (h1) + optional description + right-aligned action buttons. Consistent across all pages.                              |
+| **FilterBar**       | Horizontal bar with filter dropdowns, search input, and reset button. Consistent across all listing pages.                       |
+| **ConfirmDialog**   | Modal for destructive actions: icon + warning text + cancel/confirm buttons. Confirm button is `destructive` variant.            |
 
 ---
 
@@ -177,6 +177,7 @@ The admin layout uses a **sidebar + main content** pattern, which is the standar
 ```
 
 **Sidebar behavior:**
+
 - **Desktop (≥1024px):** Sidebar always visible, 256px wide. Main content takes remaining width.
 - **Tablet (768–1023px):** Sidebar collapsed to icon-only mode (64px wide). Hover/click expands overlay. Main content fills remaining width.
 - **Mobile (<768px):** Sidebar hidden. Hamburger menu (☰) in TopBar opens sidebar as full-height overlay with backdrop. Closes on navigation or backdrop click.
@@ -206,6 +207,7 @@ Settings                      (icon: Settings, bottom-pinned)
 **Active state:** Primary navy background (`--primary`) with white text. Left 3px accent border. Nested items indent 16px.
 
 **TopBar (56px height):**
+
 - Left: Hamburger (mobile/tablet) or App logo/name
 - Right: Language toggle (PT/EN flag icons), Notification bell (with unread count badge), User avatar dropdown (Profile, Logout)
 
@@ -237,10 +239,12 @@ The owner portal uses a **simpler top-nav + content** pattern, because owners ha
 ```
 
 **Navigation behavior:**
+
 - **Desktop (≥768px):** Horizontal nav links in TopBar.
 - **Mobile (<768px):** Hamburger menu opens dropdown with nav links.
 
 **Portal nav items:**
+
 ```
 Dashboard       (icon: Home)       — Personal financial summary
 Payments        (icon: CreditCard) — Payment history + receipts
@@ -287,13 +291,13 @@ Authentication uses a **centered card** layout — clean and focused.
 
 ## 4. Responsive Breakpoints
 
-| Breakpoint | Name | Behavior |
-|---|---|---|
-| `< 640px` | `sm` (mobile) | Single column. Stacked cards. Full-width inputs. Bottom sheet modals. |
-| `640–767px` | `md` (large mobile) | Slightly wider cards. Still single column for data tables (horizontal scroll). |
-| `768–1023px` | `lg` (tablet) | Two-column grids for dashboard cards. Collapsed sidebar (admin). |
-| `1024–1279px` | `xl` (desktop) | Full sidebar visible (admin). Three-column dashboard grids. |
-| `≥ 1280px` | `2xl` (wide desktop) | Max-width container (1280px). Comfortable data table widths. |
+| Breakpoint    | Name                 | Behavior                                                                       |
+| ------------- | -------------------- | ------------------------------------------------------------------------------ |
+| `< 640px`     | `sm` (mobile)        | Single column. Stacked cards. Full-width inputs. Bottom sheet modals.          |
+| `640–767px`   | `md` (large mobile)  | Slightly wider cards. Still single column for data tables (horizontal scroll). |
+| `768–1023px`  | `lg` (tablet)        | Two-column grids for dashboard cards. Collapsed sidebar (admin).               |
+| `1024–1279px` | `xl` (desktop)       | Full sidebar visible (admin). Three-column dashboard grids.                    |
+| `≥ 1280px`    | `2xl` (wide desktop) | Max-width container (1280px). Comfortable data table widths.                   |
 
 **Mobile-first approach:** All layouts are designed mobile-first and expand at breakpoints. Tables on mobile use horizontal scroll with sticky first column (identifier/name).
 
@@ -311,7 +315,7 @@ Authentication uses a **centered card** layout — clean and focused.
 
 - **Inline validation:** Validate on blur for individual fields, on submit for the full form.
 - **Error display:** Red border on field + error message below the field (not just at the top of the form).
-- **Required fields:** Asterisk (*) after label. All optional fields marked "(optional)".
+- **Required fields:** Asterisk (\*) after label. All optional fields marked "(optional)".
 - **Submit button:** Right-aligned in form footer. Disabled while submitting (with spinner). Re-enabled on error.
 - **Cancel:** Left of submit. Returns to previous page. If form has unsaved changes, show confirmation dialog.
 
@@ -366,6 +370,12 @@ Authentication uses a **centered card** layout — clean and focused.
 - **Currency:** Always `€` prefix with space: `€ 150,00`.
 - **RTL:** Not required for PT/EN, but layout should not hard-code LTR assumptions.
 
+### 7.1 Locale-aware internal navigation
+
+All internal navigation inside `app/[locale]/` must go through `Link`, `useRouter`, and `redirect` exported from `src/navigation.ts` (next-intl's `createNavigation`), using **locale-free hrefs** (e.g. `href="/financial/budgets"`, not ``href={`/${locale}/financial/budgets`}``). These wrappers read the active locale from routing context and prefix it automatically — a plain `next/link`/`next/navigation` call with a hand-built `/${locale}/...` href is the one recurring way this app ships a navigation link with no locale prefix (the bug class #258 fixed). This is a convention, not a new visual pattern — no layout, spacing, or styling changes; links continue to render and behave exactly as before.
+
+Out of scope: hrefs passed to `revalidatePath`, and absolute URLs built for emails or magic links (e.g. in `services/email.service.ts`, auth templates). Those must keep the locale segment explicit and are not part of this convention — do not route them through `src/navigation.ts`.
+
 ---
 
 ## 8. Dark Mode
@@ -378,10 +388,10 @@ The design tokens are structured to support dark mode in the future (HSL values 
 
 ## Open Questions
 
-1. **Logo/Branding:** Does a CondoGest logo exist, or should we use text-only branding for V1? → *Recommendation: Text-only with the building icon (Building2 from Lucide) for V1. Logo can be added later.*
-2. **Notification system:** Real-time notifications (WebSocket) or poll-based? → *[Tech question for Senior Dev — affects notification bell behavior]*
-3. **Sidebar collapse memory:** Should collapsed/expanded sidebar state persist across sessions (localStorage)? → *Recommendation: Yes, store in localStorage.*
-4. **Owner portal — condominium name display:** Should the condo name/address appear in the portal header, or just "CondoGest"? → *Recommendation: Show condominium name — builds trust and context.*
+1. **Logo/Branding:** Does a CondoGest logo exist, or should we use text-only branding for V1? → _Recommendation: Text-only with the building icon (Building2 from Lucide) for V1. Logo can be added later._
+2. **Notification system:** Real-time notifications (WebSocket) or poll-based? → _[Tech question for Senior Dev — affects notification bell behavior]_
+3. **Sidebar collapse memory:** Should collapsed/expanded sidebar state persist across sessions (localStorage)? → _Recommendation: Yes, store in localStorage._
+4. **Owner portal — condominium name display:** Should the condo name/address appear in the portal header, or just "CondoGest"? → _Recommendation: Show condominium name — builds trust and context._
 
 ---
 

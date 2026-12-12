@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { useTranslations, useLocale } from "next-intl";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useRouter } from "@/src/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -104,7 +105,6 @@ export function OwnersClient({
 }: OwnersClientProps) {
   const t = useTranslations("owners");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
 
@@ -159,7 +159,7 @@ export function OwnersClient({
       if (value) newParams.set("search", value);
       else newParams.delete("search");
       newParams.set("page", "1");
-      router.push(`/${locale}/owners?${newParams.toString()}`);
+      router.push(`/owners?${newParams.toString()}`);
     }, 350);
   };
 
@@ -168,12 +168,12 @@ export function OwnersClient({
     if (value && value !== "all") newParams.set(filterId, value);
     else newParams.delete(filterId);
     newParams.set("page", "1");
-    router.push(`/${locale}/owners?${newParams.toString()}`);
+    router.push(`/owners?${newParams.toString()}`);
   };
 
   const handleReset = () => {
     setSearchInput("");
-    router.push(`/${locale}/owners`);
+    router.push("/owners");
   };
 
   // --- Edit dialog ---
@@ -474,7 +474,7 @@ export function OwnersClient({
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
                     newParams.set("page", String(data.page - 1));
-                    router.push(`/${locale}/owners?${newParams.toString()}`);
+                    router.push(`/owners?${newParams.toString()}`);
                   }}
                 >
                   {tCommon("pagination.previous")}
@@ -486,7 +486,7 @@ export function OwnersClient({
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
                     newParams.set("page", String(data.page + 1));
-                    router.push(`/${locale}/owners?${newParams.toString()}`);
+                    router.push(`/owners?${newParams.toString()}`);
                   }}
                 >
                   {tCommon("pagination.next")}
