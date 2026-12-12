@@ -15,9 +15,11 @@
  *   404 if the payment does not exist
  */
 
+import { getTranslations } from 'next-intl/server';
 import { getServerSession } from '@/lib/auth/session';
 import { prisma } from '@/lib/prisma';
 import { getPaymentById } from '@/services/payment.service';
+import { describeCharge } from '@/lib/charge-description';
 import { ReceiptPDF, type ReceiptPDFProps } from '@/components/pdf/receipt-template';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { renderToStream } = require('@react-pdf/renderer') as {
@@ -148,22 +150,30 @@ export async function GET(
   // 5. Fetch ALL payments sharing this receipt number to build complete line items.
   // A single receipt (REC-YYYY-NNNN) covers multiple Payment records when multiple
   // charges were allocated in one transaction (see architecture in #48).
+  // `charge.parentCharge.quota` lets quota-less charges (penalty/adjustment)
+  // fall back to a meaningful description (see lib/charge-description.ts, #263).
   const allPaymentsForReceipt = await prisma.payment.findMany({
     where: {
       receiptNumber: payment.receiptNumber,
       condominiumId: payment.condominiumId,
     },
     include: {
-      charge: { include: { quota: true } },
+      charge: { include: { quota: true, parentCharge: { include: { quota: { select: { description: true } } } } } },
     },
     orderBy: { createdAt: 'asc' },
   });
+
+  // This route isn't covered by the next-intl middleware (API paths are
+  // excluded — see middleware.ts), so there's no request-scoped locale to
+  // read; the rest of this PDF is already Portuguese-first (bilingual labels,
+  // pt-PT date formatting), so default to 'pt' here too.
+  const tCharge = await getTranslations({ locale: 'pt', namespace: 'payments.charge' });
 
   const charges: ReceiptPDFProps['charges'] = allPaymentsForReceipt.map((p) => {
     const q = p.charge?.quota;
     const period = q?.periodStart ? formatPeriod(new Date(q.periodStart)) : '';
     return {
-      description: q?.description ?? 'Quota',
+      description: describeCharge(p.charge, tCharge),
       period,
       amount: formatAmount(p.amount),
     };

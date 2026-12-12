@@ -1099,6 +1099,12 @@
       "CHECK": "Cheque",
       "OTHER": "Outro"
     },
+    "charge": {
+      "penaltyOn": "Penalidade sobre {quota}",
+      "penalty": "Penalidade",
+      "adjustment": "Ajuste",
+      "other": "Encargo"
+    },
     "detail": {
       "breadcrumb": {
         "financial": "Financeiro",

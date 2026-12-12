@@ -27,10 +27,14 @@ export default async function PaymentDetailPage({ params }: PaymentDetailPagePro
     notFound();
   }
 
-  // Get all payments with the same receipt number to show all charges covered
+  // Get all payments with the same receipt number to show all charges covered.
+  // `charge.parentCharge.quota` lets quota-less charges fall back to a
+  // meaningful description (see lib/charge-description.ts, issue #263).
   const allPaymentsForReceipt = await prisma.payment.findMany({
     where: { receiptNumber: payment.receiptNumber, condominiumId },
-    include: { charge: { include: { quota: true } } },
+    include: {
+      charge: { include: { quota: true, parentCharge: { include: { quota: { select: { description: true } } } } } },
+    },
     orderBy: { createdAt: 'asc' },
   });
 

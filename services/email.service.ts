@@ -1,8 +1,10 @@
 import React from 'react';
 import { Resend } from 'resend';
+import { getTranslations } from 'next-intl/server';
 import type { PrismaClient, AuditAction } from '@prisma/client';
 import { renderReceiptToBuffer } from '@/components/pdf/receipt-template';
 import { ReceiptEmail } from '@/components/emails/receipt-email';
+import { describeCharge } from '@/lib/charge-description';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -76,12 +78,16 @@ export async function sendReceiptEmail(
     }
 
     // 3. Fetch all payments sharing this receipt number (multi-charge support)
+    // `charge.parentCharge.quota` lets quota-less charges (penalty/adjustment)
+    // fall back to a meaningful description (see lib/charge-description.ts, #263).
     const allPaymentsForReceipt = await prisma.payment.findMany({
       where: {
         receiptNumber: payment.receiptNumber,
         condominiumId: payment.condominiumId,
       },
-      include: { charge: { include: { quota: true } } },
+      include: {
+        charge: { include: { quota: true, parentCharge: { include: { quota: { select: { description: true } } } } } },
+      },
       orderBy: { createdAt: 'asc' },
     });
 
@@ -90,8 +96,9 @@ export async function sendReceiptEmail(
     const condominiumAddress = payment.unit.condominium?.address || '';
     const condominiumNif = payment.unit.condominium?.nif || undefined;
 
+    const tCharge = await getTranslations({ locale, namespace: 'payments.charge' });
     const receiptCharges = allPaymentsForReceipt.map((p) => ({
-      description: p.charge.quota?.description ?? 'Payment',
+      description: describeCharge(p.charge, tCharge),
       period: '',
       amount: `€ ${Number(p.amount).toFixed(2).replace('.', ',')}`,
     }));

@@ -2,9 +2,11 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/auth/session";
 import type { Prisma } from "@prisma/client";
+import { describeCharge } from "@/lib/charge-description";
 import {
   registerPayment,
   getPayments,
@@ -460,6 +462,7 @@ export interface ChargeForForm {
 type ChargeForFormQueryResult = Prisma.ChargeGetPayload<{
   include: {
     quota: { select: { description: true } };
+    parentCharge: { include: { quota: { select: { description: true } } } };
   };
 }>;
 
@@ -484,17 +487,20 @@ export async function getOutstandingChargesForFormAction(
       },
       include: {
         quota: { select: { description: true } },
+        parentCharge: { include: { quota: { select: { description: true } } } },
       },
       orderBy: { dueDate: "asc" },
     });
 
+    const t = await getTranslations("payments.charge");
+
     const result: ChargeForForm[] = charges.map(
       (c: ChargeForFormQueryResult) => ({
         id: c.id,
-        // `quota` is nullable on Charge (penalty/adjustment charges), but the
-        // outstanding-charges form only ever deals with BUDGET charges, which
-        // always have one — preserves the pre-existing assumption.
-        description: c.quota!.description,
+        // `quota` is nullable on Charge — penalty/adjustment charges may not
+        // belong to one (see prisma/schema.prisma). `describeCharge` falls
+        // back to a kind-based generic label in that case. See issue #263.
+        description: describeCharge(c, t),
         amount: Number(c.amount),
         paidAmount: Number(c.paidAmount),
         status: c.status as "PENDING" | "PARTIAL" | "OVERDUE",
