@@ -65,7 +65,12 @@ export type PaymentWithDetails = Prisma.PaymentGetPayload<{
  */
 export type PaymentWithCharge = Prisma.PaymentGetPayload<{
   include: {
-    charge: { include: { quota: true; parentCharge: { include: { quota: { select: { description: true } } } } } };
+    charge: {
+      include: {
+        quota: true;
+        parentCharge: { include: { quota: { select: { description: true } } } };
+      };
+    };
   };
 }>;
 

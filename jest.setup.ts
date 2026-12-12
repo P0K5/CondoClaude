@@ -46,8 +46,8 @@ jest.mock("@/lib/auth/session", () => ({
 // mock (from `next-intl`), never this one — a plain key echo is enough.
 jest.mock("next-intl/server", () => ({
   getTranslations: jest.fn(
-    async (arg?: string | { namespace?: string }) =>
-      (key: string) => (typeof arg === "string" ? `${arg}.${key}` : key),
+    async (arg?: string | { namespace?: string }) => (key: string) =>
+      typeof arg === "string" ? `${arg}.${key}` : key,
   ),
   getLocale: jest.fn(async () => "pt"),
   setRequestLocale: jest.fn(),

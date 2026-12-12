@@ -15,38 +15,43 @@
  *   404 if the payment does not exist
  */
 
-import { getTranslations } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { prisma } from '@/lib/prisma';
-import { getPaymentById } from '@/services/payment.service';
-import { describeCharge } from '@/lib/charge-description';
-import { ReceiptPDF, type ReceiptPDFProps } from '@/components/pdf/receipt-template';
+import { getTranslations } from "next-intl/server";
+import { getServerSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/prisma";
+import { getPaymentById } from "@/services/payment.service";
+import { describeCharge } from "@/lib/charge-description";
+import {
+  ReceiptPDF,
+  type ReceiptPDFProps,
+} from "@/components/pdf/receipt-template";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { renderToStream } = require('@react-pdf/renderer') as {
+const { renderToStream } = require("@react-pdf/renderer") as {
   renderToStream: (doc: unknown) => Promise<NodeJS.ReadableStream>;
 };
-import React from 'react';
+import React from "react";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 const METHOD_LABELS: Record<string, string> = {
-  TRANSFER: 'Transferência Bancária / Bank Transfer',
-  MBWAY: 'MB WAY',
-  CASH: 'Numerário / Cash',
-  CHECK: 'Cheque / Check',
-  OTHER: 'Outro / Other',
+  TRANSFER: "Transferência Bancária / Bank Transfer",
+  MBWAY: "MB WAY",
+  CASH: "Numerário / Cash",
+  CHECK: "Cheque / Check",
+  OTHER: "Outro / Other",
 };
 
 /**
  * Format a monetary amount in European (Portuguese) style.
  * e.g. 900.50 → "€ 900,50"
  */
-function formatAmount(amount: { toString(): string } | number | string): string {
-  return new Intl.NumberFormat('pt-PT', {
-    style: 'currency',
-    currency: 'EUR',
+function formatAmount(
+  amount: { toString(): string } | number | string,
+): string {
+  return new Intl.NumberFormat("pt-PT", {
+    style: "currency",
+    currency: "EUR",
   }).format(Number(amount.toString()));
 }
 
@@ -55,10 +60,10 @@ function formatAmount(amount: { toString(): string } | number | string): string 
  * e.g. new Date('2026-03-22') → "22 de março de 2026"
  */
 function formatDateLong(date: Date): string {
-  return date.toLocaleDateString('pt-PT', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
+  return date.toLocaleDateString("pt-PT", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
   });
 }
 
@@ -67,10 +72,10 @@ function formatDateLong(date: Date): string {
  * e.g. new Date('2026-03-22') → "22/03/2026"
  */
 function formatDateShort(date: Date): string {
-  return date.toLocaleDateString('pt-PT', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
+  return date.toLocaleDateString("pt-PT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
   });
 }
 
@@ -79,9 +84,9 @@ function formatDateShort(date: Date): string {
  * e.g. new Date('2026-03-01') → "Mar 2026"
  */
 function formatPeriod(date: Date): string {
-  return date.toLocaleDateString('pt-PT', {
-    month: 'short',
-    year: 'numeric',
+  return date.toLocaleDateString("pt-PT", {
+    month: "short",
+    year: "numeric",
   });
 }
 
@@ -97,9 +102,9 @@ export async function GET(
   const session = await getServerSession();
 
   if (!session?.user?.id || !session.user.role) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
@@ -111,26 +116,26 @@ export async function GET(
   const payment = await getPaymentById(prisma, id);
 
   if (!payment) {
-    return new Response(JSON.stringify({ error: 'Receipt not found' }), {
+    return new Response(JSON.stringify({ error: "Receipt not found" }), {
       status: 404,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
   // 3. Authorisation — OWNER may only access their own unit's receipts
-  if (callerRole === 'OWNER') {
+  if (callerRole === "OWNER") {
     const ownerId = payment.unit?.currentOwner?.id;
     if (ownerId !== callerId) {
-      return new Response(JSON.stringify({ error: 'Forbidden' }), {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       });
     }
-  } else if (callerRole !== 'ADMIN') {
+  } else if (callerRole !== "ADMIN") {
     // TENANT, VIEWER, etc. are not permitted
-    return new Response(JSON.stringify({ error: 'Forbidden' }), {
+    return new Response(JSON.stringify({ error: "Forbidden" }), {
       status: 403,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
@@ -141,9 +146,9 @@ export async function GET(
   });
 
   if (!condominium) {
-    return new Response(JSON.stringify({ error: 'Condominium not found' }), {
+    return new Response(JSON.stringify({ error: "Condominium not found" }), {
       status: 404,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
@@ -158,20 +163,30 @@ export async function GET(
       condominiumId: payment.condominiumId,
     },
     include: {
-      charge: { include: { quota: true, parentCharge: { include: { quota: { select: { description: true } } } } } },
+      charge: {
+        include: {
+          quota: true,
+          parentCharge: {
+            include: { quota: { select: { description: true } } },
+          },
+        },
+      },
     },
-    orderBy: { createdAt: 'asc' },
+    orderBy: { createdAt: "asc" },
   });
 
   // This route isn't covered by the next-intl middleware (API paths are
   // excluded — see middleware.ts), so there's no request-scoped locale to
   // read; the rest of this PDF is already Portuguese-first (bilingual labels,
   // pt-PT date formatting), so default to 'pt' here too.
-  const tCharge = await getTranslations({ locale: 'pt', namespace: 'payments.charge' });
+  const tCharge = await getTranslations({
+    locale: "pt",
+    namespace: "payments.charge",
+  });
 
-  const charges: ReceiptPDFProps['charges'] = allPaymentsForReceipt.map((p) => {
+  const charges: ReceiptPDFProps["charges"] = allPaymentsForReceipt.map((p) => {
     const q = p.charge?.quota;
-    const period = q?.periodStart ? formatPeriod(new Date(q.periodStart)) : '';
+    const period = q?.periodStart ? formatPeriod(new Date(q.periodStart)) : "";
     return {
       description: describeCharge(p.charge, tCharge),
       period,
@@ -191,14 +206,14 @@ export async function GET(
     condominiumName: condominium.name,
     condominiumAddress: condominium.address,
     condominiumNif: condominium.nif ?? undefined,
-    unitIdentifier: payment.unit?.identifier ?? '',
-    ownerName: owner?.name ?? '',
+    unitIdentifier: payment.unit?.identifier ?? "",
+    ownerName: owner?.name ?? "",
     ownerNif: owner?.nif ?? undefined,
     charges,
     totalAmount: formatAmount(receiptTotal),
     paymentMethod: METHOD_LABELS[payment.method] ?? payment.method,
     paymentDate: formatDateLong(new Date(payment.paymentDate)),
-    registeredBy: payment.registeredBy?.name ?? '',
+    registeredBy: payment.registeredBy?.name ?? "",
     emissionDate: formatDateShort(new Date()),
   };
 
@@ -209,8 +224,8 @@ export async function GET(
   return new Response(stream as unknown as ReadableStream, {
     status: 200,
     headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${payment.receiptNumber}.pdf"`,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="${payment.receiptNumber}.pdf"`,
     },
   });
 }

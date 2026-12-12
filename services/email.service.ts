@@ -1,10 +1,10 @@
-import React from 'react';
-import { Resend } from 'resend';
-import { getTranslations } from 'next-intl/server';
-import type { PrismaClient, AuditAction } from '@prisma/client';
-import { renderReceiptToBuffer } from '@/components/pdf/receipt-template';
-import { ReceiptEmail } from '@/components/emails/receipt-email';
-import { describeCharge } from '@/lib/charge-description';
+import React from "react";
+import { Resend } from "resend";
+import { getTranslations } from "next-intl/server";
+import type { PrismaClient, AuditAction } from "@prisma/client";
+import { renderReceiptToBuffer } from "@/components/pdf/receipt-template";
+import { ReceiptEmail } from "@/components/emails/receipt-email";
+import { describeCharge } from "@/lib/charge-description";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -30,7 +30,7 @@ export interface SendReceiptEmailResult {
 export async function sendReceiptEmail(
   prisma: PrismaClient,
   paymentId: string,
-  locale: 'pt' | 'en' = 'pt',
+  locale: "pt" | "en" = "pt",
 ): Promise<SendReceiptEmailResult> {
   try {
     // 1. Fetch payment with all required relations
@@ -62,19 +62,19 @@ export async function sendReceiptEmail(
       // Log warning to AuditLog
       await prisma.auditLog.create({
         data: {
-          action: 'RECEIPT_EMAIL_FAILED' as AuditAction,
-          entityType: 'Payment',
+          action: "RECEIPT_EMAIL_FAILED" as AuditAction,
+          entityType: "Payment",
           entityId: payment.receiptNumber,
           userId: payment.registeredById,
           condominiumId: payment.condominiumId,
           details: {
-            reason: 'No email found for unit owner',
+            reason: "No email found for unit owner",
             paymentId: payment.id,
             receiptNumber: payment.receiptNumber,
           },
         },
       });
-      return { success: false, error: 'No email found for unit owner' };
+      return { success: false, error: "No email found for unit owner" };
     }
 
     // 3. Fetch all payments sharing this receipt number (multi-charge support)
@@ -86,23 +86,36 @@ export async function sendReceiptEmail(
         condominiumId: payment.condominiumId,
       },
       include: {
-        charge: { include: { quota: true, parentCharge: { include: { quota: { select: { description: true } } } } } },
+        charge: {
+          include: {
+            quota: true,
+            parentCharge: {
+              include: { quota: { select: { description: true } } },
+            },
+          },
+        },
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: "asc" },
     });
 
     // 4. Generate PDF buffer
-    const condominiumName = payment.unit.condominium?.name || 'Condominium';
-    const condominiumAddress = payment.unit.condominium?.address || '';
+    const condominiumName = payment.unit.condominium?.name || "Condominium";
+    const condominiumAddress = payment.unit.condominium?.address || "";
     const condominiumNif = payment.unit.condominium?.nif || undefined;
 
-    const tCharge = await getTranslations({ locale, namespace: 'payments.charge' });
+    const tCharge = await getTranslations({
+      locale,
+      namespace: "payments.charge",
+    });
     const receiptCharges = allPaymentsForReceipt.map((p) => ({
       description: describeCharge(p.charge, tCharge),
-      period: '',
-      amount: `€ ${Number(p.amount).toFixed(2).replace('.', ',')}`,
+      period: "",
+      amount: `€ ${Number(p.amount).toFixed(2).replace(".", ",")}`,
     }));
-    const receiptTotal = allPaymentsForReceipt.reduce((sum, p) => sum + Number(p.amount), 0);
+    const receiptTotal = allPaymentsForReceipt.reduce(
+      (sum, p) => sum + Number(p.amount),
+      0,
+    );
 
     const pdfBuffer = await renderReceiptToBuffer({
       receiptNumber: payment.receiptNumber,
@@ -110,26 +123,26 @@ export async function sendReceiptEmail(
       condominiumAddress,
       condominiumNif,
       unitIdentifier: payment.unit.identifier,
-      ownerName: payment.unit.currentOwner?.name || 'Unit Owner',
+      ownerName: payment.unit.currentOwner?.name || "Unit Owner",
       ownerNif: payment.unit.currentOwner?.nif || undefined,
       charges: receiptCharges,
-      totalAmount: `€ ${receiptTotal.toFixed(2).replace('.', ',')}`,
+      totalAmount: `€ ${receiptTotal.toFixed(2).replace(".", ",")}`,
       paymentMethod: payment.method,
       paymentDate: formatDatePT(payment.paymentDate),
-      registeredBy: payment.registeredBy?.name || 'Admin',
+      registeredBy: payment.registeredBy?.name || "Admin",
       emissionDate: formatDateShort(new Date()),
     });
 
     // 5. Prepare email
     const resend = new Resend(process.env.RESEND_API_KEY);
     const subjectLine =
-      locale === 'pt'
+      locale === "pt"
         ? `[${condominiumName}] Recibo ${payment.receiptNumber}`
         : `[${condominiumName}] Receipt ${payment.receiptNumber}`;
 
     // 6. Send email via Resend
     const emailResult = await resend.emails.send({
-      from: 'receipts@condoclaude.com',
+      from: "receipts@condoclaude.com",
       to: [ownerEmail],
       subject: subjectLine,
       react: React.createElement(ReceiptEmail, {
@@ -165,8 +178,8 @@ export async function sendReceiptEmail(
     // 8. Write success AuditLog entry
     await prisma.auditLog.create({
       data: {
-        action: 'RECEIPT_EMAILED' as AuditAction,
-        entityType: 'Payment',
+        action: "RECEIPT_EMAILED" as AuditAction,
+        entityType: "Payment",
         entityId: payment.receiptNumber,
         userId: payment.registeredById,
         condominiumId: payment.condominiumId,
@@ -180,20 +193,25 @@ export async function sendReceiptEmail(
 
     return { success: true };
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+    const errorMessage = err instanceof Error ? err.message : "Unknown error";
 
     // Log failure to AuditLog
     try {
       const payment = await prisma.payment.findUnique({
         where: { id: paymentId },
-        select: { id: true, registeredById: true, condominiumId: true, receiptNumber: true },
+        select: {
+          id: true,
+          registeredById: true,
+          condominiumId: true,
+          receiptNumber: true,
+        },
       });
 
       if (payment) {
         await prisma.auditLog.create({
           data: {
-            action: 'RECEIPT_EMAIL_FAILED' as AuditAction,
-            entityType: 'Payment',
+            action: "RECEIPT_EMAIL_FAILED" as AuditAction,
+            entityType: "Payment",
             entityId: payment.receiptNumber,
             userId: payment.registeredById,
             condominiumId: payment.condominiumId,
@@ -224,7 +242,7 @@ export async function sendReceiptEmail(
 export async function resendReceiptEmail(
   prisma: PrismaClient,
   paymentId: string,
-  locale: 'pt' | 'en' = 'pt',
+  locale: "pt" | "en" = "pt",
 ): Promise<SendReceiptEmailResult> {
   // For resend, we use the same logic as sendReceiptEmail
   // The key difference is intentional: we ALWAYS update receiptSentAt on success
@@ -236,15 +254,15 @@ export async function resendReceiptEmail(
 // ---------------------------------------------------------------------------
 
 function formatDatePT(date: Date): string {
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
   const year = date.getFullYear();
   return `${day}/${month}/${year}`;
 }
 
 function formatDateShort(date: Date): string {
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
   const year = date.getFullYear();
   return `${day}/${month}/${year}`;
 }
