@@ -10,10 +10,13 @@ interface SignInPageProps {
   searchParams: Promise<{ callbackUrl?: string; error?: string }>;
 }
 
-export default async function SignInPage({ params, searchParams }: SignInPageProps) {
+export default async function SignInPage({
+  params,
+  searchParams,
+}: SignInPageProps) {
   const { locale } = await params;
   const searchParamsResolved = await searchParams;
-  const callbackUrl = searchParamsResolved.callbackUrl ?? `/${locale}/auth/callback`;
+  const callbackUrl = searchParamsResolved.callbackUrl ?? "/auth/callback";
   const error = searchParamsResolved.error;
 
   const t = await getTranslations("auth");

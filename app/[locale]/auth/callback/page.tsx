@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirect } from "@/src/navigation";
 import { getServerSession } from "@/lib/auth/session";
 
 interface CallbackPageProps {
@@ -15,19 +15,19 @@ export default async function AuthCallbackPage({ params }: CallbackPageProps) {
   const session = await getServerSession();
 
   if (!session) {
-    redirect(`/${locale}/auth/signin`);
+    redirect({ href: "/auth/signin", locale });
   }
 
-  const role = session.user.role;
+  const role = session!.user.role;
 
   if (role === "ADMIN") {
-    redirect(`/${locale}/admin`);
+    redirect({ href: "/admin", locale });
   }
 
   if (role === "OWNER" || role === "TENANT") {
-    redirect(`/${locale}/portal`);
+    redirect({ href: "/portal", locale });
   }
 
   // Fallback for VIEWER or unknown roles — send to sign-in
-  redirect(`/${locale}/auth/signin`);
+  redirect({ href: "/auth/signin", locale });
 }
