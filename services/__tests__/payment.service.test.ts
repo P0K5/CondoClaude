@@ -8,10 +8,10 @@
  * Each test function returns on pass, throws on failure.
  */
 
-import { Prisma } from '@prisma/client';
-import { allocatePayment, registerPayment } from '../payment.service';
-import type { PrismaClient } from '@prisma/client';
-import type { ChargeForAllocation } from '../payment.service';
+import { Prisma } from "@prisma/client";
+import { allocatePayment, registerPayment } from "../payment.service";
+import type { PrismaClient } from "@prisma/client";
+import type { ChargeForAllocation } from "../payment.service";
 
 // ---------------------------------------------------------------------------
 // Mock types
@@ -66,16 +66,18 @@ type MockReceiptSequence = {
   lastNumber: number;
 };
 
-const BASE_DATE = new Date('2026-01-01T00:00:00Z');
+const BASE_DATE = new Date("2026-01-01T00:00:00Z");
 
-function makeCharge(overrides: Partial<MockCharge> & { id: string }): MockCharge {
+function makeCharge(
+  overrides: Partial<MockCharge> & { id: string },
+): MockCharge {
   return {
-    condominiumId: 'condo-1',
-    quotaId: 'quota-1',
-    unitId: 'unit-1',
-    amount: new Prisma.Decimal('100.00'),
-    status: 'PENDING',
-    paidAmount: new Prisma.Decimal('0.00'),
+    condominiumId: "condo-1",
+    quotaId: "quota-1",
+    unitId: "unit-1",
+    amount: new Prisma.Decimal("100.00"),
+    status: "PENDING",
+    paidAmount: new Prisma.Decimal("0.00"),
     paidAt: null,
     dueDate: BASE_DATE,
     createdAt: BASE_DATE,
@@ -89,7 +91,7 @@ function toAllocation(charge: MockCharge): ChargeForAllocation {
     id: charge.id,
     amount: charge.amount,
     paidAmount: charge.paidAmount,
-    status: charge.status as ChargeForAllocation['status'],
+    status: charge.status as ChargeForAllocation["status"],
     dueDate: charge.dueDate,
   };
 }
@@ -102,7 +104,7 @@ function buildPrismaMock(
   initialCharges: MockCharge[] = [],
   initialReceiptSequences: MockReceiptSequence[] = [],
 ) {
-  let charges = [...initialCharges];
+  const charges = [...initialCharges];
   const receiptSequences = [...initialReceiptSequences];
   const payments: MockPayment[] = [];
   const auditLogs: MockAuditLog[] = [];
@@ -115,12 +117,15 @@ function buildPrismaMock(
   type InExpr = { in: string[] };
   type WhereInput = Record<string, string | InExpr | unknown>;
 
-  function matchesWhere(record: Record<string, unknown>, where: WhereInput): boolean {
+  function matchesWhere(
+    record: Record<string, unknown>,
+    where: WhereInput,
+  ): boolean {
     for (const [key, val] of Object.entries(where)) {
-      if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+      if (val !== null && typeof val === "object" && !Array.isArray(val)) {
         const ops = val as Record<string, unknown>;
-        if ('in' in ops) {
-          const arr = ops['in'] as unknown[];
+        if ("in" in ops) {
+          const arr = ops["in"] as unknown[];
           if (!arr.includes(record[key])) return false;
           continue;
         }
@@ -133,9 +138,12 @@ function buildPrismaMock(
   // Simulate raw SQL for ReceiptSequence.
   // INSERT INTO is checked FIRST because the INSERT's ON CONFLICT DO UPDATE
   // clause also contains "UPDATE", which would wrongly match the UPDATE-only branch.
-  async function queryRaw(strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]> {
-    const sql = strings.join('?');
-    if (sql.includes('INSERT INTO') && sql.includes('ReceiptSequence')) {
+  async function queryRaw(
+    strings: TemplateStringsArray,
+    ...values: unknown[]
+  ): Promise<unknown[]> {
+    const sql = strings.join("?");
+    if (sql.includes("INSERT INTO") && sql.includes("ReceiptSequence")) {
       const condominiumId = values[0] as string;
       const year = values[1] as number;
       const existing = receiptSequences.find(
@@ -147,7 +155,7 @@ function buildPrismaMock(
         return [{ lastNumber: existing.lastNumber }];
       } else {
         const newSeq: MockReceiptSequence = {
-          id: nextId('seq'),
+          id: nextId("seq"),
           condominiumId,
           year,
           lastNumber: 1,
@@ -156,7 +164,7 @@ function buildPrismaMock(
         return [{ lastNumber: 1 }];
       }
     }
-    if (sql.includes('UPDATE') && sql.includes('ReceiptSequence')) {
+    if (sql.includes("UPDATE") && sql.includes("ReceiptSequence")) {
       const condominiumId = values[0] as string;
       const year = values[1] as number;
       const existing = receiptSequences.find(
@@ -172,20 +180,28 @@ function buildPrismaMock(
   }
 
   const chargeDelegate = {
-    findMany: async ({ where = {}, orderBy: _ob }: Record<string, unknown> = {}) => {
+    findMany: async ({
+      where = {},
+      orderBy: _ob,
+    }: Record<string, unknown> = {}) => {
       return charges.filter((c) =>
-        matchesWhere(c as unknown as Record<string, unknown>, where as WhereInput),
+        matchesWhere(
+          c as unknown as Record<string, unknown>,
+          where as WhereInput,
+        ),
       );
     },
     update: async ({ where, data }: Record<string, unknown>) => {
       const w = where as Record<string, unknown>;
-      const idx = charges.findIndex((c) => c.id === w['id']);
-      if (idx === -1) throw new Error(`Charge not found: ${w['id']}`);
+      const idx = charges.findIndex((c) => c.id === w["id"]);
+      if (idx === -1) throw new Error(`Charge not found: ${w["id"]}`);
       const d = data as Record<string, unknown>;
       const updated = { ...charges[idx]! };
-      if (d['paidAmount'] !== undefined) updated.paidAmount = d['paidAmount'] as Prisma.Decimal;
-      if (d['status'] !== undefined) updated.status = d['status'] as string;
-      if (d['paidAt'] !== undefined) updated.paidAt = d['paidAt'] as Date | null;
+      if (d["paidAmount"] !== undefined)
+        updated.paidAmount = d["paidAmount"] as Prisma.Decimal;
+      if (d["status"] !== undefined) updated.status = d["status"] as string;
+      if (d["paidAt"] !== undefined)
+        updated.paidAt = d["paidAt"] as Date | null;
       updated.updatedAt = new Date();
       charges[idx] = updated;
       return updated;
@@ -196,18 +212,18 @@ function buildPrismaMock(
     create: async ({ data }: Record<string, unknown>) => {
       const d = data as Record<string, unknown>;
       const payment: MockPayment = {
-        id: nextId('payment'),
-        condominiumId: d['condominiumId'] as string,
-        chargeId: d['chargeId'] as string,
-        unitId: d['unitId'] as string,
-        amount: d['amount'] as Prisma.Decimal,
-        method: d['method'] as string,
-        reference: (d['reference'] as string | null) ?? null,
-        paymentDate: d['paymentDate'] as Date,
-        registeredById: d['registeredById'] as string,
-        receiptNumber: d['receiptNumber'] as string,
+        id: nextId("payment"),
+        condominiumId: d["condominiumId"] as string,
+        chargeId: d["chargeId"] as string,
+        unitId: d["unitId"] as string,
+        amount: d["amount"] as Prisma.Decimal,
+        method: d["method"] as string,
+        reference: (d["reference"] as string | null) ?? null,
+        paymentDate: d["paymentDate"] as Date,
+        registeredById: d["registeredById"] as string,
+        receiptNumber: d["receiptNumber"] as string,
         receiptSentAt: null,
-        notes: (d['notes'] as string | null) ?? null,
+        notes: (d["notes"] as string | null) ?? null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -220,14 +236,14 @@ function buildPrismaMock(
     create: async ({ data }: Record<string, unknown>) => {
       const d = data as Record<string, unknown>;
       const log: MockAuditLog = {
-        id: nextId('audit'),
-        action: d['action'] as string,
-        entityType: d['entityType'] as string,
-        entityId: d['entityId'] as string,
-        userId: d['userId'] as string,
+        id: nextId("audit"),
+        action: d["action"] as string,
+        entityType: d["entityType"] as string,
+        entityId: d["entityId"] as string,
+        userId: d["userId"] as string,
         timestamp: new Date(),
-        details: d['details'],
-        condominiumId: d['condominiumId'] as string,
+        details: d["details"],
+        condominiumId: d["condominiumId"] as string,
       };
       auditLogs.push(log);
       return log;
@@ -238,7 +254,7 @@ function buildPrismaMock(
     charge: chargeDelegate,
     payment: paymentDelegate,
     auditLog: auditLogDelegate,
-    $queryRaw: queryRaw as unknown as PrismaClient['$queryRaw'],
+    $queryRaw: queryRaw as unknown as PrismaClient["$queryRaw"],
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       // Use the same mock as the transaction context
       return fn(mock);
@@ -286,142 +302,231 @@ function assert(condition: boolean, message: string): asserts condition {
 // ---------------------------------------------------------------------------
 
 async function runTests() {
-  console.log('\nRunning payment.service tests...\n');
+  console.log("\nRunning payment.service tests...\n");
 
   // ── allocatePayment ──────────────────────────────────────────────────────
 
-  await test('allocatePayment: exact match — amount equals single charge', async () => {
-    const charge = toAllocation(makeCharge({ id: 'c1', amount: new Prisma.Decimal('100.00') }));
-    const { allocations, overpayment } = allocatePayment(new Prisma.Decimal('100.00'), [charge]);
+  await test("allocatePayment: exact match — amount equals single charge", async () => {
+    const charge = toAllocation(
+      makeCharge({ id: "c1", amount: new Prisma.Decimal("100.00") }),
+    );
+    const { allocations, overpayment } = allocatePayment(
+      new Prisma.Decimal("100.00"),
+      [charge],
+    );
 
-    assert(allocations.length === 1, `expected 1 allocation, got ${allocations.length}`);
-    assert(allocations[0]!.chargeId === 'c1', 'should allocate to c1');
-    assert(allocations[0]!.allocated.equals(new Prisma.Decimal('100.00')), 'should allocate full 100');
-    assert(allocations[0]!.newStatus === 'PAID', 'status should be PAID');
-    assert(overpayment.equals(new Prisma.Decimal('0')), 'overpayment should be 0');
+    assert(
+      allocations.length === 1,
+      `expected 1 allocation, got ${allocations.length}`,
+    );
+    assert(allocations[0]!.chargeId === "c1", "should allocate to c1");
+    assert(
+      allocations[0]!.allocated.equals(new Prisma.Decimal("100.00")),
+      "should allocate full 100",
+    );
+    assert(allocations[0]!.newStatus === "PAID", "status should be PAID");
+    assert(
+      overpayment.equals(new Prisma.Decimal("0")),
+      "overpayment should be 0",
+    );
   });
 
-  await test('allocatePayment: partial payment — amount less than first charge', async () => {
-    const charge = toAllocation(makeCharge({ id: 'c1', amount: new Prisma.Decimal('100.00') }));
-    const { allocations, overpayment } = allocatePayment(new Prisma.Decimal('40.00'), [charge]);
+  await test("allocatePayment: partial payment — amount less than first charge", async () => {
+    const charge = toAllocation(
+      makeCharge({ id: "c1", amount: new Prisma.Decimal("100.00") }),
+    );
+    const { allocations, overpayment } = allocatePayment(
+      new Prisma.Decimal("40.00"),
+      [charge],
+    );
 
-    assert(allocations.length === 1, `expected 1 allocation, got ${allocations.length}`);
-    assert(allocations[0]!.allocated.equals(new Prisma.Decimal('40.00')), 'should allocate 40');
-    assert(allocations[0]!.newStatus === 'PARTIAL', 'status should be PARTIAL');
-    assert(overpayment.equals(new Prisma.Decimal('0')), 'overpayment should be 0');
+    assert(
+      allocations.length === 1,
+      `expected 1 allocation, got ${allocations.length}`,
+    );
+    assert(
+      allocations[0]!.allocated.equals(new Prisma.Decimal("40.00")),
+      "should allocate 40",
+    );
+    assert(allocations[0]!.newStatus === "PARTIAL", "status should be PARTIAL");
+    assert(
+      overpayment.equals(new Prisma.Decimal("0")),
+      "overpayment should be 0",
+    );
   });
 
-  await test('allocatePayment: FIFO — covers first charge fully, second partially', async () => {
-    const c1 = toAllocation(makeCharge({
-      id: 'c1',
-      amount: new Prisma.Decimal('100.00'),
-      dueDate: new Date('2026-01-01'),
-    }));
-    const c2 = toAllocation(makeCharge({
-      id: 'c2',
-      amount: new Prisma.Decimal('100.00'),
-      dueDate: new Date('2026-02-01'),
-    }));
+  await test("allocatePayment: FIFO — covers first charge fully, second partially", async () => {
+    const c1 = toAllocation(
+      makeCharge({
+        id: "c1",
+        amount: new Prisma.Decimal("100.00"),
+        dueDate: new Date("2026-01-01"),
+      }),
+    );
+    const c2 = toAllocation(
+      makeCharge({
+        id: "c2",
+        amount: new Prisma.Decimal("100.00"),
+        dueDate: new Date("2026-02-01"),
+      }),
+    );
 
-    const { allocations, overpayment } = allocatePayment(new Prisma.Decimal('150.00'), [c1, c2]);
+    const { allocations, overpayment } = allocatePayment(
+      new Prisma.Decimal("150.00"),
+      [c1, c2],
+    );
 
-    assert(allocations.length === 2, `expected 2 allocations, got ${allocations.length}`);
-    const a1 = allocations.find((a) => a.chargeId === 'c1')!;
-    const a2 = allocations.find((a) => a.chargeId === 'c2')!;
-    assert(a1.allocated.equals(new Prisma.Decimal('100.00')), 'c1 should get 100');
-    assert(a1.newStatus === 'PAID', 'c1 should be PAID');
-    assert(a2.allocated.equals(new Prisma.Decimal('50.00')), 'c2 should get 50');
-    assert(a2.newStatus === 'PARTIAL', 'c2 should be PARTIAL');
-    assert(overpayment.equals(new Prisma.Decimal('0')), 'no overpayment');
+    assert(
+      allocations.length === 2,
+      `expected 2 allocations, got ${allocations.length}`,
+    );
+    const a1 = allocations.find((a) => a.chargeId === "c1")!;
+    const a2 = allocations.find((a) => a.chargeId === "c2")!;
+    assert(
+      a1.allocated.equals(new Prisma.Decimal("100.00")),
+      "c1 should get 100",
+    );
+    assert(a1.newStatus === "PAID", "c1 should be PAID");
+    assert(
+      a2.allocated.equals(new Prisma.Decimal("50.00")),
+      "c2 should get 50",
+    );
+    assert(a2.newStatus === "PARTIAL", "c2 should be PARTIAL");
+    assert(overpayment.equals(new Prisma.Decimal("0")), "no overpayment");
   });
 
-  await test('allocatePayment: overpayment — amount exceeds all charges', async () => {
-    const c1 = toAllocation(makeCharge({
-      id: 'c1',
-      amount: new Prisma.Decimal('50.00'),
-      dueDate: new Date('2026-01-01'),
-    }));
-    const c2 = toAllocation(makeCharge({
-      id: 'c2',
-      amount: new Prisma.Decimal('50.00'),
-      dueDate: new Date('2026-02-01'),
-    }));
+  await test("allocatePayment: overpayment — amount exceeds all charges", async () => {
+    const c1 = toAllocation(
+      makeCharge({
+        id: "c1",
+        amount: new Prisma.Decimal("50.00"),
+        dueDate: new Date("2026-01-01"),
+      }),
+    );
+    const c2 = toAllocation(
+      makeCharge({
+        id: "c2",
+        amount: new Prisma.Decimal("50.00"),
+        dueDate: new Date("2026-02-01"),
+      }),
+    );
 
-    const { allocations, overpayment } = allocatePayment(new Prisma.Decimal('200.00'), [c1, c2]);
+    const { allocations, overpayment } = allocatePayment(
+      new Prisma.Decimal("200.00"),
+      [c1, c2],
+    );
 
-    assert(allocations.length === 2, `expected 2 allocations, got ${allocations.length}`);
-    assert(overpayment.equals(new Prisma.Decimal('100.00')), `overpayment should be 100, got ${overpayment}`);
+    assert(
+      allocations.length === 2,
+      `expected 2 allocations, got ${allocations.length}`,
+    );
+    assert(
+      overpayment.equals(new Prisma.Decimal("100.00")),
+      `overpayment should be 100, got ${overpayment}`,
+    );
     for (const a of allocations) {
-      assert(a.newStatus === 'PAID', `each charge should be PAID`);
+      assert(a.newStatus === "PAID", `each charge should be PAID`);
     }
   });
 
-  await test('allocatePayment: zero amount returns empty allocations', async () => {
-    const charge = toAllocation(makeCharge({ id: 'c1' }));
-    const { allocations, overpayment } = allocatePayment(new Prisma.Decimal('0'), [charge]);
+  await test("allocatePayment: zero amount returns empty allocations", async () => {
+    const charge = toAllocation(makeCharge({ id: "c1" }));
+    const { allocations, overpayment } = allocatePayment(
+      new Prisma.Decimal("0"),
+      [charge],
+    );
 
-    assert(allocations.length === 0, 'should produce no allocations for zero amount');
-    assert(overpayment.equals(new Prisma.Decimal('0')), 'overpayment should be 0');
-  });
-
-  await test('allocatePayment: skips already-paid charges', async () => {
-    const paid = toAllocation(makeCharge({
-      id: 'c1',
-      amount: new Prisma.Decimal('100.00'),
-      paidAmount: new Prisma.Decimal('100.00'),
-      status: 'PAID',
-      dueDate: new Date('2026-01-01'),
-    }));
-    const pending = toAllocation(makeCharge({
-      id: 'c2',
-      amount: new Prisma.Decimal('100.00'),
-      dueDate: new Date('2026-02-01'),
-    }));
-
-    const { allocations } = allocatePayment(new Prisma.Decimal('50.00'), [paid, pending]);
-
-    assert(allocations.length === 1, `expected 1 allocation, got ${allocations.length}`);
-    assert(allocations[0]!.chargeId === 'c2', 'should allocate to unpaid charge');
-  });
-
-  await test('allocatePayment: partial charge gets correct FIFO ordering by dueDate', async () => {
-    // Provide charges in reverse order to test FIFO sort
-    const newer = toAllocation(makeCharge({
-      id: 'c-newer',
-      amount: new Prisma.Decimal('100.00'),
-      dueDate: new Date('2026-03-01'),
-    }));
-    const older = toAllocation(makeCharge({
-      id: 'c-older',
-      amount: new Prisma.Decimal('100.00'),
-      dueDate: new Date('2026-01-01'),
-    }));
-
-    const { allocations } = allocatePayment(new Prisma.Decimal('80.00'), [newer, older]);
-
-    assert(allocations.length === 1, `expected 1 allocation, got ${allocations.length}`);
     assert(
-      allocations[0]!.chargeId === 'c-older',
-      'FIFO should apply to oldest charge first',
+      allocations.length === 0,
+      "should produce no allocations for zero amount",
+    );
+    assert(
+      overpayment.equals(new Prisma.Decimal("0")),
+      "overpayment should be 0",
+    );
+  });
+
+  await test("allocatePayment: skips already-paid charges", async () => {
+    const paid = toAllocation(
+      makeCharge({
+        id: "c1",
+        amount: new Prisma.Decimal("100.00"),
+        paidAmount: new Prisma.Decimal("100.00"),
+        status: "PAID",
+        dueDate: new Date("2026-01-01"),
+      }),
+    );
+    const pending = toAllocation(
+      makeCharge({
+        id: "c2",
+        amount: new Prisma.Decimal("100.00"),
+        dueDate: new Date("2026-02-01"),
+      }),
+    );
+
+    const { allocations } = allocatePayment(new Prisma.Decimal("50.00"), [
+      paid,
+      pending,
+    ]);
+
+    assert(
+      allocations.length === 1,
+      `expected 1 allocation, got ${allocations.length}`,
+    );
+    assert(
+      allocations[0]!.chargeId === "c2",
+      "should allocate to unpaid charge",
+    );
+  });
+
+  await test("allocatePayment: partial charge gets correct FIFO ordering by dueDate", async () => {
+    // Provide charges in reverse order to test FIFO sort
+    const newer = toAllocation(
+      makeCharge({
+        id: "c-newer",
+        amount: new Prisma.Decimal("100.00"),
+        dueDate: new Date("2026-03-01"),
+      }),
+    );
+    const older = toAllocation(
+      makeCharge({
+        id: "c-older",
+        amount: new Prisma.Decimal("100.00"),
+        dueDate: new Date("2026-01-01"),
+      }),
+    );
+
+    const { allocations } = allocatePayment(new Prisma.Decimal("80.00"), [
+      newer,
+      older,
+    ]);
+
+    assert(
+      allocations.length === 1,
+      `expected 1 allocation, got ${allocations.length}`,
+    );
+    assert(
+      allocations[0]!.chargeId === "c-older",
+      "FIFO should apply to oldest charge first",
     );
   });
 
   // ── Receipt number format ────────────────────────────────────────────────
 
-  await test('receipt number: format is REC-YYYY-NNNN', async () => {
+  await test("receipt number: format is REC-YYYY-NNNN", async () => {
     const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1' }),
+      makeCharge({ id: "c1", condominiumId: "condo-1", unitId: "unit-1" }),
     ];
     const prisma = buildPrismaMock(charges);
 
     const result = await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 100,
-      method: 'TRANSFER',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
+      method: "TRANSFER",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
     });
 
     assert(
@@ -429,307 +534,423 @@ async function runTests() {
       `receipt number format invalid: ${result.receiptNumber}`,
     );
     assert(
-      result.receiptNumber.startsWith('REC-2026-'),
+      result.receiptNumber.startsWith("REC-2026-"),
       `receipt should include year 2026: ${result.receiptNumber}`,
     );
     assert(
-      result.receiptNumber === 'REC-2026-0001',
+      result.receiptNumber === "REC-2026-0001",
       `first receipt should be 0001, got ${result.receiptNumber}`,
     );
   });
 
-  await test('receipt number: sequential increment', async () => {
+  await test("receipt number: sequential increment", async () => {
     const chargesData = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('50.00') }),
-      makeCharge({ id: 'c2', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('50.00'), dueDate: new Date('2026-02-01') }),
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("50.00"),
+      }),
+      makeCharge({
+        id: "c2",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("50.00"),
+        dueDate: new Date("2026-02-01"),
+      }),
     ];
     const prisma = buildPrismaMock(chargesData);
 
     const result1 = await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 50,
-      method: 'TRANSFER',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
+      method: "TRANSFER",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
     });
 
     const result2 = await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 50,
-      method: 'TRANSFER',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c2'],
+      method: "TRANSFER",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c2"],
     });
 
-    assert(result1.receiptNumber === 'REC-2026-0001', `first should be 0001, got ${result1.receiptNumber}`);
-    assert(result2.receiptNumber === 'REC-2026-0002', `second should be 0002, got ${result2.receiptNumber}`);
+    assert(
+      result1.receiptNumber === "REC-2026-0001",
+      `first should be 0001, got ${result1.receiptNumber}`,
+    );
+    assert(
+      result2.receiptNumber === "REC-2026-0002",
+      `second should be 0002, got ${result2.receiptNumber}`,
+    );
   });
 
   // ── registerPayment ──────────────────────────────────────────────────────
 
-  await test('registerPayment: happy path — payment created, charge updated, audit logged', async () => {
+  await test("registerPayment: happy path — payment created, charge updated, audit logged", async () => {
     const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("100.00"),
+      }),
     ];
     const prisma = buildPrismaMock(charges);
 
     const result = await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 100,
-      method: 'TRANSFER',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
+      method: "TRANSFER",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
     });
 
-    assert(result.paymentIds.length === 1, `expected 1 payment, got ${result.paymentIds.length}`);
-    assert(result.receiptNumber.length > 0, 'receiptNumber should be set');
-    assert(result.overpaymentAmount.equals(new Prisma.Decimal('0')), 'no overpayment expected');
+    assert(
+      result.paymentIds.length === 1,
+      `expected 1 payment, got ${result.paymentIds.length}`,
+    );
+    assert(result.receiptNumber.length > 0, "receiptNumber should be set");
+    assert(
+      result.overpaymentAmount.equals(new Prisma.Decimal("0")),
+      "no overpayment expected",
+    );
 
     const storedPayments = prisma._payments();
-    assert(storedPayments.length === 1, 'should have 1 payment in store');
-    assert(storedPayments[0]!.receiptNumber === result.receiptNumber, 'payment should have correct receipt number');
+    assert(storedPayments.length === 1, "should have 1 payment in store");
+    assert(
+      storedPayments[0]!.receiptNumber === result.receiptNumber,
+      "payment should have correct receipt number",
+    );
 
     const updatedCharges = prisma._charges();
-    assert(updatedCharges[0]!.status === 'PAID', 'charge should be PAID');
-    assert(updatedCharges[0]!.paidAmount.equals(new Prisma.Decimal('100.00')), 'charge paidAmount should be 100');
+    assert(updatedCharges[0]!.status === "PAID", "charge should be PAID");
+    assert(
+      updatedCharges[0]!.paidAmount.equals(new Prisma.Decimal("100.00")),
+      "charge paidAmount should be 100",
+    );
 
     const auditLogs = prisma._auditLogs();
-    assert(auditLogs.length === 1, 'should have 1 audit log');
-    assert(auditLogs[0]!.action === 'PAYMENT_REGISTERED', 'audit action should be PAYMENT_REGISTERED');
+    assert(auditLogs.length === 1, "should have 1 audit log");
+    assert(
+      auditLogs[0]!.action === "PAYMENT_REGISTERED",
+      "audit action should be PAYMENT_REGISTERED",
+    );
   });
 
-  await test('registerPayment: partial payment — charge status becomes PARTIAL', async () => {
+  await test("registerPayment: partial payment — charge status becomes PARTIAL", async () => {
     const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('200.00') }),
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("200.00"),
+      }),
     ];
     const prisma = buildPrismaMock(charges);
 
     await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 80,
-      method: 'CASH',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
+      method: "CASH",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
     });
 
     const updatedCharges = prisma._charges();
-    assert(updatedCharges[0]!.status === 'PARTIAL', `expected PARTIAL, got ${updatedCharges[0]!.status}`);
     assert(
-      updatedCharges[0]!.paidAmount.equals(new Prisma.Decimal('80.00')),
+      updatedCharges[0]!.status === "PARTIAL",
+      `expected PARTIAL, got ${updatedCharges[0]!.status}`,
+    );
+    assert(
+      updatedCharges[0]!.paidAmount.equals(new Prisma.Decimal("80.00")),
       `expected paidAmount 80, got ${updatedCharges[0]!.paidAmount}`,
     );
   });
 
-  await test('registerPayment: overpayment — allocated only to charge amount, remainder in result', async () => {
+  await test("registerPayment: overpayment — allocated only to charge amount, remainder in result", async () => {
     const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('50.00') }),
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("50.00"),
+      }),
     ];
     const prisma = buildPrismaMock(charges);
 
     const result = await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 120,
-      method: 'TRANSFER',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
+      method: "TRANSFER",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
     });
 
-    assert(result.overpaymentAmount.equals(new Prisma.Decimal('70.00')), `expected overpayment 70, got ${result.overpaymentAmount}`);
+    assert(
+      result.overpaymentAmount.equals(new Prisma.Decimal("70.00")),
+      `expected overpayment 70, got ${result.overpaymentAmount}`,
+    );
     const updatedCharges = prisma._charges();
-    assert(updatedCharges[0]!.status === 'PAID', 'charge should be PAID');
-    assert(updatedCharges[0]!.paidAmount.equals(new Prisma.Decimal('50.00')), 'paidAmount should be capped at 50');
+    assert(updatedCharges[0]!.status === "PAID", "charge should be PAID");
+    assert(
+      updatedCharges[0]!.paidAmount.equals(new Prisma.Decimal("50.00")),
+      "paidAmount should be capped at 50",
+    );
   });
 
-  await test('registerPayment: multi-charge allocation creates one payment per charge', async () => {
+  await test("registerPayment: multi-charge allocation creates one payment per charge", async () => {
     const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00'), dueDate: new Date('2026-01-01') }),
-      makeCharge({ id: 'c2', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00'), dueDate: new Date('2026-02-01') }),
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("100.00"),
+        dueDate: new Date("2026-01-01"),
+      }),
+      makeCharge({
+        id: "c2",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("100.00"),
+        dueDate: new Date("2026-02-01"),
+      }),
     ];
     const prisma = buildPrismaMock(charges);
 
     const result = await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 200,
-      method: 'MBWAY',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1', 'c2'],
+      method: "MBWAY",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1", "c2"],
     });
 
-    assert(result.paymentIds.length === 2, `expected 2 payments, got ${result.paymentIds.length}`);
+    assert(
+      result.paymentIds.length === 2,
+      `expected 2 payments, got ${result.paymentIds.length}`,
+    );
     const storedPayments = prisma._payments();
-    assert(storedPayments.length === 2, 'should have 2 payments in store');
+    assert(storedPayments.length === 2, "should have 2 payments in store");
     // Both payments share the same receipt number
     const receiptNumbers = new Set(storedPayments.map((p) => p.receiptNumber));
-    assert(receiptNumbers.size === 1, 'all payments should share the same receipt number');
+    assert(
+      receiptNumbers.size === 1,
+      "all payments should share the same receipt number",
+    );
   });
 
-  await test('registerPayment: throws when no charges match', async () => {
+  await test("registerPayment: throws when no charges match", async () => {
     const prisma = buildPrismaMock([]);
 
     let threw = false;
     try {
       await registerPayment(prisma, {
-        condominiumId: 'condo-1',
-        unitId: 'unit-1',
+        condominiumId: "condo-1",
+        unitId: "unit-1",
         amount: 100,
-        method: 'TRANSFER',
-        paymentDate: new Date('2026-04-11'),
-        registeredById: 'user-1',
-        chargeIds: ['nonexistent'],
+        method: "TRANSFER",
+        paymentDate: new Date("2026-04-11"),
+        registeredById: "user-1",
+        chargeIds: ["nonexistent"],
       });
     } catch {
       threw = true;
     }
-    assert(threw, 'should throw when no matching charges are found');
+    assert(threw, "should throw when no matching charges are found");
   });
 
-  await test('registerPayment: isCreditPayment is false for regular payment methods', async () => {
+  await test("registerPayment: isCreditPayment is false for regular payment methods", async () => {
     const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("100.00"),
+      }),
     ];
     const prisma = buildPrismaMock(charges);
 
     const result = await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 100,
-      method: 'TRANSFER',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
-    });
-
-    assert(result.isCreditPayment === false, 'isCreditPayment should be false for TRANSFER method');
-  });
-
-  await test('registerPayment: CREDIT method — isCreditPayment is true', async () => {
-    const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
-    ];
-    const prisma = buildPrismaMock(charges);
-
-    const result = await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
-      amount: 100,
-      method: 'CREDIT',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
-    });
-
-    assert(result.isCreditPayment === true, 'isCreditPayment should be true for CREDIT method');
-  });
-
-  await test('registerPayment: CREDIT method — receipt number uses CRED- prefix', async () => {
-    const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
-    ];
-    const prisma = buildPrismaMock(charges);
-
-    const result = await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
-      amount: 100,
-      method: 'CREDIT',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
+      method: "TRANSFER",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
     });
 
     assert(
-      result.receiptNumber.startsWith('CRED-'),
+      result.isCreditPayment === false,
+      "isCreditPayment should be false for TRANSFER method",
+    );
+  });
+
+  await test("registerPayment: CREDIT method — isCreditPayment is true", async () => {
+    const charges = [
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("100.00"),
+      }),
+    ];
+    const prisma = buildPrismaMock(charges);
+
+    const result = await registerPayment(prisma, {
+      condominiumId: "condo-1",
+      unitId: "unit-1",
+      amount: 100,
+      method: "CREDIT",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
+    });
+
+    assert(
+      result.isCreditPayment === true,
+      "isCreditPayment should be true for CREDIT method",
+    );
+  });
+
+  await test("registerPayment: CREDIT method — receipt number uses CRED- prefix", async () => {
+    const charges = [
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("100.00"),
+      }),
+    ];
+    const prisma = buildPrismaMock(charges);
+
+    const result = await registerPayment(prisma, {
+      condominiumId: "condo-1",
+      unitId: "unit-1",
+      amount: 100,
+      method: "CREDIT",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
+    });
+
+    assert(
+      result.receiptNumber.startsWith("CRED-"),
       `CREDIT receipt should start with CRED-, got: ${result.receiptNumber}`,
     );
     assert(
       !/^REC-/.test(result.receiptNumber),
-      'CREDIT receipt should not use REC- prefix',
+      "CREDIT receipt should not use REC- prefix",
     );
   });
 
-  await test('registerPayment: CREDIT method — does not increment ReceiptSequence', async () => {
+  await test("registerPayment: CREDIT method — does not increment ReceiptSequence", async () => {
     const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("100.00"),
+      }),
     ];
     const prisma = buildPrismaMock(charges);
 
     await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 100,
-      method: 'CREDIT',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
+      method: "CREDIT",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
     });
 
     const sequences = prisma._receiptSequences();
-    assert(sequences.length === 0, 'CREDIT payment should not create a ReceiptSequence row');
+    assert(
+      sequences.length === 0,
+      "CREDIT payment should not create a ReceiptSequence row",
+    );
   });
 
-  await test('registerPayment: CREDIT method — audit action is CREDIT_APPLIED', async () => {
+  await test("registerPayment: CREDIT method — audit action is CREDIT_APPLIED", async () => {
     const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("100.00"),
+      }),
     ];
     const prisma = buildPrismaMock(charges);
 
     await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 100,
-      method: 'CREDIT',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
+      method: "CREDIT",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
     });
 
     const auditLogs = prisma._auditLogs();
-    assert(auditLogs.length === 1, 'should have 1 audit log');
+    assert(auditLogs.length === 1, "should have 1 audit log");
     assert(
-      auditLogs[0]!.action === 'CREDIT_APPLIED',
+      auditLogs[0]!.action === "CREDIT_APPLIED",
       `expected CREDIT_APPLIED audit action, got: ${auditLogs[0]!.action}`,
     );
   });
 
-  await test('registerPayment: CREDIT method — charge is still updated correctly', async () => {
+  await test("registerPayment: CREDIT method — charge is still updated correctly", async () => {
     const charges = [
-      makeCharge({ id: 'c1', condominiumId: 'condo-1', unitId: 'unit-1', amount: new Prisma.Decimal('100.00') }),
+      makeCharge({
+        id: "c1",
+        condominiumId: "condo-1",
+        unitId: "unit-1",
+        amount: new Prisma.Decimal("100.00"),
+      }),
     ];
     const prisma = buildPrismaMock(charges);
 
     await registerPayment(prisma, {
-      condominiumId: 'condo-1',
-      unitId: 'unit-1',
+      condominiumId: "condo-1",
+      unitId: "unit-1",
       amount: 100,
-      method: 'CREDIT',
-      paymentDate: new Date('2026-04-11'),
-      registeredById: 'user-1',
-      chargeIds: ['c1'],
+      method: "CREDIT",
+      paymentDate: new Date("2026-04-11"),
+      registeredById: "user-1",
+      chargeIds: ["c1"],
     });
 
     const updatedCharges = prisma._charges();
-    assert(updatedCharges[0]!.status === 'PAID', 'charge should be PAID after CREDIT payment');
     assert(
-      updatedCharges[0]!.paidAmount.equals(new Prisma.Decimal('100.00')),
-      'charge paidAmount should be 100 after CREDIT payment',
+      updatedCharges[0]!.status === "PAID",
+      "charge should be PAID after CREDIT payment",
+    );
+    assert(
+      updatedCharges[0]!.paidAmount.equals(new Prisma.Decimal("100.00")),
+      "charge paidAmount should be 100 after CREDIT payment",
     );
   });
 
   // ── getPayments: owner name search ──────────────────────────────────────
 
-  await test('getPayments: search filter includes owner name OR condition', async () => {
+  await test("getPayments: search filter includes owner name OR condition", async () => {
     let capturedWhere: unknown = null;
 
     const mockPrisma = {
@@ -743,72 +964,115 @@ async function runTests() {
       $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
     } as unknown as PrismaClient;
 
-    const { getPayments } = await import('../payment.service');
-    await getPayments(mockPrisma, 'condo-1', { search: 'João' });
+    const { getPayments } = await import("../payment.service");
+    await getPayments(mockPrisma, "condo-1", { search: "João" });
 
-    assert(capturedWhere !== null, 'where clause should be captured');
+    assert(capturedWhere !== null, "where clause should be captured");
     const w = capturedWhere as Record<string, unknown>;
-    const or = w['OR'] as Array<Record<string, unknown>>;
-    assert(Array.isArray(or), 'OR array should exist when search is provided');
-    assert(or.length === 4, `OR array should have 4 conditions, got ${or.length}`);
+    const or = w["OR"] as Array<Record<string, unknown>>;
+    assert(Array.isArray(or), "OR array should exist when search is provided");
+    assert(
+      or.length === 4,
+      `OR array should have 4 conditions, got ${or.length}`,
+    );
 
     const hasOwnerNameFilter = or.some((condition) => {
-      const unit = condition['unit'] as Record<string, unknown> | undefined;
-      const owner = unit?.['currentOwner'] as Record<string, unknown> | undefined;
-      const name = owner?.['name'] as Record<string, unknown> | undefined;
-      return name?.['contains'] === 'João';
+      const unit = condition["unit"] as Record<string, unknown> | undefined;
+      const owner = unit?.["currentOwner"] as
+        | Record<string, unknown>
+        | undefined;
+      const name = owner?.["name"] as Record<string, unknown> | undefined;
+      return name?.["contains"] === "João";
     });
-    assert(hasOwnerNameFilter, 'OR array should include owner name search condition');
+    assert(
+      hasOwnerNameFilter,
+      "OR array should include owner name search condition",
+    );
   });
 
   // ── allocatePayment: kind-agnostic allocation ────────────────────────────
 
-  await test('allocatePayment: kind-agnostic — allocates PENALTY and ADJUSTMENT charges same as BUDGET', async () => {
+  await test("allocatePayment: kind-agnostic — allocates PENALTY and ADJUSTMENT charges same as BUDGET", async () => {
     // ChargeForAllocation has no kind field — allocatePayment is purely amount/status/dueDate-based
-    const penalty = toAllocation(makeCharge({
-      id: 'penalty-1',
-      amount: new Prisma.Decimal('20.00'),
-      dueDate: new Date('2026-01-01'),
-    }));
-    const adjustment = toAllocation(makeCharge({
-      id: 'adjustment-1',
-      amount: new Prisma.Decimal('50.00'),
-      dueDate: new Date('2026-02-01'),
-    }));
+    const penalty = toAllocation(
+      makeCharge({
+        id: "penalty-1",
+        amount: new Prisma.Decimal("20.00"),
+        dueDate: new Date("2026-01-01"),
+      }),
+    );
+    const adjustment = toAllocation(
+      makeCharge({
+        id: "adjustment-1",
+        amount: new Prisma.Decimal("50.00"),
+        dueDate: new Date("2026-02-01"),
+      }),
+    );
 
-    const { allocations, overpayment } = allocatePayment(new Prisma.Decimal('70.00'), [penalty, adjustment]);
+    const { allocations, overpayment } = allocatePayment(
+      new Prisma.Decimal("70.00"),
+      [penalty, adjustment],
+    );
 
-    assert(allocations.length === 2, `expected 2 allocations, got ${allocations.length}`);
-    const penaltyAlloc = allocations.find((a) => a.chargeId === 'penalty-1')!;
-    const adjustAlloc = allocations.find((a) => a.chargeId === 'adjustment-1')!;
-    assert(penaltyAlloc.allocated.equals(new Prisma.Decimal('20.00')), 'PENALTY charge should get full 20');
-    assert(penaltyAlloc.newStatus === 'PAID', 'PENALTY charge should be PAID');
-    assert(adjustAlloc.allocated.equals(new Prisma.Decimal('50.00')), 'ADJUSTMENT charge should get full 50');
-    assert(adjustAlloc.newStatus === 'PAID', 'ADJUSTMENT charge should be PAID');
-    assert(overpayment.equals(new Prisma.Decimal('0')), 'no overpayment expected');
+    assert(
+      allocations.length === 2,
+      `expected 2 allocations, got ${allocations.length}`,
+    );
+    const penaltyAlloc = allocations.find((a) => a.chargeId === "penalty-1")!;
+    const adjustAlloc = allocations.find((a) => a.chargeId === "adjustment-1")!;
+    assert(
+      penaltyAlloc.allocated.equals(new Prisma.Decimal("20.00")),
+      "PENALTY charge should get full 20",
+    );
+    assert(penaltyAlloc.newStatus === "PAID", "PENALTY charge should be PAID");
+    assert(
+      adjustAlloc.allocated.equals(new Prisma.Decimal("50.00")),
+      "ADJUSTMENT charge should get full 50",
+    );
+    assert(
+      adjustAlloc.newStatus === "PAID",
+      "ADJUSTMENT charge should be PAID",
+    );
+    assert(
+      overpayment.equals(new Prisma.Decimal("0")),
+      "no overpayment expected",
+    );
   });
 
-  await test('allocatePayment: PENALTY charge FIFO ordering by dueDate', async () => {
-    const budget = toAllocation(makeCharge({
-      id: 'budget-1',
-      amount: new Prisma.Decimal('100.00'),
-      dueDate: new Date('2026-02-01'),
-    }));
-    const penalty = toAllocation(makeCharge({
-      id: 'penalty-1',
-      amount: new Prisma.Decimal('10.00'),
-      dueDate: new Date('2026-01-01'), // older due date → gets paid first
-    }));
+  await test("allocatePayment: PENALTY charge FIFO ordering by dueDate", async () => {
+    const budget = toAllocation(
+      makeCharge({
+        id: "budget-1",
+        amount: new Prisma.Decimal("100.00"),
+        dueDate: new Date("2026-02-01"),
+      }),
+    );
+    const penalty = toAllocation(
+      makeCharge({
+        id: "penalty-1",
+        amount: new Prisma.Decimal("10.00"),
+        dueDate: new Date("2026-01-01"), // older due date → gets paid first
+      }),
+    );
 
-    const { allocations } = allocatePayment(new Prisma.Decimal('10.00'), [budget, penalty]);
+    const { allocations } = allocatePayment(new Prisma.Decimal("10.00"), [
+      budget,
+      penalty,
+    ]);
 
-    assert(allocations.length === 1, `expected 1 allocation (FIFO), got ${allocations.length}`);
-    assert(allocations[0]!.chargeId === 'penalty-1', 'older PENALTY charge should be paid first (FIFO)');
+    assert(
+      allocations.length === 1,
+      `expected 1 allocation (FIFO), got ${allocations.length}`,
+    );
+    assert(
+      allocations[0]!.chargeId === "penalty-1",
+      "older PENALTY charge should be paid first (FIFO)",
+    );
   });
 
   // ── Summary ──────────────────────────────────────────────────────────────
 
-  console.log(`\n${'─'.repeat(50)}`);
+  console.log(`\n${"─".repeat(50)}`);
   console.log(`Results: ${passed} passed, ${failed} failed`);
   if (failed > 0) {
     process.exit(1);
@@ -816,6 +1080,6 @@ async function runTests() {
 }
 
 runTests().catch((err) => {
-  console.error('Unexpected test runner error:', err);
+  console.error("Unexpected test runner error:", err);
   process.exit(1);
 });

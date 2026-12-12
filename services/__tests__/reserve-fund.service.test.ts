@@ -8,9 +8,9 @@
  * Each test function returns on pass, throws on failure.
  */
 
-import { Prisma } from '@prisma/client';
-import { getReserveFundStatus } from '../reserve-fund.service';
-import type { PrismaClient } from '@prisma/client';
+import { Prisma } from "@prisma/client";
+import { getReserveFundStatus } from "../reserve-fund.service";
+import type { PrismaClient } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Minimal in-memory mock types
@@ -66,6 +66,16 @@ type MockCharge = {
 };
 
 // ---------------------------------------------------------------------------
+// Helper to compare unknown values in sort operations
+// ---------------------------------------------------------------------------
+
+function compareValues(a: unknown, b: unknown): number {
+  const av = a instanceof Date ? a.getTime() : (a as number | string);
+  const bv = b instanceof Date ? b.getTime() : (b as number | string);
+  return av < bv ? -1 : av > bv ? 1 : 0;
+}
+
+// ---------------------------------------------------------------------------
 // In-memory Prisma mock for reserve fund service
 // ---------------------------------------------------------------------------
 
@@ -78,38 +88,59 @@ function createMockPrisma(
   const condominium = {
     findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {
       const condo = condominiums.find((c) => c.id === where.id);
-      if (!condo) throw new Error('Condominium not found');
+      if (!condo) throw new Error("Condominium not found");
       return condo;
     },
   };
 
   const quota = {
     aggregate: async (params: unknown) => {
-      const p = params as any;
+      const p = params as Record<string, unknown>;
+      const w = (p.where ?? {}) as Record<string, unknown>;
       const relevantQuotas = quotas.filter((q) => {
-        const typeMatch = !p.where.type || q.type === p.where.type;
-        const condoMatch = q.condominiumId === p.where.condominiumId;
-        const dateMatch = !p.where.periodStart || (q.periodStart >= p.where.periodStart.gte && q.periodEnd <= p.where.periodEnd.lte);
+        const typeMatch = !w["type"] || q.type === w["type"];
+        const condoMatch = q.condominiumId === w["condominiumId"];
+        const periodStart = w["periodStart"] as Record<string, unknown>;
+        const periodEnd = w["periodEnd"] as Record<string, unknown>;
+        const dateMatch =
+          !w["periodStart"] ||
+          (q.periodStart >= (periodStart["gte"] as Date) &&
+            q.periodEnd <= (periodEnd["lte"] as Date));
         return typeMatch && condoMatch && dateMatch;
       });
-      const sum = relevantQuotas.reduce((acc, q) => acc.add(q.totalAmount), new Prisma.Decimal(0));
+      const sum = relevantQuotas.reduce(
+        (acc, q) => acc.add(q.totalAmount),
+        new Prisma.Decimal(0),
+      );
       return { _sum: { totalAmount: sum.isZero() ? null : sum } };
     },
     findMany: async (params: unknown) => {
-      const p = params as any;
-      let filtered = quotas.filter((q) => q.condominiumId === p.where.condominiumId);
-      if (p.where.type) filtered = filtered.filter((q) => q.type === p.where.type);
-      if (p.where.periodStart) filtered = filtered.filter((q) => q.periodStart >= p.where.periodStart.gte);
-      if (p.where.periodEnd) filtered = filtered.filter((q) => q.periodEnd < p.where.periodEnd.lt);
+      const p = params as Record<string, unknown>;
+      const w = (p.where ?? {}) as Record<string, unknown>;
+      let filtered = quotas.filter(
+        (q) => q.condominiumId === w["condominiumId"],
+      );
+      if (w["type"]) filtered = filtered.filter((q) => q.type === w["type"]);
+      const periodStart = w["periodStart"] as Record<string, unknown>;
+      const periodEnd = w["periodEnd"] as Record<string, unknown>;
+      if (w["periodStart"])
+        filtered = filtered.filter(
+          (q) => q.periodStart >= (periodStart["gte"] as Date),
+        );
+      if (w["periodEnd"])
+        filtered = filtered.filter(
+          (q) => q.periodEnd < (periodEnd["lt"] as Date),
+        );
       if (p.orderBy) {
-        const orderField = Object.keys(p.orderBy)[0];
-        const orderDir = p.orderBy[orderField];
+        const orderByObj = p.orderBy as Record<string, unknown>;
+        const orderField = Object.keys(orderByObj)[0];
+        if (!orderField) throw new Error("orderField is required");
+        const orderDir = orderByObj[orderField];
         filtered.sort((a, b) => {
-          const aVal = (a as any)[orderField];
-          const bVal = (b as any)[orderField];
-          return orderDir === 'desc'
-            ? aVal > bVal ? -1 : aVal < bVal ? 1 : 0
-            : aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+          const aVal = (a as Record<string, unknown>)[orderField];
+          const bVal = (b as Record<string, unknown>)[orderField];
+          const cmp = compareValues(aVal, bVal);
+          return orderDir === "desc" ? -cmp : cmp;
         });
       }
       return filtered.map((q) => ({
@@ -118,47 +149,61 @@ function createMockPrisma(
       }));
     },
     findFirst: async (params: unknown) => {
-      const p = params as any;
-      let filtered = quotas.filter((q) => q.condominiumId === p.where.condominiumId);
-      if (p.where.type) filtered = filtered.filter((q) => q.type === p.where.type);
+      const p = params as Record<string, unknown>;
+      const w = (p.where ?? {}) as Record<string, unknown>;
+      let filtered = quotas.filter(
+        (q) => q.condominiumId === w["condominiumId"],
+      );
+      if (w["type"]) filtered = filtered.filter((q) => q.type === w["type"]);
       if (p.orderBy) {
-        const orderField = Object.keys(p.orderBy)[0];
-        const orderDir = p.orderBy[orderField];
+        const orderByObj = p.orderBy as Record<string, unknown>;
+        const orderField = Object.keys(orderByObj)[0];
+        if (!orderField) throw new Error("orderField is required");
+        const orderDir = orderByObj[orderField];
         filtered.sort((a, b) => {
-          const aVal = (a as any)[orderField];
-          const bVal = (b as any)[orderField];
-          return orderDir === 'desc'
-            ? aVal > bVal ? -1 : aVal < bVal ? 1 : 0
-            : aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+          const aVal = (a as Record<string, unknown>)[orderField];
+          const bVal = (b as Record<string, unknown>)[orderField];
+          const cmp = compareValues(aVal, bVal);
+          return orderDir === "desc" ? -cmp : cmp;
         });
       }
-      return filtered.length > 0 ? { totalAmount: filtered[0].totalAmount } : null;
+      return filtered.length > 0
+        ? { totalAmount: filtered[0]!.totalAmount }
+        : null;
     },
   };
 
   const charge = {
     aggregate: async (params: unknown) => {
-      const p = params as any;
+      const p = params as Record<string, unknown>;
+      const w = (p.where ?? {}) as Record<string, unknown>;
       const relevantCharges = charges.filter((c) => {
-        const condoMatch = c.condominiumId === p.where.condominiumId;
-        const statusMatch = !p.where.status || c.status === p.where.status;
+        const condoMatch = c.condominiumId === w["condominiumId"];
+        const statusMatch = !w["status"] || c.status === w["status"];
+        const quotaObj = w["quota"] as Record<string, unknown>;
         const quotaTypeMatch =
-          !p.where.quota?.type ||
-          quotas.find((q) => q.id === c.quotaId)?.type === p.where.quota.type;
+          !w["quota"] ||
+          !quotaObj["type"] ||
+          quotas.find((q) => q.id === c.quotaId)?.type === quotaObj["type"];
         return condoMatch && statusMatch && quotaTypeMatch;
       });
-      const sum = relevantCharges.reduce((acc, c) => acc.add(c.paidAmount), new Prisma.Decimal(0));
+      const sum = relevantCharges.reduce(
+        (acc, c) => acc.add(c.paidAmount),
+        new Prisma.Decimal(0),
+      );
       return { _sum: { paidAmount: sum.isZero() ? null : sum } };
     },
   };
 
   const annualBudget = {
     findFirst: async (params: unknown) => {
-      const p = params as any;
+      const p = params as Record<string, unknown>;
+      const w = (p.where ?? {}) as Record<string, unknown>;
       const matched = annualBudgets.filter((b) => {
-        if (p?.where?.condominiumId && b.condominiumId !== p.where.condominiumId) return false;
-        if (p?.where?.fiscalYear && b.fiscalYear !== p.where.fiscalYear) return false;
-        if (p?.where?.status && b.status !== p.where.status) return false;
+        if (w["condominiumId"] && b.condominiumId !== w["condominiumId"])
+          return false;
+        if (w["fiscalYear"] && b.fiscalYear !== w["fiscalYear"]) return false;
+        if (w["status"] && b.status !== w["status"]) return false;
         return true;
       });
       return matched.length > 0 ? matched[0]! : null;
@@ -170,22 +215,22 @@ function createMockPrisma(
     quota,
     charge,
     annualBudget,
-  } as any;
+  } as unknown as Partial<PrismaClient>;
 }
 
 // ---------------------------------------------------------------------------
 // Helper to create test data
 // ---------------------------------------------------------------------------
 
-const BASE_DATE = new Date('2026-01-01');
-const CONDO_ID = 'condo-1';
+const BASE_DATE = new Date("2026-01-01");
+const CONDO_ID = "condo-1";
 
 function makeCondo(overrides: Partial<MockCondominium> = {}): MockCondominium {
   return {
     id: CONDO_ID,
-    name: 'Test Condo',
-    address: '123 Main St',
-    nif: '123456789',
+    name: "Test Condo",
+    address: "123 Main St",
+    nif: "123456789",
     iban: null,
     fiscalYear: 2026,
     reserveFundPercentage: new Prisma.Decimal(10),
@@ -196,18 +241,16 @@ function makeCondo(overrides: Partial<MockCondominium> = {}): MockCondominium {
   };
 }
 
-function makeQuota(
-  overrides: Partial<MockQuota> & { id: string },
-): MockQuota {
+function makeQuota(overrides: Partial<MockQuota> & { id: string }): MockQuota {
   return {
     condominiumId: CONDO_ID,
-    type: 'ORDINARY',
-    description: 'Test Quota',
+    type: "ORDINARY",
+    description: "Test Quota",
     totalAmount: new Prisma.Decimal(1000),
-    distributionMethod: 'BY_PERMILAGE',
-    periodStart: new Date('2026-01-01'),
-    periodEnd: new Date('2026-01-31'),
-    dueDate: new Date('2026-02-15'),
+    distributionMethod: "BY_PERMILAGE",
+    periodStart: new Date("2026-01-01"),
+    periodEnd: new Date("2026-01-31"),
+    dueDate: new Date("2026-02-15"),
     createdAt: BASE_DATE,
     updatedAt: BASE_DATE,
     ...overrides,
@@ -219,13 +262,13 @@ function makeCharge(
 ): MockCharge {
   return {
     condominiumId: CONDO_ID,
-    quotaId: 'quota-1',
-    unitId: 'unit-1',
+    quotaId: "quota-1",
+    unitId: "unit-1",
     amount: new Prisma.Decimal(100),
-    status: 'PENDING',
+    status: "PENDING",
     paidAmount: new Prisma.Decimal(0),
     paidAt: null,
-    dueDate: new Date('2026-02-15'),
+    dueDate: new Date("2026-02-15"),
     createdAt: BASE_DATE,
     updatedAt: BASE_DATE,
     ...overrides,
@@ -238,9 +281,23 @@ function makeCharge(
 
 async function testBalanceCalculation() {
   const condo = makeCondo();
-  const reserve1 = makeQuota({ id: 'rf-1', type: 'RESERVE_FUND', totalAmount: new Prisma.Decimal(500) });
-  const charge1 = makeCharge({ id: 'charge-1', quotaId: 'rf-1', status: 'PAID', paidAmount: new Prisma.Decimal(500) });
-  const charge2 = makeCharge({ id: 'charge-2', quotaId: 'rf-1', status: 'PENDING', paidAmount: new Prisma.Decimal(0) });
+  const reserve1 = makeQuota({
+    id: "rf-1",
+    type: "RESERVE_FUND",
+    totalAmount: new Prisma.Decimal(500),
+  });
+  const charge1 = makeCharge({
+    id: "charge-1",
+    quotaId: "rf-1",
+    status: "PAID",
+    paidAmount: new Prisma.Decimal(500),
+  });
+  const charge2 = makeCharge({
+    id: "charge-2",
+    quotaId: "rf-1",
+    status: "PENDING",
+    paidAmount: new Prisma.Decimal(0),
+  });
 
   const prisma = createMockPrisma([condo], [reserve1], [charge1, charge2]);
   const status = await getReserveFundStatus(prisma as PrismaClient, CONDO_ID);
@@ -251,16 +308,32 @@ async function testBalanceCalculation() {
     );
   }
 
-  console.log('✓ testBalanceCalculation passed');
+  console.log("✓ testBalanceCalculation passed");
 }
 
 async function testMinimumRequired() {
   const condo = makeCondo();
-  const ordinary1 = makeQuota({ id: 'ord-1', type: 'ORDINARY', totalAmount: new Prisma.Decimal(1000) });
-  const ordinary2 = makeQuota({ id: 'ord-2', type: 'ORDINARY', totalAmount: new Prisma.Decimal(2000) });
-  const reserve1 = makeQuota({ id: 'rf-1', type: 'RESERVE_FUND', totalAmount: new Prisma.Decimal(100) });
+  const ordinary1 = makeQuota({
+    id: "ord-1",
+    type: "ORDINARY",
+    totalAmount: new Prisma.Decimal(1000),
+  });
+  const ordinary2 = makeQuota({
+    id: "ord-2",
+    type: "ORDINARY",
+    totalAmount: new Prisma.Decimal(2000),
+  });
+  const reserve1 = makeQuota({
+    id: "rf-1",
+    type: "RESERVE_FUND",
+    totalAmount: new Prisma.Decimal(100),
+  });
 
-  const prisma = createMockPrisma([condo], [ordinary1, ordinary2, reserve1], []);
+  const prisma = createMockPrisma(
+    [condo],
+    [ordinary1, ordinary2, reserve1],
+    [],
+  );
   const status = await getReserveFundStatus(prisma as PrismaClient, CONDO_ID);
 
   // 10% of (1000 + 2000) = 300
@@ -271,50 +344,76 @@ async function testMinimumRequired() {
     );
   }
 
-  console.log('✓ testMinimumRequired passed');
+  console.log("✓ testMinimumRequired passed");
 }
 
 async function testCompliance() {
   const condo = makeCondo();
-  const ordinary = makeQuota({ id: 'ord-1', type: 'ORDINARY', totalAmount: new Prisma.Decimal(1000) });
-  const reserve = makeQuota({ id: 'rf-1', type: 'RESERVE_FUND', totalAmount: new Prisma.Decimal(150) });
-  const charge = makeCharge({ id: 'c1', quotaId: 'rf-1', status: 'PAID', paidAmount: new Prisma.Decimal(150) });
+  const ordinary = makeQuota({
+    id: "ord-1",
+    type: "ORDINARY",
+    totalAmount: new Prisma.Decimal(1000),
+  });
+  const reserve = makeQuota({
+    id: "rf-1",
+    type: "RESERVE_FUND",
+    totalAmount: new Prisma.Decimal(150),
+  });
+  const charge = makeCharge({
+    id: "c1",
+    quotaId: "rf-1",
+    status: "PAID",
+    paidAmount: new Prisma.Decimal(150),
+  });
 
   const prisma = createMockPrisma([condo], [ordinary, reserve], [charge]);
   const status = await getReserveFundStatus(prisma as PrismaClient, CONDO_ID);
 
   // Balance: 150, Minimum: 100 (10% of 1000) -> Compliant
   if (!status.isCompliant) {
-    throw new Error('Expected isCompliant true');
+    throw new Error("Expected isCompliant true");
   }
 
-  console.log('✓ testCompliance passed');
+  console.log("✓ testCompliance passed");
 }
 
 async function testNonCompliance() {
   const condo = makeCondo();
-  const ordinary = makeQuota({ id: 'ord-1', type: 'ORDINARY', totalAmount: new Prisma.Decimal(1000) });
-  const reserve = makeQuota({ id: 'rf-1', type: 'RESERVE_FUND', totalAmount: new Prisma.Decimal(50) });
-  const charge = makeCharge({ id: 'c1', quotaId: 'rf-1', status: 'PAID', paidAmount: new Prisma.Decimal(50) });
+  const ordinary = makeQuota({
+    id: "ord-1",
+    type: "ORDINARY",
+    totalAmount: new Prisma.Decimal(1000),
+  });
+  const reserve = makeQuota({
+    id: "rf-1",
+    type: "RESERVE_FUND",
+    totalAmount: new Prisma.Decimal(50),
+  });
+  const charge = makeCharge({
+    id: "c1",
+    quotaId: "rf-1",
+    status: "PAID",
+    paidAmount: new Prisma.Decimal(50),
+  });
 
   const prisma = createMockPrisma([condo], [ordinary, reserve], [charge]);
   const status = await getReserveFundStatus(prisma as PrismaClient, CONDO_ID);
 
   // Balance: 50, Minimum: 100 (10% of 1000) -> Not compliant
   if (status.isCompliant) {
-    throw new Error('Expected isCompliant false');
+    throw new Error("Expected isCompliant false");
   }
 
-  console.log('✓ testNonCompliance passed');
+  console.log("✓ testNonCompliance passed");
 }
 
 async function testMonthlyContribution() {
   const condo = makeCondo();
   const reserve = makeQuota({
-    id: 'rf-1',
-    type: 'RESERVE_FUND',
+    id: "rf-1",
+    type: "RESERVE_FUND",
     totalAmount: new Prisma.Decimal(500),
-    periodEnd: new Date('2026-01-31'),
+    periodEnd: new Date("2026-01-31"),
   });
 
   const prisma = createMockPrisma([condo], [reserve], []);
@@ -326,24 +425,24 @@ async function testMonthlyContribution() {
     );
   }
 
-  console.log('✓ testMonthlyContribution passed');
+  console.log("✓ testMonthlyContribution passed");
 }
 
 async function testMonthlyHistory() {
   const condo = makeCondo();
   const reserve1 = makeQuota({
-    id: 'rf-1',
-    type: 'RESERVE_FUND',
+    id: "rf-1",
+    type: "RESERVE_FUND",
     totalAmount: new Prisma.Decimal(100),
-    periodStart: new Date('2025-12-01'),
-    periodEnd: new Date('2025-12-31'),
+    periodStart: new Date("2025-12-01"),
+    periodEnd: new Date("2025-12-31"),
   });
   const reserve2 = makeQuota({
-    id: 'rf-2',
-    type: 'RESERVE_FUND',
+    id: "rf-2",
+    type: "RESERVE_FUND",
     totalAmount: new Prisma.Decimal(200),
-    periodStart: new Date('2026-01-01'),
-    periodEnd: new Date('2026-01-31'),
+    periodStart: new Date("2026-01-01"),
+    periodEnd: new Date("2026-01-31"),
   });
 
   const prisma = createMockPrisma([condo], [reserve1, reserve2], []);
@@ -356,13 +455,12 @@ async function testMonthlyHistory() {
 
   // Most recent month should have 200
   const lastEntry = status.monthlyHistory[status.monthlyHistory.length - 1];
+  if (!lastEntry) throw new Error("monthlyHistory is empty");
   if (!lastEntry.amount.equals(new Prisma.Decimal(200))) {
-    throw new Error(
-      `Expected last month to be 200, got ${lastEntry.amount}`,
-    );
+    throw new Error(`Expected last month to be 200, got ${lastEntry.amount}`);
   }
 
-  console.log('✓ testMonthlyHistory passed');
+  console.log("✓ testMonthlyHistory passed");
 }
 
 let passed = 0;
@@ -389,27 +487,31 @@ function assert(condition: boolean, message: string): asserts condition {
 // ---------------------------------------------------------------------------
 
 async function runAllTests() {
-  console.log('\nRunning reserve-fund.service tests...\n');
+  console.log("\nRunning reserve-fund.service tests...\n");
 
   // Wrap legacy tests in the standard runner
-  await test('balance calculation', () => testBalanceCalculation());
-  await test('minimum required', () => testMinimumRequired());
-  await test('compliance check (compliant)', () => testCompliance());
-  await test('non-compliance check', () => testNonCompliance());
-  await test('monthly contribution', () => testMonthlyContribution());
-  await test('monthly history (12 months)', () => testMonthlyHistory());
+  await test("balance calculation", () => testBalanceCalculation());
+  await test("minimum required", () => testMinimumRequired());
+  await test("compliance check (compliant)", () => testCompliance());
+  await test("non-compliance check", () => testNonCompliance());
+  await test("monthly contribution", () => testMonthlyContribution());
+  await test("monthly history (12 months)", () => testMonthlyHistory());
 
   // ── new tests: budget integration ─────────────────────────────────────────
 
-  await test('getReserveFundStatus uses active budget reserveFundPercentage when budget exists', async () => {
+  await test("getReserveFundStatus uses active budget reserveFundPercentage when budget exists", async () => {
     const condo = makeCondo({ reserveFundPercentage: new Prisma.Decimal(5) });
-    const ordinary = makeQuota({ id: 'ord-1', type: 'ORDINARY', totalAmount: new Prisma.Decimal(1000) });
+    const ordinary = makeQuota({
+      id: "ord-1",
+      type: "ORDINARY",
+      totalAmount: new Prisma.Decimal(1000),
+    });
     // Active budget overrides condo's 5% with 20%
     const budget: MockAnnualBudget = {
-      id: 'budget-1',
+      id: "budget-1",
       condominiumId: CONDO_ID,
       fiscalYear: 2026,
-      status: 'ACTIVE',
+      status: "ACTIVE",
       reserveFundPercentage: new Prisma.Decimal(20),
     };
 
@@ -424,9 +526,13 @@ async function runAllTests() {
     );
   });
 
-  await test('getReserveFundStatus falls back to condo.reserveFundPercentage when no active budget', async () => {
+  await test("getReserveFundStatus falls back to condo.reserveFundPercentage when no active budget", async () => {
     const condo = makeCondo({ reserveFundPercentage: new Prisma.Decimal(15) });
-    const ordinary = makeQuota({ id: 'ord-1', type: 'ORDINARY', totalAmount: new Prisma.Decimal(1000) });
+    const ordinary = makeQuota({
+      id: "ord-1",
+      type: "ORDINARY",
+      totalAmount: new Prisma.Decimal(1000),
+    });
 
     // No budgets
     const prisma = createMockPrisma([condo], [ordinary], [], []);
@@ -440,13 +546,13 @@ async function runAllTests() {
     );
   });
 
-  await test('getReserveFundStatus returns reserveFundPercentage field', async () => {
+  await test("getReserveFundStatus returns reserveFundPercentage field", async () => {
     const condo = makeCondo({ reserveFundPercentage: new Prisma.Decimal(10) });
     const budget: MockAnnualBudget = {
-      id: 'budget-1',
+      id: "budget-1",
       condominiumId: CONDO_ID,
       fiscalYear: 2026,
-      status: 'ACTIVE',
+      status: "ACTIVE",
       reserveFundPercentage: new Prisma.Decimal(12),
     };
 
@@ -460,7 +566,7 @@ async function runAllTests() {
     );
   });
 
-  console.log(`\n${'─'.repeat(50)}`);
+  console.log(`\n${"─".repeat(50)}`);
   console.log(`Results: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }
