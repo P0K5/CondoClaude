@@ -24,7 +24,12 @@ import { Prisma, type User } from "@prisma/client";
 // ---------------------------------------------------------------------------
 
 jest.mock("@/src/navigation", () => ({
-  Link: ({ children, ...props }: any) => <a {...props}>{children}</a>,
+  Link: ({
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a {...props}>{children}</a>
+  ),
 }));
 
 jest.mock("next-intl", () => ({
