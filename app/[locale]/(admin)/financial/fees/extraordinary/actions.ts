@@ -1,16 +1,20 @@
-'use server';
+"use server";
 
-import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
-import { prisma } from '@/lib/prisma';
-import { getServerSession } from '@/lib/auth/session';
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { getServerSession } from "@/lib/auth/session";
 import {
   createQuotaWithCharges,
   calculateDistribution,
-} from '@/services/quota.service';
-import { Prisma } from '@prisma/client';
-import type { DistributionMethod, ChargeStatus, ChargeKind } from '@prisma/client';
-import type { CustomDistributionEntry } from '@/services/quota.service';
+} from "@/services/quota.service";
+import { Prisma } from "@prisma/client";
+import type {
+  DistributionMethod,
+  ChargeStatus,
+  ChargeKind,
+} from "@prisma/client";
+import type { CustomDistributionEntry } from "@/services/quota.service";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -18,8 +22,8 @@ import type { CustomDistributionEntry } from '@/services/quota.service';
 
 async function requireAdmin() {
   const session = await getServerSession();
-  if (!session?.user?.role || session.user.role !== 'ADMIN') {
-    throw new Error('Unauthorised: ADMIN role required.');
+  if (!session?.user?.role || session.user.role !== "ADMIN") {
+    throw new Error("Unauthorised: ADMIN role required.");
   }
   return session.user;
 }
@@ -39,16 +43,16 @@ const installmentSchema = z.object({
 
 const createExtraordinaryFeeSchema = z.object({
   condominiumId: z.string().uuid(),
-  description: z.string().min(1, 'Description is required'),
-  totalAmount: z.number().positive('Total amount must be a positive number'),
+  description: z.string().min(1, "Description is required"),
+  totalAmount: z.number().positive("Total amount must be a positive number"),
   periodStart: z.coerce.date(),
   periodEnd: z.coerce.date(),
   penaltyEnabled: z.boolean().default(false),
-  distributionMethod: z.enum(['BY_PERMILAGE', 'EQUAL', 'CUSTOM']),
+  distributionMethod: z.enum(["BY_PERMILAGE", "EQUAL", "CUSTOM"]),
   installments: z
     .array(installmentSchema)
-    .min(1, 'At least one installment is required')
-    .max(12, 'Maximum 12 installments allowed'),
+    .min(1, "At least one installment is required")
+    .max(12, "Maximum 12 installments allowed"),
   customDistribution: z
     .array(
       z.object({
@@ -59,7 +63,9 @@ const createExtraordinaryFeeSchema = z.object({
     .optional(),
 });
 
-export type CreateExtraordinaryFeeInput = z.infer<typeof createExtraordinaryFeeSchema>;
+export type CreateExtraordinaryFeeInput = z.infer<
+  typeof createExtraordinaryFeeSchema
+>;
 
 // ---------------------------------------------------------------------------
 // createExtraordinaryFeeAction
@@ -79,7 +85,7 @@ export async function createExtraordinaryFeeAction(
     if (!parsed.success) {
       return {
         success: false,
-        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
       };
     }
 
@@ -88,7 +94,7 @@ export async function createExtraordinaryFeeAction(
     if (data.periodStart >= data.periodEnd) {
       return {
         success: false,
-        error: 'Period end must be after period start.',
+        error: "Period end must be after period start.",
       };
     }
 
@@ -96,31 +102,33 @@ export async function createExtraordinaryFeeAction(
     const activeUnits = await prisma.unit.findMany({
       where: { condominiumId: data.condominiumId, isActive: true },
       select: { id: true, permilage: true },
-      orderBy: { identifier: 'asc' },
+      orderBy: { identifier: "asc" },
     });
 
     if (activeUnits.length === 0) {
       return {
         success: false,
-        error: 'No active units found in this condominium.',
+        error: "No active units found in this condominium.",
       };
     }
 
-    const unitInputs = activeUnits.map((u: { id: string; permilage: Prisma.Decimal }) => ({
-      id: u.id,
-      permilage: new Prisma.Decimal(u.permilage.toString()),
-    }));
+    const unitInputs = activeUnits.map(
+      (u: { id: string; permilage: Prisma.Decimal }) => ({
+        id: u.id,
+        permilage: new Prisma.Decimal(u.permilage.toString()),
+      }),
+    );
 
     const nInstallments = data.installments.length;
 
     // Build custom distribution entries per installment if CUSTOM method
     let customDistEntries: CustomDistributionEntry[] | undefined;
-    if (data.distributionMethod === 'CUSTOM' && data.customDistribution) {
+    if (data.distributionMethod === "CUSTOM" && data.customDistribution) {
       customDistEntries = data.customDistribution;
     }
 
     // Create all quotas in a single transaction
-    const firstQuotaId = await prisma.$transaction(async (tx: typeof prisma) => {
+    const firstQuotaId = await prisma.$transaction(async (tx) => {
       let firstId: string | null = null;
 
       for (let i = 0; i < nInstallments; i++) {
@@ -135,7 +143,7 @@ export async function createExtraordinaryFeeAction(
           data.distributionMethod as DistributionMethod,
           unitInputs,
           // For CUSTOM: scale custom amounts proportionally to this installment's amount
-          data.distributionMethod === 'CUSTOM' && customDistEntries
+          data.distributionMethod === "CUSTOM" && customDistEntries
             ? customDistEntries.map((e) => ({
                 unitId: e.unitId,
                 amount: parseFloat(
@@ -148,14 +156,13 @@ export async function createExtraordinaryFeeAction(
             : undefined,
         );
 
-        const suffix =
-          nInstallments > 1 ? ` (${i + 1}/${nInstallments})` : '';
+        const suffix = nInstallments > 1 ? ` (${i + 1}/${nInstallments})` : "";
         const quotaDescription = `${data.description}${suffix}`;
 
         const createdQuota = await tx.quota.create({
           data: {
             condominiumId: data.condominiumId,
-            type: 'EXTRAORDINARY',
+            type: "EXTRAORDINARY",
             description: quotaDescription,
             totalAmount: installmentAmountDecimal,
             distributionMethod: data.distributionMethod as DistributionMethod,
@@ -177,8 +184,8 @@ export async function createExtraordinaryFeeAction(
             quotaId: createdQuota.id,
             unitId: d.unitId,
             amount: d.amount,
-            status: 'PENDING' as ChargeStatus,
-            kind: 'BUDGET' as ChargeKind,
+            status: "PENDING" as ChargeStatus,
+            kind: "BUDGET" as ChargeKind,
             paidAmount: new Prisma.Decimal(0),
             dueDate: installment.dueDate,
           })),
@@ -188,10 +195,10 @@ export async function createExtraordinaryFeeAction(
       return firstId!;
     });
 
-    revalidatePath('/financial/fees');
+    revalidatePath("/financial/fees");
     return { success: true, data: { quotaId: firstQuotaId } };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error.';
+    const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
   }
 }

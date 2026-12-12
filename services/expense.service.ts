@@ -1,20 +1,20 @@
-import { Prisma, ExpenseCategory } from '@prisma/client';
-import type { PrismaClient } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
-import { uploadFile, deleteFile } from '@/lib/storage';
+import { Prisma, ExpenseCategory } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { uploadFile, deleteFile } from "@/lib/storage";
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
-const EXPENSE_BUCKET = 'condogest-files';
+const EXPENSE_BUCKET = "condogest-files";
 const MAX_ATTACHMENTS = 10;
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_MIME_TYPES = [
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/webp',
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
 ];
 
 // ---------------------------------------------------------------------------
@@ -85,7 +85,11 @@ export interface ExpenseResult {
 export interface ExpenseStats {
   thisMonth: { total: Prisma.Decimal; count: number };
   thisYear: { total: Prisma.Decimal; count: number };
-  topCategory: { category: ExpenseCategory; total: Prisma.Decimal; percentage: number } | null;
+  topCategory: {
+    category: ExpenseCategory;
+    total: Prisma.Decimal;
+    percentage: number;
+  } | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -93,10 +97,14 @@ export interface ExpenseStats {
 // ---------------------------------------------------------------------------
 
 function sanitizeFilename(name: string): string {
-  return name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100);
+  return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
 }
 
-function buildStoragePath(condominiumId: string, year: number, filename: string): string {
+function buildStoragePath(
+  condominiumId: string,
+  year: number,
+  filename: string,
+): string {
   const uuid = crypto.randomUUID();
   const safe = sanitizeFilename(filename);
   return `expenses/${condominiumId}/${year}/${uuid}-${safe}`;
@@ -145,7 +153,9 @@ async function uploadAttachments(
       throw new Error(`File "${file.name}" exceeds 10MB limit.`);
     }
     if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-      throw new Error(`File "${file.name}" has unsupported type: ${file.type}.`);
+      throw new Error(
+        `File "${file.name}" has unsupported type: ${file.type}.`,
+      );
     }
     const path = buildStoragePath(condominiumId, year, file.name);
     const url = await uploadFile(EXPENSE_BUCKET, path, file);
@@ -191,7 +201,11 @@ export async function createExpense(
   if (!resolvedBudgetCategoryId) {
     const fiscalYear = input.date.getFullYear();
     const activeBudget = await prisma.annualBudget.findFirst({
-      where: { condominiumId: input.condominiumId, fiscalYear, status: 'ACTIVE' },
+      where: {
+        condominiumId: input.condominiumId,
+        fiscalYear,
+        status: "ACTIVE",
+      },
       select: { id: true },
     });
     if (activeBudget) {
@@ -249,12 +263,12 @@ export async function getExpenses(
     ...(filters.search
       ? {
           OR: [
-            { description: { contains: filters.search, mode: 'insensitive' } },
-            { supplier: { contains: filters.search, mode: 'insensitive' } },
+            { description: { contains: filters.search, mode: "insensitive" } },
+            { supplier: { contains: filters.search, mode: "insensitive" } },
           ],
         }
       : {}),
-    ...((filters.dateFrom || filters.dateTo)
+    ...(filters.dateFrom || filters.dateTo
       ? {
           date: {
             ...(filters.dateFrom ? { gte: filters.dateFrom } : {}),
@@ -268,21 +282,29 @@ export async function getExpenses(
     prisma.expense.findMany({
       where,
       include: includeDetails,
-      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       skip,
       take: pageSize,
     }),
     prisma.expense.count({ where }),
   ]);
 
-  return { expenses, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
+  return {
+    expenses,
+    total,
+    page,
+    pageSize,
+    totalPages: Math.ceil(total / pageSize),
+  };
 }
 
 // ---------------------------------------------------------------------------
 // getExpenseById
 // ---------------------------------------------------------------------------
 
-export async function getExpenseById(id: string): Promise<ExpenseWithDetails | null> {
+export async function getExpenseById(
+  id: string,
+): Promise<ExpenseWithDetails | null> {
   return prisma.expense.findFirst({
     where: { id, deletedAt: null },
     include: includeDetails,
@@ -304,7 +326,7 @@ export async function updateExpense(
     where: { id, condominiumId, deletedAt: null },
     include: { attachments: true },
   });
-  if (!existing) throw new Error('Expense not found.');
+  if (!existing) throw new Error("Expense not found.");
 
   // Validate attachment count
   const existingCount = existing.attachments.length;
@@ -317,7 +339,7 @@ export async function updateExpense(
 
   const amount = input.amount ?? Number(existing.amount);
   const date = input.date ?? existing.date;
-  const supplier = 'supplier' in input ? input.supplier : existing.supplier;
+  const supplier = "supplier" in input ? input.supplier : existing.supplier;
 
   const duplicateWarning = await checkDuplicate(
     prisma,
@@ -341,7 +363,9 @@ export async function updateExpense(
       removeAttachmentIds.includes(a.id),
     );
     await Promise.all(
-      toRemove.map((a) => deleteFile(EXPENSE_BUCKET, extractPathFromUrl(a.url)).catch(() => {})),
+      toRemove.map((a) =>
+        deleteFile(EXPENSE_BUCKET, extractPathFromUrl(a.url)).catch(() => {}),
+      ),
     );
   }
 
@@ -349,12 +373,20 @@ export async function updateExpense(
     where: { id },
     data: {
       ...(input.category !== undefined ? { category: input.category } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.amount !== undefined ? { amount: new Prisma.Decimal(input.amount) } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+      ...(input.amount !== undefined
+        ? { amount: new Prisma.Decimal(input.amount) }
+        : {}),
       ...(input.date !== undefined ? { date: input.date } : {}),
-      ...('supplier' in input ? { supplier: input.supplier ?? null } : {}),
-      ...('invoiceNumber' in input ? { invoiceNumber: input.invoiceNumber ?? null } : {}),
-      ...('budgetCategoryId' in input ? { budgetCategoryId: input.budgetCategoryId ?? null } : {}),
+      ...("supplier" in input ? { supplier: input.supplier ?? null } : {}),
+      ...("invoiceNumber" in input
+        ? { invoiceNumber: input.invoiceNumber ?? null }
+        : {}),
+      ...("budgetCategoryId" in input
+        ? { budgetCategoryId: input.budgetCategoryId ?? null }
+        : {}),
       attachments: {
         ...(removeAttachmentIds && removeAttachmentIds.length > 0
           ? { deleteMany: { id: { in: removeAttachmentIds } } }
@@ -380,11 +412,14 @@ export async function updateExpense(
 // softDeleteExpense
 // ---------------------------------------------------------------------------
 
-export async function softDeleteExpense(id: string, condominiumId: string): Promise<void> {
+export async function softDeleteExpense(
+  id: string,
+  condominiumId: string,
+): Promise<void> {
   const existing = await prisma.expense.findFirst({
     where: { id, condominiumId, deletedAt: null },
   });
-  if (!existing) throw new Error('Expense not found.');
+  if (!existing) throw new Error("Expense not found.");
 
   await prisma.expense.update({
     where: { id },
@@ -411,20 +446,32 @@ export async function getExpenseStats(
 
   const [monthlyRaw, yearlyRaw, categoryRaw] = await prisma.$transaction([
     prisma.expense.aggregate({
-      where: { condominiumId, deletedAt: null, date: { gte: monthStart, lte: monthEnd } },
+      where: {
+        condominiumId,
+        deletedAt: null,
+        date: { gte: monthStart, lte: monthEnd },
+      },
       _sum: { amount: true },
       _count: true,
     }),
     prisma.expense.aggregate({
-      where: { condominiumId, deletedAt: null, date: { gte: yearStart, lte: yearEnd } },
+      where: {
+        condominiumId,
+        deletedAt: null,
+        date: { gte: yearStart, lte: yearEnd },
+      },
       _sum: { amount: true },
       _count: true,
     }),
     prisma.expense.groupBy({
-      by: ['category'],
-      where: { condominiumId, deletedAt: null, date: { gte: yearStart, lte: yearEnd } },
+      by: ["category"],
+      where: {
+        condominiumId,
+        deletedAt: null,
+        date: { gte: yearStart, lte: yearEnd },
+      },
       _sum: { amount: true },
-      orderBy: { _sum: { amount: 'desc' } },
+      orderBy: { _sum: { amount: "desc" } },
       take: 1,
     }),
   ]);
@@ -434,13 +481,13 @@ export async function getExpenseStats(
   const topCategory = topCategoryRaw?.category
     ? {
         category: topCategoryRaw.category,
-        total: topCategoryRaw._sum.amount ?? new Prisma.Decimal(0),
-        percentage:
-          yearlyTotal.gt(0)
-            ? Math.round(
-                Number(topCategoryRaw._sum.amount ?? 0) / Number(yearlyTotal) * 100,
-              )
-            : 0,
+        total: topCategoryRaw._sum?.amount ?? new Prisma.Decimal(0),
+        percentage: yearlyTotal.gt(0)
+          ? Math.round(
+              (Number(topCategoryRaw._sum?.amount ?? 0) / Number(yearlyTotal)) *
+                100,
+            )
+          : 0,
       }
     : null;
 
@@ -465,8 +512,8 @@ export async function listSuppliers(condominiumId: string): Promise<string[]> {
   const rows = await prisma.expense.findMany({
     where: { condominiumId, deletedAt: null, supplier: { not: null } },
     select: { supplier: true },
-    distinct: ['supplier'],
-    orderBy: { supplier: 'asc' },
+    distinct: ["supplier"],
+    orderBy: { supplier: "asc" },
   });
   return rows.map((r) => r.supplier as string);
 }
