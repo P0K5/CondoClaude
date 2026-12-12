@@ -23,6 +23,10 @@ import { Prisma, type User } from "@prisma/client";
 // Mocks
 // ---------------------------------------------------------------------------
 
+jest.mock("@/src/navigation", () => ({
+  Link: ({ children, ...props }: any) => <a {...props}>{children}</a>,
+}));
+
 jest.mock("next-intl", () => ({
   useTranslations:
     (namespace: string) => (key: string, vars?: Record<string, unknown>) => {

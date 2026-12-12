@@ -1,13 +1,13 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { PageHeader } from '@/components/common/PageHeader';
-import { FeesClient } from './fees-client';
-import { getQuotas } from '@/services/quota.service';
-import type { QuotaFilter } from '@/services/quota.service';
-import { prisma } from '@/lib/prisma';
-import { Button } from '@/components/ui/button';
-import { Link, redirect } from '@/src/navigation';
-import type { QuotaType } from '@prisma/client';
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getServerSession } from "@/lib/auth/session";
+import { PageHeader } from "@/components/common/PageHeader";
+import { FeesClient } from "./fees-client";
+import { getQuotas } from "@/services/quota.service";
+import type { QuotaFilter } from "@/services/quota.service";
+import { prisma } from "@/lib/prisma";
+import { Button } from "@/components/ui/button";
+import { Link, redirect } from "@/src/navigation";
+import type { QuotaType } from "@prisma/client";
 
 interface FeesPageProps {
   params: Promise<{ locale: string }>;
@@ -21,26 +21,29 @@ interface FeesPageProps {
   }>;
 }
 
-export default async function FeesPage({ params, searchParams }: FeesPageProps) {
+export default async function FeesPage({
+  params,
+  searchParams,
+}: FeesPageProps) {
   const [{ locale }, resolvedSearch, session] = await Promise.all([
     params,
     searchParams,
     getServerSession(),
   ]);
   setRequestLocale(locale);
-  const t = await getTranslations('fees');
+  const t = await getTranslations("fees");
 
   if (!session?.user?.condominiumId) {
-    return redirect({ href: '/auth/signin', locale });
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;
-  const page = parseInt(resolvedSearch.page || '1', 10);
-  const search = resolvedSearch.search || '';
-  const typeFilter = resolvedSearch.type || '';
-  const statusFilter = resolvedSearch.status || '';
-  const kindFilter = resolvedSearch.kind || '';
-  const yearFilter = resolvedSearch.year || '';
+  const page = parseInt(resolvedSearch.page || "1", 10);
+  const search = resolvedSearch.search || "";
+  const typeFilter = resolvedSearch.type || "";
+  const statusFilter = resolvedSearch.status || "";
+  const kindFilter = resolvedSearch.kind || "";
+  const yearFilter = resolvedSearch.year || "";
 
   // Build filters
   const filters: QuotaFilter = {};
@@ -49,7 +52,7 @@ export default async function FeesPage({ params, searchParams }: FeesPageProps) 
     filters.search = search;
   }
 
-  if (typeFilter && typeFilter !== 'all') {
+  if (typeFilter && typeFilter !== "all") {
     filters.type = typeFilter as QuotaType;
   }
 
@@ -64,18 +67,18 @@ export default async function FeesPage({ params, searchParams }: FeesPageProps) 
       pageSize: 20,
     });
   } catch (error) {
-    console.error('Failed to load fees:', error);
+    console.error("Failed to load fees:", error);
     data = null;
   }
 
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title={t('listing.title')}
-        description={t('listing.description')}
+        title={t("listing.title")}
+        description={t("listing.description")}
         actions={
           <Link href="/financial/fees/new">
-            <Button>{t('listing.createButton')}</Button>
+            <Button>{t("listing.createButton")}</Button>
           </Link>
         }
       />

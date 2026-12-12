@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { useState, useRef } from 'react';
-import { useTranslations } from 'next-intl';
-import { useRouter } from '@/src/navigation';
-import { useSearchParams } from 'next/navigation';
-import { Button } from '@/components/ui/button';
+import { useState, useRef } from "react";
+import { useTranslations } from "next-intl";
+import { useRouter } from "@/src/navigation";
+import { useSearchParams } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -12,19 +12,25 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { FilterBar, type FilterDefinition } from '@/components/common/FilterBar';
-import { EmptyState } from '@/components/common/EmptyState';
-import { KPICard } from '@/components/common/KPICard';
-import { MoreVertical, CreditCard } from 'lucide-react';
-import type { PaginatedPayments, PaymentWithDetails } from '@/services/payment.service';
-import type { PaymentKPIs } from './actions';
+} from "@/components/ui/dropdown-menu";
+import {
+  FilterBar,
+  type FilterDefinition,
+} from "@/components/common/FilterBar";
+import { EmptyState } from "@/components/common/EmptyState";
+import { KPICard } from "@/components/common/KPICard";
+import { MoreVertical, CreditCard } from "lucide-react";
+import type {
+  PaginatedPayments,
+  PaymentWithDetails,
+} from "@/services/payment.service";
+import type { PaymentKPIs } from "./actions";
 
 interface PaymentsClientProps {
   data: PaginatedPayments | null;
@@ -41,11 +47,11 @@ interface PaymentsClientProps {
 }
 
 const PAYMENT_METHODS = {
-  TRANSFER: 'Bank Transfer',
-  MBWAY: 'MB WAY',
-  CASH: 'Cash',
-  CHECK: 'Check',
-  OTHER: 'Other',
+  TRANSFER: "Bank Transfer",
+  MBWAY: "MB WAY",
+  CASH: "Cash",
+  CHECK: "Check",
+  OTHER: "Other",
 };
 
 export function PaymentsClient({
@@ -55,17 +61,17 @@ export function PaymentsClient({
   condominiumId,
   searchParams,
 }: PaymentsClientProps) {
-  const t = useTranslations('payments');
-  const tCommon = useTranslations('common');
+  const t = useTranslations("payments");
+  const tCommon = useTranslations("common");
   const router = useRouter();
   const params = useSearchParams();
-  const [searchInput, setSearchInput] = useState(searchParams.search || '');
+  const [searchInput, setSearchInput] = useState(searchParams.search || "");
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center py-12 px-4 flex-1">
-        <p className="text-status-danger">{t('listing.error')}</p>
+        <p className="text-status-danger">{t("listing.error")}</p>
       </div>
     );
   }
@@ -75,69 +81,69 @@ export function PaymentsClient({
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     searchDebounceRef.current = setTimeout(() => {
       const newParams = new URLSearchParams(params);
-      if (value) newParams.set('search', value);
-      else newParams.delete('search');
-      newParams.set('page', '1');
+      if (value) newParams.set("search", value);
+      else newParams.delete("search");
+      newParams.set("page", "1");
       router.push(`/financial/payments?${newParams.toString()}`);
     }, 350);
   };
 
   const handleFilterChange = (filterId: string, value: string) => {
     const newParams = new URLSearchParams(params);
-    if (value && value !== 'all') newParams.set(filterId, value);
+    if (value && value !== "all") newParams.set(filterId, value);
     else newParams.delete(filterId);
-    newParams.set('page', '1');
+    newParams.set("page", "1");
     router.push(`/financial/payments?${newParams.toString()}`);
   };
 
-  const handleDateChange = (dateType: 'dateFrom' | 'dateTo', value: string) => {
+  const handleDateChange = (dateType: "dateFrom" | "dateTo", value: string) => {
     const newParams = new URLSearchParams(params);
     if (value) newParams.set(dateType, value);
     else newParams.delete(dateType);
-    newParams.set('page', '1');
+    newParams.set("page", "1");
     router.push(`/financial/payments?${newParams.toString()}`);
   };
 
   const handleReset = () => {
-    setSearchInput('');
+    setSearchInput("");
     router.push("/financial/payments");
   };
 
   const filters: FilterDefinition[] = [
     {
-      id: 'method',
-      label: t('filters.methodFilter'),
+      id: "method",
+      label: t("filters.methodFilter"),
       options: [
-        { value: 'all', label: t('filters.allMethods') },
-        { value: 'TRANSFER', label: 'Bank Transfer' },
-        { value: 'MBWAY', label: 'MB WAY' },
-        { value: 'CASH', label: 'Cash' },
-        { value: 'CHECK', label: 'Check' },
-        { value: 'OTHER', label: 'Other' },
+        { value: "all", label: t("filters.allMethods") },
+        { value: "TRANSFER", label: "Bank Transfer" },
+        { value: "MBWAY", label: "MB WAY" },
+        { value: "CASH", label: "Cash" },
+        { value: "CHECK", label: "Check" },
+        { value: "OTHER", label: "Other" },
       ],
     },
   ];
 
   const filterValues = {
-    method: searchParams.method || 'all',
+    method: searchParams.method || "all",
   };
 
   const isFiltered =
     !!searchInput ||
-    (!!searchParams.method && searchParams.method !== 'all') ||
+    (!!searchParams.method && searchParams.method !== "all") ||
     !!searchParams.dateFrom ||
     !!searchParams.dateTo;
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('pt-PT', {
-      style: 'currency',
-      currency: 'EUR',
+    return new Intl.NumberFormat("pt-PT", {
+      style: "currency",
+      currency: "EUR",
     }).format(amount);
   };
 
   const formatDate = (date: Date | string) => {
-    const d = typeof date === 'string' ? new Date(date) : date;
-    return d.toLocaleDateString('pt-PT');
+    const d = typeof date === "string" ? new Date(date) : date;
+    return d.toLocaleDateString("pt-PT");
   };
 
   const handleViewDetails = (paymentId: string) => {
@@ -145,12 +151,12 @@ export function PaymentsClient({
   };
 
   const handleDownloadReceipt = (paymentId: string) => {
-    window.open(`/api/receipts/${paymentId}/pdf`, '_blank');
+    window.open(`/api/receipts/${paymentId}/pdf`, "_blank");
   };
 
   const handleResendEmail = () => {
-    console.log('Resend receipt email - feature coming soon');
-    alert('Resend receipt email feature will be available soon');
+    console.log("Resend receipt email - feature coming soon");
+    alert("Resend receipt email feature will be available soon");
   };
 
   return (
@@ -160,46 +166,46 @@ export function PaymentsClient({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-6 border-b border-border">
           <KPICard
             icon={<CreditCard size={24} />}
-            label={t('kpi.thisMonth')}
+            label={t("kpi.thisMonth")}
             value={formatCurrency(kpiData.thisMonth.totalAmount)}
             trend={
               kpiData.thisMonth.paymentCount > 0
                 ? {
                     percentage: kpiData.thisMonth.paymentCount,
-                    direction: 'up' as const,
+                    direction: "up" as const,
                   }
                 : undefined
             }
           />
           <KPICard
             icon={<CreditCard size={24} />}
-            label={t('kpi.outstanding')}
+            label={t("kpi.outstanding")}
             value={formatCurrency(kpiData.outstanding.totalAmount)}
             trend={
               kpiData.outstanding.chargeCount > 0
                 ? {
                     percentage: kpiData.outstanding.chargeCount,
-                    direction: 'down' as const,
+                    direction: "down" as const,
                   }
                 : undefined
             }
           />
           <KPICard
             icon={<CreditCard size={24} />}
-            label={t('kpi.overdue')}
+            label={t("kpi.overdue")}
             value={formatCurrency(kpiData.overdue.totalAmount)}
             trend={
               kpiData.overdue.chargeCount > 0
                 ? {
                     percentage: kpiData.overdue.chargeCount,
-                    direction: 'down' as const,
+                    direction: "down" as const,
                   }
                 : undefined
             }
             className={
               kpiData.overdue.chargeCount > 0
-                ? 'border-l-4 border-l-status-danger'
-                : ''
+                ? "border-l-4 border-l-status-danger"
+                : ""
             }
           />
         </div>
@@ -213,7 +219,7 @@ export function PaymentsClient({
         searchValue={searchInput}
         onSearchChange={handleSearchChange}
         onReset={handleReset}
-        searchPlaceholder={t('filters.searchPlaceholder')}
+        searchPlaceholder={t("filters.searchPlaceholder")}
       />
 
       {/* Content */}
@@ -222,18 +228,17 @@ export function PaymentsClient({
           {isFiltered ? (
             <EmptyState
               icon={<CreditCard size={48} />}
-              title={t('listing.noResults.title')}
-              description={t('listing.noResults.description')}
+              title={t("listing.noResults.title")}
+              description={t("listing.noResults.description")}
             />
           ) : (
             <EmptyState
               icon={<CreditCard size={48} />}
-              title={t('listing.empty.title')}
-              description={t('listing.empty.description')}
+              title={t("listing.empty.title")}
+              description={t("listing.empty.description")}
               action={{
-                label: t('listing.createButton'),
-                onClick: () =>
-                  router.push("/financial/payments/new"),
+                label: t("listing.createButton"),
+                onClick: () => router.push("/financial/payments/new"),
               }}
             />
           )}
@@ -245,15 +250,17 @@ export function PaymentsClient({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('table.receipt')}</TableHead>
-                  <TableHead>{t('table.unit')}</TableHead>
-                  <TableHead>{t('table.owner')}</TableHead>
+                  <TableHead>{t("table.receipt")}</TableHead>
+                  <TableHead>{t("table.unit")}</TableHead>
+                  <TableHead>{t("table.owner")}</TableHead>
                   <TableHead className="text-right">
-                    {t('table.amount')}
+                    {t("table.amount")}
                   </TableHead>
-                  <TableHead>{t('table.method')}</TableHead>
-                  <TableHead>{t('table.date')}</TableHead>
-                  <TableHead className="text-right">{t('table.actions')}</TableHead>
+                  <TableHead>{t("table.method")}</TableHead>
+                  <TableHead>{t("table.date")}</TableHead>
+                  <TableHead className="text-right">
+                    {t("table.actions")}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -268,7 +275,7 @@ export function PaymentsClient({
                     </TableCell>
                     <TableCell>{payment.unit.identifier}</TableCell>
                     <TableCell>
-                      {payment.unit.currentOwner?.name || '—'}
+                      {payment.unit.currentOwner?.name || "—"}
                     </TableCell>
                     <TableCell className="text-right">
                       {formatCurrency(Number(payment.amount))}
@@ -293,22 +300,24 @@ export function PaymentsClient({
                             className="h-8 w-8 p-0"
                           >
                             <MoreVertical size={16} />
-                            <span className="sr-only">{t('table.actions')}</span>
+                            <span className="sr-only">
+                              {t("table.actions")}
+                            </span>
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
                             onClick={() => handleViewDetails(payment.id)}
                           >
-                            {t('actions.view')}
+                            {t("actions.view")}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => handleDownloadReceipt(payment.id)}
                           >
-                            {t('actions.download')}
+                            {t("actions.download")}
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={handleResendEmail}>
-                            {t('actions.resend')}
+                            {t("actions.resend")}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -323,8 +332,8 @@ export function PaymentsClient({
           {data.totalPages > 1 && (
             <div className="flex items-center justify-between py-4 border-t border-border">
               <p className="text-sm text-muted-foreground">
-                {tCommon('pagination.page')} {data.page} {tCommon('pagination.of')}{' '}
-                {data.totalPages}
+                {tCommon("pagination.page")} {data.page}{" "}
+                {tCommon("pagination.of")} {data.totalPages}
               </p>
               <div className="flex gap-2">
                 <Button
@@ -333,13 +342,11 @@ export function PaymentsClient({
                   disabled={data.page === 1}
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
-                    newParams.set('page', String(data.page - 1));
-                    router.push(
-                      `/financial/payments?${newParams.toString()}`
-                    );
+                    newParams.set("page", String(data.page - 1));
+                    router.push(`/financial/payments?${newParams.toString()}`);
                   }}
                 >
-                  {tCommon('pagination.previous')}
+                  {tCommon("pagination.previous")}
                 </Button>
                 <Button
                   variant="outline"
@@ -347,13 +354,11 @@ export function PaymentsClient({
                   disabled={data.page === data.totalPages}
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
-                    newParams.set('page', String(data.page + 1));
-                    router.push(
-                      `/financial/payments?${newParams.toString()}`
-                    );
+                    newParams.set("page", String(data.page + 1));
+                    router.push(`/financial/payments?${newParams.toString()}`);
                   }}
                 >
-                  {tCommon('pagination.next')}
+                  {tCommon("pagination.next")}
                 </Button>
               </div>
             </div>

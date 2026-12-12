@@ -23,7 +23,7 @@ import { getOutstandingChargesForFormAction } from "../actions";
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 
-jest.mock("next/navigation", () => ({
+jest.mock("@/src/navigation", () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),
 }));
 
@@ -89,7 +89,6 @@ const mockUnits = [
 
 const defaultProps = {
   condominiumId: "condo-1",
-  locale: "pt",
   initialUnits: mockUnits,
   preselectedUnitId: undefined,
   preselectedChargeId: undefined,
@@ -456,7 +455,7 @@ describe("PaymentFormClient", () => {
       const cancelButton = screen.getByRole("button", { name: "Cancel" });
       fireEvent.click(cancelButton);
 
-      expect(mockPush).toHaveBeenCalledWith("/pt/financial/payments");
+      expect(mockPush).toHaveBeenCalledWith("/financial/payments");
     });
   });
 

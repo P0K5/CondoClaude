@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/src/navigation";
 import {
   FileDown,
   Mail,
@@ -215,12 +216,9 @@ export function PaymentDetailClient({
       <nav className="flex items-center gap-2 text-sm text-muted-foreground">
         <span>{t("breadcrumb.financial")}</span>
         <span>/</span>
-        <a
-          href="/financial/payments"
-          className="hover:text-foreground"
-        >
+        <Link href="/financial/payments" className="hover:text-foreground">
           {t("breadcrumb.payments")}
-        </a>
+        </Link>
         <span>/</span>
         <span className="text-foreground font-medium font-mono">
           {payment.receiptNumber}

@@ -311,8 +311,7 @@ export function FeesClient({
               description={t("listing.empty.description")}
               action={{
                 label: t("listing.createButton"),
-                onClick: () =>
-                  router.push("/financial/fees/extraordinary/new"),
+                onClick: () => router.push("/financial/fees/extraordinary/new"),
               }}
             />
           )}
@@ -413,9 +412,7 @@ export function FeesClient({
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem
                                   onClick={() =>
-                                    router.push(
-                                      `/financial/fees/${quota.id}`,
-                                    )
+                                    router.push(`/financial/fees/${quota.id}`)
                                   }
                                 >
                                   {t("actions.view")}
@@ -453,9 +450,7 @@ export function FeesClient({
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
                     newParams.set("page", String(data.page - 1));
-                    router.push(
-                      `/financial/fees?${newParams.toString()}`,
-                    );
+                    router.push(`/financial/fees?${newParams.toString()}`);
                   }}
                 >
                   {tCommon("pagination.previous")}
@@ -467,9 +462,7 @@ export function FeesClient({
                   onClick={() => {
                     const newParams = new URLSearchParams(params);
                     newParams.set("page", String(data.page + 1));
-                    router.push(
-                      `/financial/fees?${newParams.toString()}`,
-                    );
+                    router.push(`/financial/fees?${newParams.toString()}`);
                   }}
                 >
                   {tCommon("pagination.next")}

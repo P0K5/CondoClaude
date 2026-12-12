@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
-import { useRouter } from '@/src/navigation';
-import { useTranslations } from 'next-intl';
-import type { QuotaType, DistributionMethod } from '@prisma/client';
-import { PageHeader } from '@/components/common/PageHeader';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { useState, useCallback } from "react";
+import { useRouter } from "@/src/navigation";
+import { useTranslations } from "next-intl";
+import type { QuotaType, DistributionMethod } from "@prisma/client";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -16,23 +16,23 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { cn } from '@/lib/utils';
-import { calculateDistributionAction, createQuotaAction } from '../actions';
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { calculateDistributionAction, createQuotaAction } from "../actions";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
 interface WizardFormData {
-  type: QuotaType | '';
+  type: QuotaType | "";
   description: string;
   totalAmount: string;
   periodStart: string;
   periodEnd: string;
   dueDate: string;
   isRecurring: boolean;
-  distributionMethod: DistributionMethod | '';
+  distributionMethod: DistributionMethod | "";
 }
 
 interface DistributionRow {
@@ -52,19 +52,23 @@ interface StepErrors {
 // Constants
 // ---------------------------------------------------------------------------
 
-const FEE_TYPES: QuotaType[] = ['ORDINARY', 'EXTRAORDINARY', 'RESERVE_FUND'];
-const DISTRIBUTION_METHODS: DistributionMethod[] = ['BY_PERMILAGE', 'EQUAL', 'CUSTOM'];
+const FEE_TYPES: QuotaType[] = ["ORDINARY", "EXTRAORDINARY", "RESERVE_FUND"];
+const DISTRIBUTION_METHODS: DistributionMethod[] = [
+  "BY_PERMILAGE",
+  "EQUAL",
+  "CUSTOM",
+];
 
-const STEPS = ['details', 'distribution', 'review'] as const;
+const STEPS = ["details", "distribution", "review"] as const;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function formatCurrency(amount: number): string {
-  return Number(amount).toLocaleString('pt-PT', {
-    style: 'currency',
-    currency: 'EUR',
+  return Number(amount).toLocaleString("pt-PT", {
+    style: "currency",
+    currency: "EUR",
   });
 }
 
@@ -80,9 +84,9 @@ function StepIndicator({
   t: ReturnType<typeof useTranslations>;
 }) {
   const stepLabels = [
-    t('steps.details'),
-    t('steps.distribution'),
-    t('steps.review'),
+    t("steps.details"),
+    t("steps.distribution"),
+    t("steps.review"),
   ];
 
   return (
@@ -98,17 +102,17 @@ function StepIndicator({
             <div className="flex flex-col items-center">
               <div
                 className={cn(
-                  'flex items-center justify-center w-10 h-10 rounded-full text-sm font-semibold transition-colors',
-                  isActive && 'bg-primary text-primary-foreground',
-                  isCompleted && 'bg-status-success text-white',
-                  !isActive && !isCompleted && 'bg-muted text-muted-foreground',
+                  "flex items-center justify-center w-10 h-10 rounded-full text-sm font-semibold transition-colors",
+                  isActive && "bg-primary text-primary-foreground",
+                  isCompleted && "bg-status-success text-white",
+                  !isActive && !isCompleted && "bg-muted text-muted-foreground",
                 )}
-                aria-label={t('stepIndicator', {
+                aria-label={t("stepIndicator", {
                   current: stepNumber,
                   total: 3,
                   label,
                 })}
-                aria-current={isActive ? 'step' : undefined}
+                aria-current={isActive ? "step" : undefined}
               >
                 {isCompleted ? (
                   <svg
@@ -132,10 +136,10 @@ function StepIndicator({
               </div>
               <span
                 className={cn(
-                  'text-xs mt-1.5 font-medium',
-                  isActive && 'text-primary',
-                  isCompleted && 'text-status-success',
-                  !isActive && !isCompleted && 'text-muted-foreground',
+                  "text-xs mt-1.5 font-medium",
+                  isActive && "text-primary",
+                  isCompleted && "text-status-success",
+                  !isActive && !isCompleted && "text-muted-foreground",
                 )}
               >
                 {label}
@@ -146,8 +150,8 @@ function StepIndicator({
             {index < stepLabels.length - 1 && (
               <div
                 className={cn(
-                  'w-16 sm:w-24 h-0.5 mx-2 mb-5',
-                  index < currentStep ? 'bg-status-success' : 'bg-muted',
+                  "w-16 sm:w-24 h-0.5 mx-2 mb-5",
+                  index < currentStep ? "bg-status-success" : "bg-muted",
                 )}
               />
             )}
@@ -179,12 +183,12 @@ function StepFeeDetails({
         {/* Fee Type Radio Cards */}
         <div>
           <label className="block text-sm font-medium text-foreground mb-3">
-            {t('feeType')} *
+            {t("feeType")} *
           </label>
           <div
             className="grid grid-cols-1 sm:grid-cols-3 gap-3"
             role="radiogroup"
-            aria-label={t('feeType')}
+            aria-label={t("feeType")}
           >
             {FEE_TYPES.map((type) => (
               <button
@@ -193,12 +197,12 @@ function StepFeeDetails({
                 role="radio"
                 aria-checked={formData.type === type}
                 className={cn(
-                  'flex flex-col items-start p-4 rounded-lg border-2 transition-colors text-left cursor-pointer',
+                  "flex flex-col items-start p-4 rounded-lg border-2 transition-colors text-left cursor-pointer",
                   formData.type === type
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-primary/50',
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/50",
                 )}
-                onClick={() => onChange('type', type)}
+                onClick={() => onChange("type", type)}
               >
                 <span className="text-sm font-semibold text-foreground">
                   {t(`types.${type}`)}
@@ -220,13 +224,13 @@ function StepFeeDetails({
             htmlFor="description"
             className="block text-sm font-medium text-foreground mb-1.5"
           >
-            {t('description')} *
+            {t("description")} *
           </label>
           <Input
             id="description"
             value={formData.description}
-            onChange={(e) => onChange('description', e.target.value)}
-            placeholder={t('descriptionPlaceholder')}
+            onChange={(e) => onChange("description", e.target.value)}
+            placeholder={t("descriptionPlaceholder")}
           />
           {errors.description && (
             <p className="text-sm text-status-danger mt-1">
@@ -241,7 +245,7 @@ function StepFeeDetails({
             htmlFor="totalAmount"
             className="block text-sm font-medium text-foreground mb-1.5"
           >
-            {t('totalAmount')} *
+            {t("totalAmount")} *
           </label>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
@@ -254,8 +258,8 @@ function StepFeeDetails({
               min="0.01"
               className="pl-8"
               value={formData.totalAmount}
-              onChange={(e) => onChange('totalAmount', e.target.value)}
-              placeholder={t('totalAmountPlaceholder')}
+              onChange={(e) => onChange("totalAmount", e.target.value)}
+              placeholder={t("totalAmountPlaceholder")}
             />
           </div>
           {errors.totalAmount && (
@@ -272,13 +276,13 @@ function StepFeeDetails({
               htmlFor="periodStart"
               className="block text-sm font-medium text-foreground mb-1.5"
             >
-              {t('periodStart')} *
+              {t("periodStart")} *
             </label>
             <Input
               id="periodStart"
               type="date"
               value={formData.periodStart}
-              onChange={(e) => onChange('periodStart', e.target.value)}
+              onChange={(e) => onChange("periodStart", e.target.value)}
             />
             {errors.periodStart && (
               <p className="text-sm text-status-danger mt-1">
@@ -291,13 +295,13 @@ function StepFeeDetails({
               htmlFor="periodEnd"
               className="block text-sm font-medium text-foreground mb-1.5"
             >
-              {t('periodEnd')} *
+              {t("periodEnd")} *
             </label>
             <Input
               id="periodEnd"
               type="date"
               value={formData.periodEnd}
-              onChange={(e) => onChange('periodEnd', e.target.value)}
+              onChange={(e) => onChange("periodEnd", e.target.value)}
             />
             {errors.periodEnd && (
               <p className="text-sm text-status-danger mt-1">
@@ -310,13 +314,13 @@ function StepFeeDetails({
               htmlFor="dueDate"
               className="block text-sm font-medium text-foreground mb-1.5"
             >
-              {t('dueDate')} *
+              {t("dueDate")} *
             </label>
             <Input
               id="dueDate"
               type="date"
               value={formData.dueDate}
-              onChange={(e) => onChange('dueDate', e.target.value)}
+              onChange={(e) => onChange("dueDate", e.target.value)}
             />
             {errors.dueDate && (
               <p className="text-sm text-status-danger mt-1">
@@ -332,7 +336,7 @@ function StepFeeDetails({
             id="recurring"
             type="checkbox"
             checked={formData.isRecurring}
-            onChange={(e) => onChange('isRecurring', e.target.checked)}
+            onChange={(e) => onChange("isRecurring", e.target.checked)}
             className="mt-1 h-4 w-4 rounded border-input text-primary focus:ring-primary"
           />
           <div>
@@ -340,10 +344,10 @@ function StepFeeDetails({
               htmlFor="recurring"
               className="text-sm font-medium text-foreground cursor-pointer"
             >
-              {t('recurring')}
+              {t("recurring")}
             </label>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {t('recurringHelp')}
+              {t("recurringHelp")}
             </p>
           </div>
         </div>
@@ -377,7 +381,7 @@ function StepDistribution({
   onCustomAmountChange: (unitId: string, amount: string) => void;
   t: ReturnType<typeof useTranslations>;
 }) {
-  const isCustom = formData.distributionMethod === 'CUSTOM';
+  const isCustom = formData.distributionMethod === "CUSTOM";
   const totalAmount = parseFloat(formData.totalAmount) || 0;
 
   // Calculate running total for custom
@@ -399,12 +403,12 @@ function StepDistribution({
         {/* Distribution Method Cards */}
         <div>
           <label className="block text-sm font-medium text-foreground mb-3">
-            {t('distributionMethod')} *
+            {t("distributionMethod")} *
           </label>
           <div
             className="grid grid-cols-1 sm:grid-cols-3 gap-3"
             role="radiogroup"
-            aria-label={t('distributionMethod')}
+            aria-label={t("distributionMethod")}
           >
             {DISTRIBUTION_METHODS.map((method) => (
               <button
@@ -413,10 +417,10 @@ function StepDistribution({
                 role="radio"
                 aria-checked={formData.distributionMethod === method}
                 className={cn(
-                  'flex flex-col items-start p-4 rounded-lg border-2 transition-colors text-left cursor-pointer',
+                  "flex flex-col items-start p-4 rounded-lg border-2 transition-colors text-left cursor-pointer",
                   formData.distributionMethod === method
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-primary/50',
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/50",
                 )}
                 onClick={() => onMethodChange(method)}
               >
@@ -446,13 +450,13 @@ function StepDistribution({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('preview.unit')}</TableHead>
-                  <TableHead>{t('preview.owner')}</TableHead>
+                  <TableHead>{t("preview.unit")}</TableHead>
+                  <TableHead>{t("preview.owner")}</TableHead>
                   <TableHead className="text-right">
-                    {t('preview.permilage')}
+                    {t("preview.permilage")}
                   </TableHead>
                   <TableHead className="text-right">
-                    {t('preview.amount')}
+                    {t("preview.amount")}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -477,7 +481,7 @@ function StepDistribution({
                           onChange={(e) =>
                             onCustomAmountChange(row.unitId, e.target.value)
                           }
-                          aria-label={t('preview.amountFor', {
+                          aria-label={t("preview.amountFor", {
                             unit: row.identifier,
                           })}
                         />
@@ -493,7 +497,7 @@ function StepDistribution({
               <TableFooter>
                 <TableRow>
                   <TableCell colSpan={3} className="font-semibold text-right">
-                    {t('preview.total')}
+                    {t("preview.total")}
                   </TableCell>
                   <TableCell className="text-right font-semibold font-mono tabular-nums">
                     {isCustom
@@ -516,7 +520,7 @@ function StepDistribution({
             {!totalMatches && isCustom && (
               <p className="text-sm text-status-warning mt-3 flex items-center gap-2">
                 <span>&#9888;</span>
-                {t('totalMismatchWarning', {
+                {t("totalMismatchWarning", {
                   actual: formatCurrency(runningTotal),
                   expected: formatCurrency(totalAmount),
                 })}
@@ -525,24 +529,24 @@ function StepDistribution({
 
             {hasRounding && !isCustom && (
               <p className="text-xs text-muted-foreground mt-3">
-                {t('roundingNote', {
+                {t("roundingNote", {
                   method:
-                    formData.distributionMethod === 'BY_PERMILAGE'
-                      ? t('methods.BY_PERMILAGE')
-                      : t('methods.EQUAL'),
+                    formData.distributionMethod === "BY_PERMILAGE"
+                      ? t("methods.BY_PERMILAGE")
+                      : t("methods.EQUAL"),
                 })}
               </p>
             )}
 
             {isCustom && (
               <p className="text-xs text-muted-foreground mt-3">
-                {t('customNote')}
+                {t("customNote")}
               </p>
             )}
 
             {inactiveCount > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
-                {t('inactiveNote', { count: inactiveCount })}
+                {t("inactiveNote", { count: inactiveCount })}
               </p>
             )}
           </div>
@@ -580,30 +584,30 @@ function StepReview({
   const totalAmount = parseFloat(formData.totalAmount) || 0;
 
   const methodLabels: Record<string, string> = {
-    BY_PERMILAGE: t('methods.BY_PERMILAGE'),
-    EQUAL: t('methods.EQUAL'),
-    CUSTOM: t('methods.CUSTOM'),
+    BY_PERMILAGE: t("methods.BY_PERMILAGE"),
+    EQUAL: t("methods.EQUAL"),
+    CUSTOM: t("methods.CUSTOM"),
   };
 
   return (
     <Card>
       <CardContent className="p-6 space-y-6">
         <h2 className="text-lg font-semibold text-foreground">
-          {t('review.title')}
+          {t("review.title")}
         </h2>
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
           <div>
             <dt className="text-sm text-muted-foreground">
-              {t('review.type')}
+              {t("review.type")}
             </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
-              {formData.type ? tFeeTypes(formData.type) : '—'}
+              {formData.type ? tFeeTypes(formData.type) : "—"}
             </dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">
-              {t('review.description')}
+              {t("review.description")}
             </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
               {formData.description}
@@ -611,7 +615,7 @@ function StepReview({
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">
-              {t('review.total')}
+              {t("review.total")}
             </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
               {formatCurrency(totalAmount)}
@@ -619,17 +623,17 @@ function StepReview({
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">
-              {t('review.distribution')}
+              {t("review.distribution")}
             </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
               {formData.distributionMethod
                 ? methodLabels[formData.distributionMethod]
-                : '—'}
+                : "—"}
             </dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">
-              {t('review.period')}
+              {t("review.period")}
             </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
               {formData.periodStart} &ndash; {formData.periodEnd}
@@ -637,7 +641,7 @@ function StepReview({
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">
-              {t('review.dueDate')}
+              {t("review.dueDate")}
             </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
               {formData.dueDate}
@@ -645,18 +649,20 @@ function StepReview({
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">
-              {t('review.recurring')}
+              {t("review.recurring")}
             </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
               {formData.isRecurring
-                ? t('review.recurringYes')
-                : t('review.recurringNo')}
+                ? t("review.recurringYes")
+                : t("review.recurringNo")}
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">{t('review.unitsLabel')}</dt>
+            <dt className="text-sm text-muted-foreground">
+              {t("review.unitsLabel")}
+            </dt>
             <dd className="text-sm font-medium text-foreground mt-0.5">
-              {t('review.units', { count: distribution.length })}
+              {t("review.units", { count: distribution.length })}
             </dd>
           </div>
         </dl>
@@ -665,18 +671,14 @@ function StepReview({
         <div className="flex items-start gap-3 p-4 rounded-lg bg-status-warning/10 border border-status-warning/30">
           <span className="text-status-warning text-lg">&#9888;</span>
           <p className="text-sm text-foreground">
-            {t('review.warning', { count: distribution.length })}
+            {t("review.warning", { count: distribution.length })}
           </p>
         </div>
 
         {/* Submit */}
         <div className="flex justify-end">
-          <Button
-            onClick={onSubmit}
-            disabled={isSubmitting}
-            size="lg"
-          >
-            {isSubmitting ? t('review.creating') : t('review.createFee')}
+          <Button onClick={onSubmit} disabled={isSubmitting} size="lg">
+            {isSubmitting ? t("review.creating") : t("review.createFee")}
           </Button>
         </div>
       </CardContent>
@@ -692,23 +694,21 @@ interface FeeWizardClientProps {
   condominiumId: string;
 }
 
-export function FeeWizardClient({
-  condominiumId,
-}: FeeWizardClientProps) {
-  const t = useTranslations('fees.wizard');
-  const tFeeTypes = useTranslations('fees.types');
+export function FeeWizardClient({ condominiumId }: FeeWizardClientProps) {
+  const t = useTranslations("fees.wizard");
+  const tFeeTypes = useTranslations("fees.types");
   const router = useRouter();
 
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState<WizardFormData>({
-    type: '',
-    description: '',
-    totalAmount: '',
-    periodStart: '',
-    periodEnd: '',
-    dueDate: '',
+    type: "",
+    description: "",
+    totalAmount: "",
+    periodStart: "",
+    periodEnd: "",
+    dueDate: "",
     isRecurring: false,
-    distributionMethod: '',
+    distributionMethod: "",
   });
   const [errors, setErrors] = useState<StepErrors>({});
   const [distribution, setDistribution] = useState<DistributionRow[]>([]);
@@ -744,31 +744,31 @@ export function FeeWizardClient({
     const newErrors: StepErrors = {};
 
     if (!formData.type) {
-      newErrors.type = t('validation.typeRequired');
+      newErrors.type = t("validation.typeRequired");
     }
     if (!formData.description.trim()) {
-      newErrors.description = t('validation.descriptionRequired');
+      newErrors.description = t("validation.descriptionRequired");
     }
     if (!formData.totalAmount) {
-      newErrors.totalAmount = t('validation.amountRequired');
+      newErrors.totalAmount = t("validation.amountRequired");
     } else if (parseFloat(formData.totalAmount) <= 0) {
-      newErrors.totalAmount = t('validation.amountPositive');
+      newErrors.totalAmount = t("validation.amountPositive");
     }
     if (!formData.periodStart) {
-      newErrors.periodStart = t('validation.periodStartRequired');
+      newErrors.periodStart = t("validation.periodStartRequired");
     }
     if (!formData.periodEnd) {
-      newErrors.periodEnd = t('validation.periodEndRequired');
+      newErrors.periodEnd = t("validation.periodEndRequired");
     }
     if (!formData.dueDate) {
-      newErrors.dueDate = t('validation.dueDateRequired');
+      newErrors.dueDate = t("validation.dueDateRequired");
     }
     if (
       formData.periodStart &&
       formData.periodEnd &&
       formData.periodStart >= formData.periodEnd
     ) {
-      newErrors.periodEnd = t('validation.periodEndAfterStart');
+      newErrors.periodEnd = t("validation.periodEndAfterStart");
     }
 
     setErrors(newErrors);
@@ -802,7 +802,7 @@ export function FeeWizardClient({
           setDistribution(result.data.distribution);
           setInactiveCount(result.data.inactiveCount);
           // Initialize custom amounts from calculated values
-          if (method === 'CUSTOM') {
+          if (method === "CUSTOM") {
             const initial: Record<string, string> = {};
             result.data.distribution.forEach((row) => {
               initial[row.unitId] = row.amount;
@@ -818,7 +818,7 @@ export function FeeWizardClient({
       } catch {
         setErrors((prev) => ({
           ...prev,
-          distribution: t('errors.fetchDistribution'),
+          distribution: t("errors.fetchDistribution"),
         }));
       } finally {
         setIsLoadingDistribution(false);
@@ -863,17 +863,15 @@ export function FeeWizardClient({
     const newErrors: StepErrors = {};
 
     if (!formData.distributionMethod) {
-      newErrors.distributionMethod = t(
-        'validation.distributionMethodRequired',
-      );
+      newErrors.distributionMethod = t("validation.distributionMethodRequired");
     }
 
     if (distribution.length === 0 && formData.distributionMethod) {
-      newErrors.distribution = t('errors.fetchDistribution');
+      newErrors.distribution = t("errors.fetchDistribution");
     }
 
     // For custom method, validate total matches
-    if (formData.distributionMethod === 'CUSTOM') {
+    if (formData.distributionMethod === "CUSTOM") {
       const totalAmount = parseFloat(formData.totalAmount) || 0;
       const customTotal = distribution.reduce((sum, row) => {
         const val = parseFloat(customAmounts[row.unitId] ?? row.amount);
@@ -881,7 +879,7 @@ export function FeeWizardClient({
       }, 0);
 
       if (Math.abs(customTotal - totalAmount) >= 0.01) {
-        newErrors.distribution = t('totalMismatchWarning', {
+        newErrors.distribution = t("totalMismatchWarning", {
           actual: formatCurrency(customTotal),
           expected: formatCurrency(totalAmount),
         });
@@ -920,8 +918,10 @@ export function FeeWizardClient({
       const totalAmount = parseFloat(formData.totalAmount);
 
       // Build custom distribution entries if using CUSTOM method
-      let customDistribution: Array<{ unitId: string; amount: number }> | undefined;
-      if (formData.distributionMethod === 'CUSTOM') {
+      let customDistribution:
+        | Array<{ unitId: string; amount: number }>
+        | undefined;
+      if (formData.distributionMethod === "CUSTOM") {
         customDistribution = distribution.map((row) => ({
           unitId: row.unitId,
           amount: parseFloat(customAmounts[row.unitId] ?? row.amount),
@@ -947,7 +947,7 @@ export function FeeWizardClient({
         setErrors({ submit: result.error });
       }
     } catch {
-      setErrors({ submit: t('errors.createFee') });
+      setErrors({ submit: t("errors.createFee") });
     } finally {
       setIsSubmitting(false);
     }
@@ -959,7 +959,7 @@ export function FeeWizardClient({
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title={t('title')} />
+      <PageHeader title={t("title")} />
 
       <StepIndicator currentStep={currentStep} t={t} />
 
@@ -1016,17 +1016,17 @@ export function FeeWizardClient({
               variant="outline"
               onClick={() => router.push("/financial/fees")}
             >
-              {t('cancel')}
+              {t("cancel")}
             </Button>
           ) : (
             <Button variant="outline" onClick={handleBack}>
-              {t('back')}
+              {t("back")}
             </Button>
           )}
         </div>
         <div>
           {currentStep < STEPS.length - 1 && (
-            <Button onClick={handleNext}>{t('next')}</Button>
+            <Button onClick={handleNext}>{t("next")}</Button>
           )}
         </div>
       </div>

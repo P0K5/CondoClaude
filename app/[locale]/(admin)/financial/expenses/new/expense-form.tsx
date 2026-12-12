@@ -1,29 +1,35 @@
-'use client';
+"use client";
 
-import { useState, useRef, useCallback, useTransition, useEffect, type ChangeEvent } from 'react';
-import { useRouter } from '@/src/navigation';
-import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import {
+  useState,
+  useRef,
+  useCallback,
+  useTransition,
+  useEffect,
+  type ChangeEvent,
+} from "react";
+import { useRouter } from "@/src/navigation";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Card, CardContent } from '@/components/ui/card';
-import { PageHeader } from '@/components/common/PageHeader';
+} from "@/components/ui/select";
+import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/common/PageHeader";
+import { FileText, X, Upload, AlertTriangle } from "lucide-react";
 import {
-  FileText,
-  X,
-  Upload,
-  AlertTriangle,
-} from 'lucide-react';
-import { createExpenseAction, updateExpenseAction, getActiveBudgetCategoriesAction } from '../actions';
-import type { SerializedExpense, BudgetCategoryOption } from '../actions';
-import { EXPENSE_CATEGORY_CONFIG } from '../expenses-client';
+  createExpenseAction,
+  updateExpenseAction,
+  getActiveBudgetCategoriesAction,
+} from "../actions";
+import type { SerializedExpense, BudgetCategoryOption } from "../actions";
+import { EXPENSE_CATEGORY_CONFIG } from "../expenses-client";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -31,8 +37,13 @@ import { EXPENSE_CATEGORY_CONFIG } from '../expenses-client';
 
 const MAX_ATTACHMENTS = 10;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-const ALLOWED_EXTENSIONS = '.pdf,.jpg,.jpeg,.png,.webp';
+const ALLOWED_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+const ALLOWED_EXTENSIONS = ".pdf,.jpg,.jpeg,.png,.webp";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -67,11 +78,11 @@ function todayString(): string {
 }
 
 function isImageMime(mime: string | null) {
-  return mime?.startsWith('image/') ?? false;
+  return mime?.startsWith("image/") ?? false;
 }
 
 function isImageFile(file: File) {
-  return file.type.startsWith('image/');
+  return file.type.startsWith("image/");
 }
 
 // ---------------------------------------------------------------------------
@@ -80,27 +91,33 @@ function isImageFile(file: File) {
 
 export function ExpenseForm({ expense }: ExpenseFormProps) {
   const isEdit = !!expense;
-  const t = useTranslations('expenses');
+  const t = useTranslations("expenses");
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   // Form state
-  const [category, setCategory] = useState(expense?.category ?? '');
-  const [description, setDescription] = useState(expense?.description ?? '');
-  const [amount, setAmount] = useState(expense?.amount ?? '');
+  const [category, setCategory] = useState(expense?.category ?? "");
+  const [description, setDescription] = useState(expense?.description ?? "");
+  const [amount, setAmount] = useState(expense?.amount ?? "");
   const [date, setDate] = useState<string>(
     expense?.date ? expense.date.substring(0, 10) : todayString(),
   );
-  const [supplier, setSupplier] = useState(expense?.supplier ?? '');
-  const [invoiceNumber, setInvoiceNumber] = useState(expense?.invoiceNumber ?? '');
-  const [budgetCategoryId, setBudgetCategoryId] = useState<string>(
-    expense?.budgetCategoryId ?? '',
+  const [supplier, setSupplier] = useState(expense?.supplier ?? "");
+  const [invoiceNumber, setInvoiceNumber] = useState(
+    expense?.invoiceNumber ?? "",
   );
-  const [budgetCategories, setBudgetCategories] = useState<BudgetCategoryOption[]>([]);
+  const [budgetCategoryId, setBudgetCategoryId] = useState<string>(
+    expense?.budgetCategoryId ?? "",
+  );
+  const [budgetCategories, setBudgetCategories] = useState<
+    BudgetCategoryOption[]
+  >([]);
 
   // Load budget categories for the selected date's fiscal year
   useEffect(() => {
-    const fiscalYear = date ? new Date(date).getFullYear() : new Date().getFullYear();
+    const fiscalYear = date
+      ? new Date(date).getFullYear()
+      : new Date().getFullYear();
     getActiveBudgetCategoriesAction(fiscalYear).then((result) => {
       if (result.success) setBudgetCategories(result.data);
     });
@@ -108,9 +125,9 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
 
   // Attachment state
   const [newFiles, setNewFiles] = useState<UploadedFile[]>([]);
-  const [existingAttachments, setExistingAttachments] = useState<ExistingAttachment[]>(
-    expense?.attachments.map((a) => ({ ...a, markedForRemoval: false })) ?? [],
-  );
+  const [existingAttachments, setExistingAttachments] = useState<
+    ExistingAttachment[]
+  >(expense?.attachments.map((a) => ({ ...a, markedForRemoval: false })) ?? []);
 
   // UI state
   const [isDragOver, setIsDragOver] = useState(false);
@@ -124,25 +141,35 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
   // ---------------------------------------------------------------------------
 
   const activeAttachmentCount =
-    existingAttachments.filter((a) => !a.markedForRemoval).length + newFiles.length;
+    existingAttachments.filter((a) => !a.markedForRemoval).length +
+    newFiles.length;
 
   const validateAndAddFiles = useCallback(
     (files: FileList | File[]) => {
       const fileArr = Array.from(files);
       const remaining = MAX_ATTACHMENTS - activeAttachmentCount;
       if (remaining <= 0) {
-        setErrors((e) => ({ ...e, attachments: `Maximum ${MAX_ATTACHMENTS} attachments reached.` }));
+        setErrors((e) => ({
+          ...e,
+          attachments: `Maximum ${MAX_ATTACHMENTS} attachments reached.`,
+        }));
         return;
       }
       const toAdd = fileArr.slice(0, remaining);
       const newEntries: UploadedFile[] = [];
       for (const file of toAdd) {
         if (file.size > MAX_FILE_SIZE) {
-          setErrors((e) => ({ ...e, attachments: `"${file.name}" exceeds 10MB.` }));
+          setErrors((e) => ({
+            ...e,
+            attachments: `"${file.name}" exceeds 10MB.`,
+          }));
           continue;
         }
         if (!ALLOWED_TYPES.includes(file.type)) {
-          setErrors((e) => ({ ...e, attachments: `"${file.name}": unsupported file type.` }));
+          setErrors((e) => ({
+            ...e,
+            attachments: `"${file.name}": unsupported file type.`,
+          }));
           continue;
         }
         newEntries.push({
@@ -151,7 +178,11 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
           previewUrl: isImageFile(file) ? URL.createObjectURL(file) : null,
         });
       }
-      setErrors((e) => { const n = { ...e }; delete n['attachments']; return n; });
+      setErrors((e) => {
+        const n = { ...e };
+        delete n["attachments"];
+        return n;
+      });
       setNewFiles((f) => [...f, ...newEntries]);
     },
     [activeAttachmentCount],
@@ -167,7 +198,11 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
 
   const toggleRemoveExisting = (id: string) => {
     setExistingAttachments((a) =>
-      a.map((att) => att.id === id ? { ...att, markedForRemoval: !att.markedForRemoval } : att),
+      a.map((att) =>
+        att.id === id
+          ? { ...att, markedForRemoval: !att.markedForRemoval }
+          : att,
+      ),
     );
   };
 
@@ -193,12 +228,12 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
   const handleFilePickerChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       validateAndAddFiles(e.target.files);
-      e.target.value = '';
+      e.target.value = "";
     }
   };
 
   const handleDropZoneKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       fileInputRef.current?.click();
     }
@@ -210,12 +245,15 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
 
   function validate(): boolean {
     const errs: Record<string, string> = {};
-    if (!category) errs['category'] = t('form.validation.categoryRequired');
-    if (!description || description.trim().length < 3) errs['description'] = t('form.validation.descriptionMin');
-    const amtNum = parseFloat(amount.toString().replace(',', '.'));
-    if (!amount || isNaN(amtNum) || amtNum <= 0) errs['amount'] = t('form.validation.amountPositive');
-    if (!date) errs['date'] = t('form.validation.dateRequired');
-    else if (new Date(date) > new Date()) errs['date'] = t('form.validation.dateFuture');
+    if (!category) errs["category"] = t("form.validation.categoryRequired");
+    if (!description || description.trim().length < 3)
+      errs["description"] = t("form.validation.descriptionMin");
+    const amtNum = parseFloat(amount.toString().replace(",", "."));
+    if (!amount || isNaN(amtNum) || amtNum <= 0)
+      errs["amount"] = t("form.validation.amountPositive");
+    if (!date) errs["date"] = t("form.validation.dateRequired");
+    else if (new Date(date) > new Date())
+      errs["date"] = t("form.validation.dateFuture");
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }
@@ -231,19 +269,23 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
     setDuplicateWarning(null);
 
     const formData = new FormData();
-    formData.set('category', category);
-    formData.set('description', description.trim());
-    formData.set('amount', String(parseFloat(amount.toString().replace(',', '.'))));
-    formData.set('date', date);
-    if (supplier.trim()) formData.set('supplier', supplier.trim());
-    if (invoiceNumber.trim()) formData.set('invoiceNumber', invoiceNumber.trim());
-    if (budgetCategoryId) formData.set('budgetCategoryId', budgetCategoryId);
+    formData.set("category", category);
+    formData.set("description", description.trim());
+    formData.set(
+      "amount",
+      String(parseFloat(amount.toString().replace(",", "."))),
+    );
+    formData.set("date", date);
+    if (supplier.trim()) formData.set("supplier", supplier.trim());
+    if (invoiceNumber.trim())
+      formData.set("invoiceNumber", invoiceNumber.trim());
+    if (budgetCategoryId) formData.set("budgetCategoryId", budgetCategoryId);
     for (const f of newFiles) {
-      formData.append('attachments', f.file);
+      formData.append("attachments", f.file);
     }
     const toRemove = existingAttachments.filter((a) => a.markedForRemoval);
     for (const a of toRemove) {
-      formData.append('removeAttachmentIds', a.id);
+      formData.append("removeAttachmentIds", a.id);
     }
 
     startTransition(async () => {
@@ -258,13 +300,15 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
         }
 
         if (result.data.duplicateWarning) {
-          const warnDate = new Date(result.data.duplicateWarning.existingDate).toLocaleDateString('pt-PT');
-          setDuplicateWarning(t('form.duplicateWarning', { date: warnDate }));
+          const warnDate = new Date(
+            result.data.duplicateWarning.existingDate,
+          ).toLocaleDateString("pt-PT");
+          setDuplicateWarning(t("form.duplicateWarning", { date: warnDate }));
         }
 
         router.push("/financial/expenses");
       } catch (err) {
-        setSubmitError(err instanceof Error ? err.message : 'Unknown error.');
+        setSubmitError(err instanceof Error ? err.message : "Unknown error.");
       }
     });
   };
@@ -274,13 +318,13 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
   // ---------------------------------------------------------------------------
 
   const categoryLabels: Record<string, string> = {
-    MAINTENANCE: t('categories.MAINTENANCE'),
-    CLEANING: t('categories.CLEANING'),
-    INSURANCE: t('categories.INSURANCE'),
-    ELEVATOR: t('categories.ELEVATOR'),
-    UTILITIES: t('categories.UTILITIES'),
-    ADMIN: t('categories.ADMIN'),
-    OTHER: t('categories.OTHER'),
+    MAINTENANCE: t("categories.MAINTENANCE"),
+    CLEANING: t("categories.CLEANING"),
+    INSURANCE: t("categories.INSURANCE"),
+    ELEVATOR: t("categories.ELEVATOR"),
+    UTILITIES: t("categories.UTILITIES"),
+    ADMIN: t("categories.ADMIN"),
+    OTHER: t("categories.OTHER"),
   };
 
   // ---------------------------------------------------------------------------
@@ -290,8 +334,10 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title={isEdit ? t('form.editTitle') : t('form.addTitle')}
-        description={isEdit ? t('form.editDescription') : t('form.addDescription')}
+        title={isEdit ? t("form.editTitle") : t("form.addTitle")}
+        description={
+          isEdit ? t("form.editDescription") : t("form.addDescription")
+        }
       />
 
       <div className="flex-1 p-6">
@@ -301,39 +347,57 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
               {/* Category */}
               <div className="space-y-1.5">
                 <Label htmlFor="category">
-                  {t('form.category')} <span className="text-destructive">*</span>
+                  {t("form.category")}{" "}
+                  <span className="text-destructive">*</span>
                 </Label>
                 <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger id="category" aria-label={t('form.category')}>
-                    <SelectValue placeholder={t('form.categoryPlaceholder')} />
+                  <SelectTrigger id="category" aria-label={t("form.category")}>
+                    <SelectValue placeholder={t("form.categoryPlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(EXPENSE_CATEGORY_CONFIG).map(([value, cfg]) => (
-                      <SelectItem key={value} value={value}>
-                        <span className="flex items-center gap-2">
-                          <cfg.Icon size={14} className={cfg.colorClass} />
-                          {categoryLabels[value] ?? value}
-                        </span>
-                      </SelectItem>
-                    ))}
+                    {Object.entries(EXPENSE_CATEGORY_CONFIG).map(
+                      ([value, cfg]) => (
+                        <SelectItem key={value} value={value}>
+                          <span className="flex items-center gap-2">
+                            <cfg.Icon size={14} className={cfg.colorClass} />
+                            {categoryLabels[value] ?? value}
+                          </span>
+                        </SelectItem>
+                      ),
+                    )}
                   </SelectContent>
                 </Select>
-                {errors['category'] && <p className="text-destructive text-sm">{errors['category']}</p>}
+                {errors["category"] && (
+                  <p className="text-destructive text-sm">
+                    {errors["category"]}
+                  </p>
+                )}
               </div>
 
               {/* Budget Category (only when active budget categories exist) */}
               {budgetCategories.length > 0 && (
                 <div className="space-y-1.5">
-                  <Label htmlFor="budgetCategory">{t('form.budgetCategory')}</Label>
+                  <Label htmlFor="budgetCategory">
+                    {t("form.budgetCategory")}
+                  </Label>
                   <Select
-                    value={budgetCategoryId || 'none'}
-                    onValueChange={(v) => setBudgetCategoryId(v === 'none' ? '' : v)}
+                    value={budgetCategoryId || "none"}
+                    onValueChange={(v) =>
+                      setBudgetCategoryId(v === "none" ? "" : v)
+                    }
                   >
-                    <SelectTrigger id="budgetCategory" aria-label={t('form.budgetCategory')}>
-                      <SelectValue placeholder={t('form.budgetCategoryPlaceholder')} />
+                    <SelectTrigger
+                      id="budgetCategory"
+                      aria-label={t("form.budgetCategory")}
+                    >
+                      <SelectValue
+                        placeholder={t("form.budgetCategoryPlaceholder")}
+                      />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">{t('form.budgetCategoryPlaceholder')}</SelectItem>
+                      <SelectItem value="none">
+                        {t("form.budgetCategoryPlaceholder")}
+                      </SelectItem>
                       {budgetCategories.map((cat) => (
                         <SelectItem key={cat.id} value={cat.id}>
                           {cat.group ? `${cat.group} / ${cat.name}` : cat.name}
@@ -342,7 +406,7 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    {t('form.budgetCategoryHint')}
+                    {t("form.budgetCategoryHint")}
                   </p>
                 </div>
               )}
@@ -350,23 +414,30 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
               {/* Description */}
               <div className="space-y-1.5">
                 <Label htmlFor="description">
-                  {t('form.description')} <span className="text-destructive">*</span>
+                  {t("form.description")}{" "}
+                  <span className="text-destructive">*</span>
                 </Label>
                 <textarea
                   id="description"
                   value={description}
-                  onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
-                  placeholder={t('form.descriptionPlaceholder')}
+                  onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
+                    setDescription(e.target.value)
+                  }
+                  placeholder={t("form.descriptionPlaceholder")}
                   rows={2}
                   className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 />
-                {errors['description'] && <p className="text-destructive text-sm">{errors['description']}</p>}
+                {errors["description"] && (
+                  <p className="text-destructive text-sm">
+                    {errors["description"]}
+                  </p>
+                )}
               </div>
 
               {/* Amount */}
               <div className="space-y-1.5">
                 <Label htmlFor="amount">
-                  {t('form.amount')} <span className="text-destructive">*</span>
+                  {t("form.amount")} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="amount"
@@ -374,88 +445,119 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
                   min="0.01"
                   step="0.01"
                   value={amount}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setAmount(e.target.value)}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setAmount(e.target.value)
+                  }
                   placeholder="0.00"
                   className="tabular-nums"
                 />
-                {errors['amount'] && <p className="text-destructive text-sm">{errors['amount']}</p>}
+                {errors["amount"] && (
+                  <p className="text-destructive text-sm">{errors["amount"]}</p>
+                )}
               </div>
 
               {/* Date */}
               <div className="space-y-1.5">
                 <Label htmlFor="date">
-                  {t('form.date')} <span className="text-destructive">*</span>
+                  {t("form.date")} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="date"
                   type="date"
                   value={date}
                   max={todayString()}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setDate(e.target.value)}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setDate(e.target.value)
+                  }
                 />
-                {errors['date'] && <p className="text-destructive text-sm">{errors['date']}</p>}
+                {errors["date"] && (
+                  <p className="text-destructive text-sm">{errors["date"]}</p>
+                )}
               </div>
 
               {/* Supplier */}
               <div className="space-y-1.5">
                 <Label htmlFor="supplier">
-                  {t('form.supplier')} <span className="text-muted-foreground text-sm">{t('form.optional')}</span>
+                  {t("form.supplier")}{" "}
+                  <span className="text-muted-foreground text-sm">
+                    {t("form.optional")}
+                  </span>
                 </Label>
                 <Input
                   id="supplier"
                   value={supplier}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setSupplier(e.target.value)}
-                  placeholder={t('form.supplierPlaceholder')}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setSupplier(e.target.value)
+                  }
+                  placeholder={t("form.supplierPlaceholder")}
                 />
               </div>
 
               {/* Invoice Number */}
               <div className="space-y-1.5">
                 <Label htmlFor="invoiceNumber">
-                  {t('form.invoiceNumber')} <span className="text-muted-foreground text-sm">{t('form.optional')}</span>
+                  {t("form.invoiceNumber")}{" "}
+                  <span className="text-muted-foreground text-sm">
+                    {t("form.optional")}
+                  </span>
                 </Label>
                 <Input
                   id="invoiceNumber"
                   value={invoiceNumber}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setInvoiceNumber(e.target.value)}
-                  placeholder={t('form.invoiceNumberPlaceholder')}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setInvoiceNumber(e.target.value)
+                  }
+                  placeholder={t("form.invoiceNumberPlaceholder")}
                 />
               </div>
 
               {/* Attachments */}
               <div className="space-y-2">
                 <Label>
-                  {t('form.attachments')} <span className="text-muted-foreground text-sm">{t('form.attachmentsHint')}</span>
+                  {t("form.attachments")}{" "}
+                  <span className="text-muted-foreground text-sm">
+                    {t("form.attachmentsHint")}
+                  </span>
                 </Label>
 
                 {/* Existing attachments (edit mode) */}
                 {existingAttachments.length > 0 && (
-                  <div role="list" className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
+                  <div
+                    role="list"
+                    className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3"
+                  >
                     {existingAttachments.map((att) => (
                       <div
                         key={att.id}
                         role="listitem"
                         className={`relative border rounded-md p-2 flex flex-col items-center gap-1 text-sm ${
-                          att.markedForRemoval ? 'opacity-40 line-through' : ''
+                          att.markedForRemoval ? "opacity-40 line-through" : ""
                         }`}
                       >
                         {isImageMime(att.mimeType) ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={att.url}
-                            alt={att.filename ?? 'attachment'}
+                            alt={att.filename ?? "attachment"}
                             className="w-full h-16 object-cover rounded"
                           />
                         ) : (
-                          <FileText size={24} className="text-muted-foreground" />
+                          <FileText
+                            size={24}
+                            className="text-muted-foreground"
+                          />
                         )}
                         <span className="truncate w-full text-center text-xs">
-                          {att.filename ?? 'attachment'}
+                          {att.filename ?? "attachment"}
                         </span>
                         <button
                           type="button"
                           onClick={() => toggleRemoveExisting(att.id)}
-                          aria-label={att.markedForRemoval ? `Restore ${att.filename}` : `Remove ${att.filename}`}
+                          aria-label={
+                            att.markedForRemoval
+                              ? `Restore ${att.filename}`
+                              : `Remove ${att.filename}`
+                          }
                           className="absolute top-1 right-1 p-0.5 rounded-full bg-background border hover:bg-secondary"
                         >
                           <X size={12} />
@@ -467,9 +569,16 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
 
                 {/* New files preview */}
                 {newFiles.length > 0 && (
-                  <div role="list" className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
+                  <div
+                    role="list"
+                    className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3"
+                  >
                     {newFiles.map((f) => (
-                      <div key={f.id} role="listitem" className="relative border rounded-md p-2 flex flex-col items-center gap-1 text-sm">
+                      <div
+                        key={f.id}
+                        role="listitem"
+                        className="relative border rounded-md p-2 flex flex-col items-center gap-1 text-sm"
+                      >
                         {f.previewUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -478,9 +587,14 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
                             className="w-full h-16 object-cover rounded"
                           />
                         ) : (
-                          <FileText size={24} className="text-muted-foreground" />
+                          <FileText
+                            size={24}
+                            className="text-muted-foreground"
+                          />
                         )}
-                        <span className="truncate w-full text-center text-xs">{f.file.name}</span>
+                        <span className="truncate w-full text-center text-xs">
+                          {f.file.name}
+                        </span>
                         {f.error && (
                           <p className="text-destructive text-xs">{f.error}</p>
                         )}
@@ -509,17 +623,20 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
                     onDrop={handleDrop}
                     className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
                       isDragOver
-                        ? 'border-primary bg-primary/5'
-                        : 'border-border bg-secondary/30 hover:bg-secondary/50'
+                        ? "border-primary bg-primary/5"
+                        : "border-border bg-secondary/30 hover:bg-secondary/50"
                     }`}
                     aria-label="Upload attachments"
                   >
-                    <Upload size={20} className="mx-auto mb-2 text-muted-foreground" />
+                    <Upload
+                      size={20}
+                      className="mx-auto mb-2 text-muted-foreground"
+                    />
                     <p className="text-sm text-muted-foreground">
-                      {t('form.dropZoneText')}
+                      {t("form.dropZoneText")}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {t('form.dropZoneHint')}
+                      {t("form.dropZoneHint")}
                     </p>
                   </div>
                 )}
@@ -533,8 +650,10 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
                   onChange={handleFilePickerChange}
                 />
 
-                {errors['attachments'] && (
-                  <p className="text-destructive text-sm">{errors['attachments']}</p>
+                {errors["attachments"] && (
+                  <p className="text-destructive text-sm">
+                    {errors["attachments"]}
+                  </p>
                 )}
               </div>
             </CardContent>
@@ -563,10 +682,14 @@ export function ExpenseForm({ expense }: ExpenseFormProps) {
               onClick={() => router.back()}
               disabled={isPending}
             >
-              {t('form.cancel')}
+              {t("form.cancel")}
             </Button>
             <Button type="submit" disabled={isPending}>
-              {isPending ? t('form.saving') : isEdit ? t('form.saveEdit') : t('form.save')}
+              {isPending
+                ? t("form.saving")
+                : isEdit
+                  ? t("form.saveEdit")
+                  : t("form.save")}
             </Button>
           </div>
         </form>
