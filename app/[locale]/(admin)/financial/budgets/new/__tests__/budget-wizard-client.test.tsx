@@ -295,7 +295,7 @@ describe("BudgetWizardClient", () => {
     );
 
     await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith("/en/financial/budgets/budget-123");
+      expect(mockPush).toHaveBeenCalledWith("/financial/budgets/budget-123");
     });
   });
 
@@ -343,6 +343,6 @@ describe("BudgetWizardClient", () => {
   it("cancel button on step 1 navigates to budgets listing", () => {
     render(<BudgetWizardClient {...defaultProps} />);
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
-    expect(mockPush).toHaveBeenCalledWith("/en/financial/budgets");
+    expect(mockPush).toHaveBeenCalledWith("/financial/budgets");
   });
 });
