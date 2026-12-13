@@ -606,11 +606,10 @@ model TicketComment {
 }
 
 model AuditLog {
-  id             String      @id @default(cuid())
-  action         AuditAction
-  entityType     String
-  driftTestField String?
-  entityId       String
+  id            String      @id @default(cuid())
+  action        AuditAction
+  entityType    String
+  entityId      String
   /// Null for system-generated actions (e.g. cron jobs)
   userId        String?
   timestamp     DateTime    @default(now())
