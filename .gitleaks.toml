@@ -1,0 +1,15 @@
+# Gitleaks configuration for CondoGest (CondoClaude).
+#
+# Add [[allowlist]] entries below ONLY for confirmed false positives (e.g.
+# test fixtures that look like secrets but are not). Every entry must have a
+# comment explaining why it is safe. Do NOT allowlist a real secret — if
+# gitleaks finds one, stop, report it to the PM (never the value itself) and
+# rotate it; that's an incident, not something to suppress here.
+title = "CondoClaude gitleaks config"
+
+[extend]
+# Without this, a custom config REPLACES gitleaks' built-in rules instead of
+# adding to them, so the scan would run with zero detection rules and never
+# flag anything. This extends the default ruleset:
+# https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml
+useDefault = true
