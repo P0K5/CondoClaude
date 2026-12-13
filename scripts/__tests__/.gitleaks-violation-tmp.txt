@@ -1,0 +1,5 @@
+# Throwaway file used once to prove the gitleaks CI check in PR #287/#292
+# fails on a real violation. Contains AWS's own publicly documented
+# placeholder access key, never a live credential:
+# https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html
+aws_access_key_id = AKIAIOSFODNN7EXAMPLE
