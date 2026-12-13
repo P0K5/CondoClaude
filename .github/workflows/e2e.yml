@@ -11,14 +11,24 @@ concurrency:
 
 jobs:
   e2e:
-    name: E2E (Playwright)
+    name: E2E (Playwright) — shard ${{ matrix.shard }}/4
     # Pinned, not ubuntu-latest: Playwright 1.59.1 doesn't support
     # ubuntu-latest's current target (ubuntu26.04-x64) yet — `playwright
     # install --with-deps` fails outright ("Playwright does not support
     # chromium on ubuntu26.04-x64"). The other workflows in this repo stay on
     # ubuntu-latest because they never install Playwright's OS dependencies.
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Sharded: a single-worker run of the full suite (~316 tests) took 23
+    # minutes and hit the old 25-minute budget, with no per-test output in
+    # the log (the `github` reporter alone doesn't print pass/fail lines).
+    # 4 shards, each with its own Postgres service/migrate/seed, keep
+    # workers:1 (DB isolation) inside each shard while running the shards
+    # themselves in parallel — targets well under 15 minutes wall-clock.
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     services:
       postgres:
@@ -88,14 +98,19 @@ jobs:
       - name: Install Playwright Chromium (+ OS deps)
         run: npx playwright install --with-deps chromium
 
-      - name: Run Playwright E2E suite
-        run: npm run test:e2e
+      - name: Run Playwright E2E suite (shard ${{ matrix.shard }}/4)
+        # --reporter=list,html overrides playwright.config.ts's CI default
+        # (`github` + `html`): `github` only emits PR annotations, no
+        # per-test pass/fail lines, which is why the previous run's log was
+        # unreadable. `list` adds those lines; `html` is kept for the
+        # failure artifact.
+        run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=list,html
 
       - name: Upload Playwright report and traces on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-shard-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
