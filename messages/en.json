@@ -18,8 +18,7 @@
       "upload": "Upload",
       "view": "View",
       "details": "Details",
-      "actions": "Actions",
-      "reset": "Reset"
+      "actions": "Actions"
     },
     "components": {
       "emptyState": {
