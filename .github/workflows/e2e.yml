@@ -1,0 +1,117 @@
+name: E2E
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: E2E (Playwright) — shard ${{ matrix.shard }}/4
+    # Pinned, not ubuntu-latest: Playwright 1.59.1 doesn't support
+    # ubuntu-latest's current target (ubuntu26.04-x64) yet — `playwright
+    # install --with-deps` fails outright ("Playwright does not support
+    # chromium on ubuntu26.04-x64"). The other workflows in this repo stay on
+    # ubuntu-latest because they never install Playwright's OS dependencies.
+    runs-on: ubuntu-24.04
+    # Sharded: a single-worker run of the full suite (~316 tests) took 23
+    # minutes and hit the old 25-minute budget, with no per-test output in
+    # the log (the `github` reporter alone doesn't print pass/fail lines).
+    # 4 shards, each with its own Postgres service/migrate/seed, keep
+    # workers:1 (DB isolation) inside each shard while running the shards
+    # themselves in parallel — targets well under 15 minutes wall-clock.
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: condoclaude
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    # No Supabase-only objects (auth schema, extensions, RLS) in prisma/schema.prisma
+    # or prisma/migrations/ — vanilla postgres:16 is enough. Same call as the
+    # Prisma schema-drift job (#289) so both jobs stay consistent.
+    env:
+      # Single Postgres instance: no pgbouncer in CI, so DATABASE_URL (used by
+      # PrismaClient via the pg driver adapter, see lib/prisma.ts) and
+      # DIRECT_URL (used by the Prisma CLI via prisma.config.ts) point at the
+      # same connection.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
+      NEXTAUTH_URL: http://localhost:3000
+      PLAYWRIGHT_BASE_URL: http://localhost:3000
+      # Dummy, non-secret values — Resend/Supabase are never reachable with
+      # these, which is intentional: services/email.service.ts and
+      # lib/storage.ts both catch and log send/upload failures (see
+      # AuditLog RECEIPT_EMAIL_FAILED) instead of throwing, and the Resend/
+      # Supabase SDKs fail fast (401/DNS) rather than hanging or retrying.
+      RESEND_API_KEY: re_e2e_dummy_not_a_real_key
+      EMAIL_FROM: noreply@condoclaude.test
+      NEXT_PUBLIC_SUPABASE_URL: https://e2e-dummy.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: e2e-dummy-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: e2e-dummy-service-role-key
+      CRON_SECRET: e2e-dummy-cron-secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate per-run auth secret
+        run: |
+          SECRET=$(openssl rand -base64 32)
+          echo "::add-mask::$SECRET"
+          echo "NEXTAUTH_SECRET=$SECRET" >> "$GITHUB_ENV"
+          echo "AUTH_SECRET=$SECRET" >> "$GITHUB_ENV"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright Chromium (+ OS deps)
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E suite (shard ${{ matrix.shard }}/4)
+        # --reporter=list,html overrides playwright.config.ts's CI default
+        # (`github` + `html`): `github` only emits PR annotations, no
+        # per-test pass/fail lines, which is why the previous run's log was
+        # unreadable. `list` adds those lines; `html` is kept for the
+        # failure artifact.
+        run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=list,html
+
+      - name: Upload Playwright report and traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-shard-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
