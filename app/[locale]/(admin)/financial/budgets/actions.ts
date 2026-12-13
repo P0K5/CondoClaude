@@ -1,20 +1,21 @@
-'use server';
+"use server";
 
-import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
-import { getServerSession } from '@/lib/auth/session';
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/src/navigation";
+import { prisma } from "@/lib/prisma";
+import { getServerSession } from "@/lib/auth/session";
 import {
   createBudgetDraft,
   updateBudgetDraft,
   deleteBudgetDraft,
   activateBudget,
   reviseBudget,
-} from '@/services/budget.service';
-import { calculateDistribution } from '@/services/quota.service';
-import { Prisma } from '@prisma/client';
-import type { DistributionMethod } from '@prisma/client';
+} from "@/services/budget.service";
+import { calculateDistribution } from "@/services/quota.service";
+import { Prisma } from "@prisma/client";
+import type { DistributionMethod } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -26,8 +27,8 @@ import type { DistributionMethod } from '@prisma/client';
  */
 async function requireAdmin() {
   const session = await getServerSession();
-  if (!session?.user?.role || session.user.role !== 'ADMIN') {
-    throw new Error('Unauthorised: ADMIN role required.');
+  if (!session?.user?.role || session.user.role !== "ADMIN") {
+    throw new Error("Unauthorised: ADMIN role required.");
   }
   return session.user;
 }
@@ -42,14 +43,15 @@ export type ActionResult<T = void> =
 
 function toUserMessage(err: unknown): string {
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
-    if (err.code === 'P2002') return 'A record with these details already exists.';
-    if (err.code === 'P2025') return 'The requested record was not found.';
-    return 'A database error occurred. Please try again.';
+    if (err.code === "P2002")
+      return "A record with these details already exists.";
+    if (err.code === "P2025") return "The requested record was not found.";
+    return "A database error occurred. Please try again.";
   }
   if (err instanceof Prisma.PrismaClientValidationError) {
-    return 'Invalid data submitted. Please check your inputs.';
+    return "Invalid data submitted. Please check your inputs.";
   }
-  return err instanceof Error ? err.message : 'Unexpected error.';
+  return err instanceof Error ? err.message : "Unexpected error.";
 }
 
 // ---------------------------------------------------------------------------
@@ -60,23 +62,23 @@ const createBudgetDraftSchema = z.object({
   fiscalYear: z.coerce
     .number()
     .int()
-    .min(2000, 'Fiscal year must be 2000 or later')
-    .max(2100, 'Fiscal year must be 2100 or earlier'),
+    .min(2000, "Fiscal year must be 2000 or later")
+    .max(2100, "Fiscal year must be 2100 or earlier"),
   ordinaryAnnualAmount: z.coerce
     .number()
-    .positive('Annual amount must be greater than 0'),
-  distributionMethod: z.enum(['BY_PERMILAGE', 'EQUAL', 'CUSTOM']),
+    .positive("Annual amount must be greater than 0"),
+  distributionMethod: z.enum(["BY_PERMILAGE", "EQUAL", "CUSTOM"]),
   installments: z.coerce.number().int().min(1).max(12).default(12),
   dueDayOfMonth: z.coerce
     .number()
     .int()
-    .min(1, 'Day must be between 1 and 31')
-    .max(31, 'Day must be between 1 and 31'),
+    .min(1, "Day must be between 1 and 31")
+    .max(31, "Day must be between 1 and 31"),
   penaltyEnabled: z.boolean().default(false),
   reserveFundPercentage: z.coerce
     .number()
-    .min(0, 'Reserve fund percentage must be between 0 and 100')
-    .max(100, 'Reserve fund percentage must be between 0 and 100')
+    .min(0, "Reserve fund percentage must be between 0 and 100")
+    .max(100, "Reserve fund percentage must be between 0 and 100")
     .nullable()
     .optional(),
   notes: z.string().nullable().optional(),
@@ -92,13 +94,16 @@ export async function createBudgetDraftAction(
     if (!parsed.success) {
       return {
         success: false,
-        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
       };
     }
 
     const condominiumId = user.condominiumId;
     if (!condominiumId) {
-      return { success: false, error: 'No condominium associated with your account.' };
+      return {
+        success: false,
+        error: "No condominium associated with your account.",
+      };
     }
 
     const budget = await createBudgetDraft(prisma, {
@@ -113,7 +118,7 @@ export async function createBudgetDraftAction(
       notes: parsed.data.notes ?? null,
     });
 
-    revalidatePath('/financial/budgets');
+    revalidatePath("/financial/budgets");
     return { success: true, data: { budgetId: budget.id } };
   } catch (err) {
     const message = toUserMessage(err);
@@ -130,7 +135,7 @@ export async function calculateBudgetDistributionAction(
   annualAmount: number,
   installments: number,
   reserveFundPercentage: number,
-  method: 'BY_PERMILAGE' | 'EQUAL' | 'CUSTOM',
+  method: "BY_PERMILAGE" | "EQUAL" | "CUSTOM",
 ): Promise<
   ActionResult<{
     distribution: Array<{
@@ -154,14 +159,17 @@ export async function calculateBudgetDistributionAction(
         identifier: true,
         permilage: true,
       },
-      orderBy: { identifier: 'asc' },
+      orderBy: { identifier: "asc" },
     });
 
     const totalUnits = await prisma.unit.count({ where: { condominiumId } });
     const inactiveCount = totalUnits - activeUnits.length;
 
     if (activeUnits.length === 0) {
-      return { success: false, error: 'No active units found in this condominium.' };
+      return {
+        success: false,
+        error: "No active units found in this condominium.",
+      };
     }
 
     const annualAmountDecimal = new Prisma.Decimal(annualAmount);
@@ -169,15 +177,16 @@ export async function calculateBudgetDistributionAction(
       .div(new Prisma.Decimal(installments))
       .toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
 
-    const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> = activeUnits.map(
-      (u: { id: string; identifier: string; permilage: Prisma.Decimal }) => ({
-        id: u.id,
-        permilage: new Prisma.Decimal(u.permilage.toString()),
-      }),
-    );
+    const unitInputs: Array<{ id: string; permilage: Prisma.Decimal }> =
+      activeUnits.map(
+        (u: { id: string; identifier: string; permilage: Prisma.Decimal }) => ({
+          id: u.id,
+          permilage: new Prisma.Decimal(u.permilage.toString()),
+        }),
+      );
 
     // For CUSTOM method without custom amounts, seed from EQUAL
-    const calculationMethod = method === 'CUSTOM' ? 'EQUAL' : method;
+    const calculationMethod = method === "CUSTOM" ? "EQUAL" : method;
 
     // Calculate annual distribution
     const annualDistribution = calculateDistribution(
@@ -200,7 +209,10 @@ export async function calculateBudgetDistributionAction(
       const rfMonthly = monthlyRow.amount
         .mul(rfPct)
         .toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
-      const unit = activeUnits.find((u: { id: string; identifier: string; permilage: Prisma.Decimal }) => u.id === row.unitId)!;
+      const unit = activeUnits.find(
+        (u: { id: string; identifier: string; permilage: Prisma.Decimal }) =>
+          u.id === row.unitId,
+      )!;
 
       return {
         unitId: row.unitId,
@@ -225,14 +237,14 @@ export async function calculateBudgetDistributionAction(
 const updateBudgetDraftSchema = z.object({
   ordinaryAnnualAmount: z.coerce
     .number()
-    .positive('Annual amount must be greater than 0'),
+    .positive("Annual amount must be greater than 0"),
   reserveFundPercentage: z.coerce
     .number()
     .min(0)
     .max(100)
     .nullable()
     .optional(),
-  distributionMethod: z.enum(['BY_PERMILAGE', 'EQUAL', 'CUSTOM']),
+  distributionMethod: z.enum(["BY_PERMILAGE", "EQUAL", "CUSTOM"]),
   installments: z.coerce.number().int().min(1).max(12),
   dueDayOfMonth: z.coerce.number().int().min(1).max(31),
   effectiveFromMonth: z.coerce.number().int().min(1).max(12).optional(),
@@ -251,7 +263,7 @@ export async function updateBudgetDraftAction(
     if (!parsed.success) {
       return {
         success: false,
-        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
       };
     }
 
@@ -266,7 +278,7 @@ export async function updateBudgetDraftAction(
       notes: parsed.data.notes,
     });
 
-    revalidatePath('/financial/budgets');
+    revalidatePath("/financial/budgets");
     revalidatePath(`/financial/budgets/${id}`);
     return { success: true, data: { budgetId: budget.id } };
   } catch (err) {
@@ -285,8 +297,9 @@ export async function deleteBudgetDraftAction(
   try {
     await requireAdmin();
     await deleteBudgetDraft(prisma, id);
-    revalidatePath('/financial/budgets');
-    redirect('/financial/budgets');
+    revalidatePath("/financial/budgets");
+    const locale = await getLocale();
+    return redirect({ href: "/financial/budgets", locale });
   } catch (err) {
     const message = toUserMessage(err);
     return { success: false, error: message };
@@ -303,7 +316,7 @@ export async function activateBudgetAction(
   try {
     const user = await requireAdmin();
     const result = await activateBudget(prisma, id, user.id);
-    revalidatePath('/financial/budgets');
+    revalidatePath("/financial/budgets");
     revalidatePath(`/financial/budgets/${id}`);
     return {
       success: true,
@@ -325,13 +338,13 @@ export async function activateBudgetAction(
 const reviseBudgetSchema = z.object({
   newOrdinaryAnnualAmount: z.coerce
     .number()
-    .positive('Annual amount must be greater than 0'),
+    .positive("Annual amount must be greater than 0"),
   effectiveFromMonth: z.coerce
     .number()
     .int()
-    .min(1, 'Effective month must be between 1 and 12')
-    .max(12, 'Effective month must be between 1 and 12'),
-  reason: z.string().min(1, 'Reason is required.').nullable().optional(),
+    .min(1, "Effective month must be between 1 and 12")
+    .max(12, "Effective month must be between 1 and 12"),
+  reason: z.string().min(1, "Reason is required.").nullable().optional(),
 });
 
 export async function reviseBudgetAction(
@@ -352,13 +365,13 @@ export async function reviseBudgetAction(
     if (!parsed.success) {
       return {
         success: false,
-        error: parsed.error.issues[0]?.message ?? 'Validation error.',
+        error: parsed.error.issues[0]?.message ?? "Validation error.",
       };
     }
 
     const result = await reviseBudget(prisma, budgetId, parsed.data, user.id);
 
-    revalidatePath('/financial/budgets');
+    revalidatePath("/financial/budgets");
     revalidatePath(`/financial/budgets/${budgetId}`);
 
     return {

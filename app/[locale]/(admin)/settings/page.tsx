@@ -1,9 +1,9 @@
-import { redirect } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
-import { getServerSession } from '@/lib/auth/session';
-import { PageHeader } from '@/components/common/PageHeader';
-import { PenaltyPolicyForm } from './penalty-policy-form';
-import { getCondominiumSettingsAction } from './actions';
+import { redirect } from "@/src/navigation";
+import { getTranslations } from "next-intl/server";
+import { getServerSession } from "@/lib/auth/session";
+import { PageHeader } from "@/components/common/PageHeader";
+import { PenaltyPolicyForm } from "./penalty-policy-form";
+import { getCondominiumSettingsAction } from "./actions";
 
 interface SettingsPageProps {
   params: Promise<{ locale: string }>;
@@ -11,10 +11,10 @@ interface SettingsPageProps {
 
 export default async function SettingsPage({ params }: SettingsPageProps) {
   const [{ locale }, session] = await Promise.all([params, getServerSession()]);
-  const t = await getTranslations('settings');
+  const t = await getTranslations("settings");
 
   if (!session?.user?.condominiumId) {
-    redirect('/auth/signin');
+    return redirect({ href: "/auth/signin", locale });
   }
 
   // Fetch current settings
@@ -23,7 +23,7 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
   if (!settingsResult.success) {
     return (
       <div className="flex flex-col h-full">
-        <PageHeader title={t('title')} description={t('description')} />
+        <PageHeader title={t("title")} description={t("description")} />
         <div className="flex-1 flex items-center justify-center">
           <p className="text-red-600">{settingsResult.error}</p>
         </div>
@@ -35,7 +35,7 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title={t('title')} description={t('description')} />
+      <PageHeader title={t("title")} description={t("description")} />
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <div className="max-w-2xl space-y-6">
           <PenaltyPolicyForm
