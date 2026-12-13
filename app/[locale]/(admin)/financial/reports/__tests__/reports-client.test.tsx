@@ -23,6 +23,51 @@ jest.mock("@/src/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
 }));
 
+// Radix Select can't be driven in jsdom (pointer capture / portals), so swap
+// it for a native <select> that keeps the trigger's id and aria-label. That
+// lets the tests switch report type with fireEvent.change.
+jest.mock("@/components/ui/select", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+  type TriggerProps = { id?: string; "aria-label"?: string };
+  const SelectTrigger = (_props: TriggerProps) => null;
+  const SelectValue = () => null;
+  const SelectContent = ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  );
+  const SelectItem = ({
+    value,
+    children,
+  }: {
+    value: string;
+    children: React.ReactNode;
+  }) => <option value={value}>{children}</option>;
+  const Select = ({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value: string;
+    onValueChange: (value: string) => void;
+    children: React.ReactNode;
+  }) => {
+    const trigger = React.Children.toArray(children).find(
+      (child): child is React.ReactElement<TriggerProps> =>
+        React.isValidElement(child) && child.type === SelectTrigger,
+    );
+    return (
+      <select
+        id={trigger?.props.id}
+        aria-label={trigger?.props["aria-label"]}
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+      >
+        {children}
+      </select>
+    );
+  };
+  return { Select, SelectTrigger, SelectValue, SelectContent, SelectItem };
+});
+
 jest.mock("next-intl", () => ({
   useTranslations: (namespace: string) => (key: string) => {
     const translations: Record<string, Record<string, string>> = {
@@ -396,46 +441,116 @@ describe("ReportsClient", () => {
     });
   });
 
-  describe("report type switching - budget-execution mode", () => {
-    it("renders quick period buttons for non-budget-execution report types", () => {
-      render(<ReportsClient {...defaultProps} />);
+  describe("report type switching", () => {
+    const mockBudgetExecutionData = {
+      fiscalYear: 2025,
+      execution: {
+        categories: [],
+        totals: {
+          totalPlanned: "0",
+          totalSpent: "0",
+          totalRemaining: "0",
+          overallPercentUsed: 0,
+        },
+      },
+      income: {
+        ordinary: { invoiced: "0", collected: "0", outstanding: "0" },
+        extraordinary: { invoiced: "0", collected: "0", outstanding: "0" },
+        reserveFund: { invoiced: "0", collected: "0", outstanding: "0" },
+        penalties: { charged: "0", collected: "0" },
+        totalCollected: "0",
+      },
+      reserveFund: {
+        openingBalance: "0",
+        contributionsThisYear: "0",
+        disbursements: "0",
+        closingBalance: "0",
+      },
+    };
 
+    function switchToBudgetExecution() {
+      fireEvent.change(screen.getByLabelText("Report Type"), {
+        target: { value: "budget-execution" },
+      });
+    }
+
+    it("shows the fiscal-year input instead of the date range and quick periods", () => {
+      render(<ReportsClient {...defaultProps} />);
+      expect(screen.queryByLabelText("Fiscal Year")).not.toBeInTheDocument();
+
+      switchToBudgetExecution();
+
+      expect(screen.getByLabelText("Fiscal Year")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Start Date")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("End Date")).not.toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "This Month" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "This Quarter" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "This Year" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Last Year" }),
-      ).toBeInTheDocument();
+        screen.queryByRole("button", { name: "This Year" }),
+      ).not.toBeInTheDocument();
     });
 
-    it("renders all inputs needed for different report types", () => {
+    it("requests the budget-execution report by fiscal year and exports it", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => mockBudgetExecutionData,
+      });
       render(<ReportsClient {...defaultProps} />);
 
-      // For non-budget-execution (default), we should see date range inputs
-      expect(screen.getByLabelText("Start Date")).toBeInTheDocument();
-      expect(screen.getByLabelText("End Date")).toBeInTheDocument();
-      // The fiscal year input exists in the component markup but is hidden
-      // (rendered only when budget-execution is selected)
+      switchToBudgetExecution();
+      fireEvent.change(screen.getByLabelText("Fiscal Year"), {
+        target: { value: "2025" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+
+      await waitFor(() => {
+        expect(mockFetch).toHaveBeenCalledWith(
+          "/api/reports/balance?type=budget-execution&fiscalYear=2025&format=json",
+        );
+      });
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Export CSV" }),
+      );
+      expect(mockWindowOpen).toHaveBeenCalledWith(
+        "/api/reports/balance?type=budget-execution&fiscalYear=2025&format=csv",
+        "_blank",
+      );
     });
 
-    it("renders date inputs available for balance-sheet mode", () => {
+    it("rejects an invalid fiscal year without fetching", async () => {
       render(<ReportsClient {...defaultProps} />);
 
-      expect(screen.getByLabelText("Start Date")).toBeInTheDocument();
-      expect(screen.getByLabelText("End Date")).toBeInTheDocument();
+      switchToBudgetExecution();
+      fireEvent.change(screen.getByLabelText("Fiscal Year"), {
+        target: { value: "" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert")).toBeInTheDocument();
+      });
+      expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it("component renders all report type selector options in dropdown", () => {
+    it("requests a list report with the selected date range", async () => {
+      mockFetch.mockResolvedValue({ ok: true, json: async () => [] });
       render(<ReportsClient {...defaultProps} />);
 
-      expect(screen.getByLabelText("Report Type")).toBeInTheDocument();
-      expect(screen.getByText("Balance Sheet")).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Report Type"), {
+        target: { value: "payment-list" },
+      });
+      fireEvent.change(screen.getByLabelText("Start Date"), {
+        target: { value: "2026-01-01" },
+      });
+      fireEvent.change(screen.getByLabelText("End Date"), {
+        target: { value: "2026-03-31" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+
+      await waitFor(() => {
+        expect(mockFetch).toHaveBeenCalledWith(
+          "/api/reports/balance?type=payment-list&startDate=2026-01-01&endDate=2026-03-31&format=json",
+        );
+      });
     });
   });
 
