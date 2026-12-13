@@ -13,3 +13,16 @@ title = "CondoClaude gitleaks config"
 # flag anything. This extends the default ruleset:
 # https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml
 useDefault = true
+
+[[allowlist]]
+description = """
+PR #287/#292 deliberately committed this exact string (in
+scripts/__tests__/.gitleaks-violation-tmp.txt, commit d83fed6) to prove the
+secret-scanning check fails on a real violation. It's a github-pat-shaped
+string freshly random-generated for that one-off test, never used anywhere
+or associated with any account — not a real credential. The file was
+removed in the following commit, but gitleaks scans history commit-by-commit
+so the original commit still matches; allowlisted by exact value (not a
+wildcard) so this doesn't mask any other github-pat finding.
+"""
+regexes = ['''ghp_kYVjeeQXbRinEQlQislGMw7KDoM349EgC6zy''']
