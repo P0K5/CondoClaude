@@ -1,0 +1,33 @@
+# Gitleaks configuration for CondoGest (CondoClaude).
+#
+# Add entries to the `regexes` array in the single [allowlist] table below
+# ONLY for confirmed false positives (e.g. test fixtures that look like
+# secrets but are not) — gitleaks 8.24.3 (pinned by gitleaks-action@v2) only
+# supports one top-level [allowlist] table, not an array of tables
+# ([[allowlist]]), so each entry gets its own comment line above the regex
+# instead of its own `description`. Do NOT allowlist a real secret — if
+# gitleaks finds one, stop, report it to the PM (never the value itself) and
+# rotate it; that's an incident, not something to suppress here.
+title = "CondoClaude gitleaks config"
+
+[extend]
+# Without this, a custom config REPLACES gitleaks' built-in rules instead of
+# adding to them, so the scan would run with zero detection rules and never
+# flag anything. This extends the default ruleset:
+# https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml
+useDefault = true
+
+[allowlist]
+description = "Confirmed false positives only — see the comment above each regex."
+regexes = [
+  # PR #287/#292 deliberately committed this exact string (in
+  # scripts/__tests__/.gitleaks-violation-tmp.txt, commit d83fed6) to prove
+  # the secret-scanning check fails on a real violation. It's a
+  # github-pat-shaped string freshly random-generated for that one-off
+  # test, never used anywhere or associated with any account — not a real
+  # credential. The file was removed in the following commit, but gitleaks
+  # scans history commit-by-commit so the original commit still matches;
+  # allowlisted by exact value (not a wildcard) so this doesn't mask any
+  # other github-pat finding.
+  '''ghp_kYVjeeQXbRinEQlQislGMw7KDoM349EgC6zy''',
+]

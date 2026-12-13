@@ -1,0 +1,54 @@
+name: AI / DeepSeek review
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  ai_review:
+    name: AI / DeepSeek review
+    runs-on: ubuntu-latest
+
+    steps:
+      # Check out the PR's BASE commit (main), never the PR's own head. This
+      # job runs with a real DEEPSEEK_API_KEY secret in its env, and the PR
+      # content itself (diff, body, changed files) is untrusted — it's
+      # fetched over the GitHub REST API inside ai-reviewer.mjs, not read
+      # off disk. If we checked out the PR head instead, a PR could edit
+      # scripts/ai-reviewer.mjs, .github/ai-review/reviewer-prompt.md, or
+      # .claude/team-profile.md to exfiltrate the secret or rig its own
+      # verdict, and that edited code/prompt would be exactly what this job
+      # executes. Checking out base means only code already reviewed and
+      # merged into main ever runs with the secret in scope.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run AI review
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          # Bootstrap guard: this PR (#291) is the one introducing the
+          # reviewer, so it doesn't exist on base yet. Once merged, every
+          # later PR will find it. Never try to run a script that isn't on
+          # the trusted base — that would either fail with a module-not-found
+          # error or, worse, silently do nothing useful.
+          if [ ! -f scripts/ai-reviewer.mjs ]; then
+            echo "[ai-reviewer] reviewer not on base yet"
+            exit 0
+          fi
+          node scripts/ai-reviewer.mjs

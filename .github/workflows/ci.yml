@@ -59,6 +59,85 @@ jobs:
       - name: Prettier
         run: if [ -s format.txt ]; then xargs -d '\n' npx prettier --check < format.txt; fi
 
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    # Dummy, non-secret values only — enough for `next build` to compile every
+    # route (incl. `lib/supabase.ts`, which throws at import time if the
+    # Supabase vars are unset). `lib/prisma.ts` defers DATABASE_URL validation
+    # to first query, so the build never talks to a real database.
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
+      NEXTAUTH_SECRET: ci-dummy-secret-not-for-production-00000000
+      NEXTAUTH_URL: http://localhost:3000
+      RESEND_API_KEY: re_dummy_0000000000000000000000000
+      EMAIL_FROM: noreply@condogest.app
+      NEXT_PUBLIC_SUPABASE_URL: https://dummy.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: dummy-service-role-key
+      CRON_SECRET: dummy-cron-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.ts', '**/*.tsx') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
+      - run: npm ci
+      - run: npm run build
+
+  prisma-schema-drift:
+    name: Prisma schema drift
+    runs-on: ubuntu-latest
+    # Vanilla postgres:16 as the shadow database. The migrations don't rely on
+    # any Supabase-only object (no `auth` schema, extensions, or RLS policies
+    # referencing `auth.uid()` — checked with a grep over prisma/migrations/
+    # and confirmed by applying every migration to this image), so there's no
+    # need for the heavier `supabase/postgres` image here.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: condoclaude
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Validate schema
+        run: npx prisma validate
+      - name: Apply migrations to the shadow database
+        run: npx prisma migrate deploy
+      - name: Diff applied migrations against schema.prisma
+        run: |
+          npx prisma migrate diff \
+            --from-config-datasource \
+            --to-schema=prisma/schema.prisma \
+            --exit-code || {
+              echo "::error::Prisma schema drift detected — prisma/schema.prisma does not match the schema produced by prisma/migrations/. This usually means a model was edited without generating a migration. Run 'npx prisma migrate dev' locally, commit the generated migration, and push again.";
+              exit 1;
+            }
+
   i18n-parity:
     name: i18n parity
     runs-on: ubuntu-latest
