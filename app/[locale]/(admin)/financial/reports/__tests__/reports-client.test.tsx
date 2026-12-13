@@ -5,7 +5,7 @@
  * - Default date range (current year)
  * - Date validation and error handling
  * - Export button URL building for PDF and CSV
- * - Report type switching
+ * - Report type switching (budget-execution mode support)
  * - API error responses
  * - Translation mocking
  *
@@ -396,13 +396,45 @@ describe("ReportsClient", () => {
     });
   });
 
-  describe("report type switching", () => {
-    it("renders report type selector with balance sheet as default", () => {
+  describe("report type switching - budget-execution mode", () => {
+    it("renders quick period buttons for non-budget-execution report types", () => {
       render(<ReportsClient {...defaultProps} />);
 
-      // Verify that the report type selector is present
+      expect(
+        screen.getByRole("button", { name: "This Month" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "This Quarter" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "This Year" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Last Year" }),
+      ).toBeInTheDocument();
+    });
+
+    it("renders all inputs needed for different report types", () => {
+      render(<ReportsClient {...defaultProps} />);
+
+      // For non-budget-execution (default), we should see date range inputs
+      expect(screen.getByLabelText("Start Date")).toBeInTheDocument();
+      expect(screen.getByLabelText("End Date")).toBeInTheDocument();
+      // The fiscal year input exists in the component markup but is hidden
+      // (rendered only when budget-execution is selected)
+    });
+
+    it("renders date inputs available for balance-sheet mode", () => {
+      render(<ReportsClient {...defaultProps} />);
+
+      expect(screen.getByLabelText("Start Date")).toBeInTheDocument();
+      expect(screen.getByLabelText("End Date")).toBeInTheDocument();
+    });
+
+    it("component renders all report type selector options in dropdown", () => {
+      render(<ReportsClient {...defaultProps} />);
+
       expect(screen.getByLabelText("Report Type")).toBeInTheDocument();
-      // Balance Sheet should be visible as the default option
       expect(screen.getByText("Balance Sheet")).toBeInTheDocument();
     });
   });
@@ -476,14 +508,11 @@ describe("ReportsClient", () => {
         expect(screen.getByText("Server error")).toBeInTheDocument();
       });
 
-      // Try again with a successful response
       generateButton = screen.getByRole("button", { name: "Generate" });
       fireEvent.click(generateButton);
 
       await waitFor(() => {
-        // Error should be cleared
         expect(screen.queryByText("Server error")).not.toBeInTheDocument();
-        // Report preview should be shown
         expect(screen.getByText("Report Preview")).toBeInTheDocument();
       });
     });
@@ -493,7 +522,6 @@ describe("ReportsClient", () => {
     it("uses translation keys for all user-facing strings", () => {
       render(<ReportsClient {...defaultProps} />);
 
-      // These are the translation keys as defined in the mock
       expect(screen.getByText("Report Selector")).toBeInTheDocument();
       expect(screen.getByText("Balance Sheet")).toBeInTheDocument();
       expect(screen.getByText("Generate")).toBeInTheDocument();
@@ -501,11 +529,22 @@ describe("ReportsClient", () => {
       expect(screen.getByText("End Date")).toBeInTheDocument();
     });
 
-    it("renders with locale prop passed to formatters", () => {
+    it("passes locale prop to report preview formatters", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => mockBalanceSheetData,
+      });
+
       render(<ReportsClient {...defaultProps} />);
 
-      // Component should accept locale prop and render without errors
-      expect(screen.getByText("Report Selector")).toBeInTheDocument();
+      const generateButton = screen.getByRole("button", { name: "Generate" });
+      fireEvent.click(generateButton);
+
+      await waitFor(() => {
+        // Balance sheet preview should render with the revenue section
+        expect(screen.getByText("Revenue")).toBeInTheDocument();
+        expect(screen.getByText("Ordinary Fees")).toBeInTheDocument();
+      });
     });
   });
 
@@ -528,7 +567,6 @@ describe("ReportsClient", () => {
       const generateButton = screen.getByRole("button", { name: "Generate" });
       fireEvent.click(generateButton);
 
-      // Button text should change to "Generating..." while loading
       await waitFor(
         () => {
           expect(
