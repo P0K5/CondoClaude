@@ -27,6 +27,15 @@ class ResizeObserverStub {
 }
 global.ResizeObserver = ResizeObserverStub;
 
+jest.mock("@/src/navigation", () => ({
+  Link: ({
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a {...props}>{children}</a>
+  ),
+}));
+
 jest.mock("next-intl", () => ({
   useTranslations: (namespace?: string) => {
     const dict: Record<string, Record<string, string>> = {

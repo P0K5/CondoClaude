@@ -137,3 +137,13 @@ jobs:
               echo "::error::Prisma schema drift detected — prisma/schema.prisma does not match the schema produced by prisma/migrations/. This usually means a model was edited without generating a migration. Run 'npx prisma migrate dev' locally, commit the generated migration, and push again.";
               exit 1;
             }
+
+  i18n-parity:
+    name: i18n parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run check:i18n

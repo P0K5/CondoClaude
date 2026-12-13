@@ -19,7 +19,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { RefreshCw } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/src/navigation";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -378,7 +378,7 @@ export function CollectionStatusPanel({
       </div>
 
       <Link
-        href={`charges?status=overdue`}
+        href="/financial/fees?status=overdue"
         className="text-body-sm text-primary hover:underline"
       >
         {t("viewAll")} &rarr;
@@ -439,7 +439,7 @@ export function TopDebtorsList({ debtors, locale }: TopDebtorsListProps) {
       )}
 
       <Link
-        href="charges?status=outstanding"
+        href="/financial/fees?status=outstanding"
         className="text-body-sm text-primary hover:underline"
       >
         {t("viewAll")} &rarr;

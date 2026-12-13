@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirect } from "@/src/navigation";
 import { getTranslations } from "next-intl/server";
 import { getServerSession } from "@/lib/auth/session";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -34,7 +34,7 @@ export default async function OwnersPage({
   const t = await getTranslations("owners");
 
   if (!session?.user?.condominiumId) {
-    redirect("/auth/signin");
+    return redirect({ href: "/auth/signin", locale });
   }
 
   const condominiumId = session.user.condominiumId;
