@@ -2,8 +2,6 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { getLocale } from "next-intl/server";
-import { redirect } from "@/src/navigation";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/auth/session";
 import {
@@ -298,8 +296,10 @@ export async function deleteBudgetDraftAction(
     await requireAdmin();
     await deleteBudgetDraft(prisma, id);
     revalidatePath("/financial/budgets");
-    const locale = await getLocale();
-    return redirect({ href: "/financial/budgets", locale });
+    // No server-side redirect: redirect() works by throwing, and the catch
+    // below would turn it into { success: false }. The client navigates
+    // back to the list on success (budget-detail-client handleDelete).
+    return { success: true, data: undefined };
   } catch (err) {
     const message = toUserMessage(err);
     return { success: false, error: message };
