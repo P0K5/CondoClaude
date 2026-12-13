@@ -74,7 +74,7 @@ All must be green on the PR's **head SHA** before the PM approves:
   must appear in the branch, title or a commit, and `## How to test` must be
   filled in.
 - `E2E (Playwright) — shard N/4` (`e2e.yml`): **advisory for now**. Known
-  failures are tracked in #298–#301; the PM checks that a PR adds no *new*
+  failures are tracked in #298–#301; the PM checks that a PR adds no _new_
   failing specs. It becomes required once those are fixed.
 
 Branch protection isn't available (private repo, free plan), so GitHub won't
