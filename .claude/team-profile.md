@@ -54,14 +54,38 @@ deployed on Vercel. Product spec: `docs/specification.md`.
 
 ## CI checks required for merge
 
-- GitHub Actions `CI` (`.github/workflows/ci.yml`), all three must be green:
-  - `Unit tests` — `npm test`
-  - `Typecheck (no new errors)` — `tsc` error count must not exceed
-    `.github/tsc-error-baseline`; a PR that fixes type errors lowers that number
-  - `Lint + format (changed files)` — ESLint and Prettier on the files the PR changes
-- Branch protection isn't available, so GitHub won't block a red merge — the
-  PM checks these before approving.
-- AI reviewer: none.
+All must be green on the PR's **head SHA** before the PM approves:
+
+- `CI` (`.github/workflows/ci.yml`):
+  - `Unit tests`: `npm test`
+  - `Typecheck (no new errors)`: `tsc` error count must not exceed
+    `.github/tsc-error-baseline` (0 since #253)
+  - `Lint + format (changed files)`: ESLint and Prettier on the files the PR
+    changes. ESLint bans `next/link` and `redirect`/`useRouter` from
+    `next/navigation` in `app/[locale]` and `components` (use `@/src/navigation`)
+  - `i18n parity`: `npm run check:i18n`; `messages/pt.json` and `en.json` must
+    have the same keys and ICU placeholders
+  - `Build`: `next build` with dummy env
+  - `Prisma schema drift`: a schema change without a migration fails
+- `Secret Scanning` (`gitleaks`): PR and push commits; a full-history scan runs
+  weekly and on demand (Actions → Secret Scanning → Run workflow). A finding
+  is an incident: rotate the key, never allowlist a real secret.
+- `PR body (Closes # + How to test)`: every closing keyword's issue number
+  must appear in the branch, title or a commit, and `## How to test` must be
+  filled in.
+- `E2E (Playwright) — shard N/4` (`e2e.yml`): **advisory for now**. Known
+  failures are tracked in #298–#301; the PM checks that a PR adds no *new*
+  failing specs. It becomes required once those are fixed.
+
+Branch protection isn't available (private repo, free plan), so GitHub won't
+block a red merge. The PM enforces all of the above before approving.
+
+- **AI reviewer: `AI / DeepSeek review`**, prompt
+  `.github/ai-review/reviewer-prompt.md` (CI-owned; agents don't edit it). It
+  runs from the **base** commit, never the PR's code, because it holds
+  `DEEPSEEK_API_KEY`. It is a first-pass reviewer: the PM reads its verdict
+  and resolves every `[blocker]` before approving, but it does not replace
+  the PM review. Until the secret exists it posts a neutral "skipped" check.
 - **Designer approval is a PR comment**, not a GitHub review: the Designer
   uses the operational account, which authors the PRs, and GitHub won't let
   an account approve its own PR. The comment must state the verdict
@@ -116,6 +140,17 @@ deployed on Vercel. Product spec: `docs/specification.md`.
   CI checks Prettier on **whole changed files**: before pushing, run
   `git diff --name-only origin/main | xargs npx prettier --check` and
   `--write` only the files you changed.
+- Next.js `redirect()` works by throwing. Never call it inside a `try/catch`
+  that turns errors into `{ success: false }` (it swallowed a successful
+  delete in #288). Return a result and navigate on the client, or redirect
+  after the `try`.
+- In server pages, `redirect` from `@/src/navigation` takes `{ href, locale }`
+  and must be `return redirect(...)`: TypeScript doesn't narrow on the
+  destructured wrapper's `never` return without the `return`.
+- Tests must exercise the real code. Don't copy route logic into a test, and
+  don't name render-only tests after behaviour (#282, #283).
+- GitHub's `ubuntu-latest` is now 26.04, which Playwright doesn't support yet.
+  `e2e.yml` pins `ubuntu-24.04`.
 - On Windows, Jest's `testMatch` finds no tests when run from inside
   `.claude/worktrees/`. Run a suite with
   `npx jest --runInBand --testMatch "**/<file>.test.tsx"` and say so in the PR.
