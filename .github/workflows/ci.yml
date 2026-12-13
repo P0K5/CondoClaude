@@ -58,3 +58,13 @@ jobs:
         run: if [ -s lint.txt ]; then xargs -d '\n' npx eslint --max-warnings=-1 < lint.txt; fi
       - name: Prettier
         run: if [ -s format.txt ]; then xargs -d '\n' npx prettier --check < format.txt; fi
+
+  i18n-parity:
+    name: i18n parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run check:i18n

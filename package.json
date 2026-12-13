@@ -13,6 +13,7 @@
     "test": "npm run test:unit && npm run test:jest",
     "test:unit": "node scripts/run-tsx-tests.mjs",
     "test:jest": "jest",
+    "check:i18n": "node scripts/check-i18n-parity.mjs",
     "seed:e2e": "tsx --env-file=.env.local prisma/seed-e2e.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
