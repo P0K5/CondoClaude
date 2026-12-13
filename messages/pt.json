@@ -38,6 +38,10 @@
       },
       "pageHeader": {
         "back": "Voltar"
+      },
+      "kpiCard": {
+        "trendUp": "subiu {percentage}% desde o mês passado",
+        "trendDown": "desceu {percentage}% desde o mês passado"
       }
     },
     "status": {
@@ -50,7 +54,8 @@
       "inactive": "Inativo",
       "draft": "Rascunho",
       "published": "Publicado",
-      "cancelled": "Cancelado"
+      "cancelled": "Cancelado",
+      "penaltyOnly": "Apenas penalizações"
     },
     "validation": {
       "required": "Este campo é obrigatório",
@@ -255,7 +260,6 @@
     "topDebtors": {
       "title": "Principais Devedores",
       "viewAll": "Ver todos em dívida",
-      "penaltyOnly": "Apenas penalizações",
       "noDebtors": "Sem cobranças em dívida",
       "rank": "Posição",
       "unit": "Fração",

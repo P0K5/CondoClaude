@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -45,8 +46,11 @@ export function KPICard({
   trend,
   className,
 }: KPICardProps) {
+  const tKpiCard = useTranslations("common.components.kpiCard");
   const trendText = trend
-    ? `, ${trend.direction === "up" ? "up" : "down"} ${Math.abs(trend.percentage)}% from last month`
+    ? `, ${tKpiCard(trend.direction === "up" ? "trendUp" : "trendDown", {
+        percentage: Math.abs(trend.percentage),
+      })}`
     : "";
   const subtitleText = subtitle ? `, ${subtitle}` : "";
 
@@ -74,18 +78,23 @@ export function KPICard({
 
           {trend && (
             <div
-              className={cn("flex items-center gap-1 text-body-sm font-medium", {
-                "text-status-success": trend.direction === "up",
-                "text-status-danger": trend.direction === "down",
-              })}
-              aria-label={`Trend: ${trend.percentage}% ${trend.direction}`}
+              className={cn(
+                "flex items-center gap-1 text-body-sm font-medium",
+                {
+                  "text-status-success": trend.direction === "up",
+                  "text-status-danger": trend.direction === "down",
+                },
+              )}
+              aria-hidden="true"
             >
               {trend.direction === "up" ? (
                 <TrendingUp size={16} aria-hidden="true" />
               ) : (
                 <TrendingDown size={16} aria-hidden="true" />
               )}
-              <span className="tabular-nums">{Math.abs(trend.percentage)}%</span>
+              <span className="tabular-nums">
+                {Math.abs(trend.percentage)}%
+              </span>
             </div>
           )}
         </div>

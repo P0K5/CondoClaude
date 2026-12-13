@@ -20,7 +20,8 @@ export type StatusType =
   | "INACTIVE"
   | "DRAFT"
   | "PUBLISHED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "PENALTY_ONLY";
 
 interface StatusConfig {
   variant: "success" | "warning" | "danger" | "info" | "default";
@@ -98,6 +99,11 @@ const STATUS_CONFIG: Record<StatusType, StatusConfig> = {
     icon: <XCircle size={14} />,
     label: "cancelled",
   },
+  PENALTY_ONLY: {
+    variant: "danger",
+    icon: <AlertCircle size={14} />,
+    label: "penaltyOnly",
+  },
 };
 
 interface StatusBadgeProps {
@@ -113,13 +119,22 @@ interface StatusBadgeProps {
    * Optional className for styling
    */
   className?: string;
+  /**
+   * Optional test id, forwarded to the underlying element
+   */
+  "data-testid"?: string;
 }
 
 /**
  * StatusBadge component
  * Maps entity status enums to semantic colors and icons
  */
-export function StatusBadge({ status, size = "default", className }: StatusBadgeProps) {
+export function StatusBadge({
+  status,
+  size = "default",
+  className,
+  "data-testid": testId,
+}: StatusBadgeProps) {
   const t = useTranslations("common.status");
   const config = STATUS_CONFIG[status];
 
@@ -129,7 +144,20 @@ export function StatusBadge({ status, size = "default", className }: StatusBadge
   }
 
   // Type-safe translation key lookup
-  const labelKey = config.label as "paid" | "pending" | "overdue" | "open" | "closed" | "active" | "inactive" | "draft" | "published" | "cancelled" | "inProgress" | "resolved";
+  const labelKey = config.label as
+    | "paid"
+    | "pending"
+    | "overdue"
+    | "open"
+    | "closed"
+    | "active"
+    | "inactive"
+    | "draft"
+    | "published"
+    | "cancelled"
+    | "inProgress"
+    | "resolved"
+    | "penaltyOnly";
 
   return (
     <Badge
@@ -137,10 +165,11 @@ export function StatusBadge({ status, size = "default", className }: StatusBadge
       className={cn(
         "flex items-center gap-1 font-medium",
         size === "sm" && "px-2 py-0.5 text-xs",
-        className
+        className,
       )}
       role="status"
       aria-label={t(labelKey)}
+      data-testid={testId}
     >
       {config.icon}
       <span>{t(labelKey)}</span>

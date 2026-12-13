@@ -38,6 +38,10 @@
       },
       "pageHeader": {
         "back": "Back"
+      },
+      "kpiCard": {
+        "trendUp": "up {percentage}% from last month",
+        "trendDown": "down {percentage}% from last month"
       }
     },
     "status": {
@@ -50,7 +54,8 @@
       "inactive": "Inactive",
       "draft": "Draft",
       "published": "Published",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "penaltyOnly": "Penalty only"
     },
     "validation": {
       "required": "This field is required",
@@ -255,7 +260,6 @@
     "topDebtors": {
       "title": "Top Debtors",
       "viewAll": "View all outstanding",
-      "penaltyOnly": "Penalty only",
       "noDebtors": "No outstanding charges",
       "rank": "Rank",
       "unit": "Unit",
