@@ -1,5 +1,8 @@
 # Throwaway file used once to prove the gitleaks CI check in PR #287/#292
-# fails on a real violation. Contains AWS's own publicly documented
-# placeholder access key, never a live credential:
-# https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html
-aws_access_key_id = AKIAIOSFODNN7EXAMPLE
+# fails on a real violation. This value is freshly randomly generated
+# right here for this test, never used anywhere, and is not a real
+# credential — but unlike AWS's own "EXAMPLE" placeholder key (tried in
+# the previous commit, which gitleaks' default config already allowlists
+# as a famous non-secret), this random string has nothing marking it as
+# a placeholder, so it matches the github-pat rule for real.
+github_pat = ghp_kYVjeeQXbRinEQlQislGMw7KDoM349EgC6zy
