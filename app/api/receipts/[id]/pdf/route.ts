@@ -24,15 +24,28 @@ import {
   ReceiptPDF,
   type ReceiptPDFProps,
 } from "@/components/pdf/receipt-template";
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { renderToStream } = require("@react-pdf/renderer") as {
-  renderToStream: (doc: unknown) => Promise<NodeJS.ReadableStream>;
-};
 import React from "react";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * `@react-pdf/renderer` ships ESM-only (`"type": "module"`, no CJS build).
+ * Next.js treats it as a server-external package (see the default list in
+ * `node_modules/next/dist/lib/server-external-packages.jsonc`) and expects
+ * `require()`, but `require()`-ing an ESM-only package is unsafe — it broke
+ * both `next dev` and the PDF export routes (#298). A dynamic `import()`
+ * works for both ESM and CJS and is cached by Node after the first call.
+ */
+async function loadRenderToStream(): Promise<
+  (doc: unknown) => Promise<NodeJS.ReadableStream>
+> {
+  const { renderToStream } = await import("@react-pdf/renderer");
+  return renderToStream as unknown as (
+    doc: unknown,
+  ) => Promise<NodeJS.ReadableStream>;
+}
 
 const METHOD_LABELS: Record<string, string> = {
   TRANSFER: "Transferência Bancária / Bank Transfer",
@@ -219,6 +232,7 @@ export async function GET(
 
   // 6. Stream the PDF
   const element = React.createElement(ReceiptPDF, props);
+  const renderToStream = await loadRenderToStream();
   const stream = await renderToStream(element);
 
   return new Response(stream as unknown as ReadableStream, {

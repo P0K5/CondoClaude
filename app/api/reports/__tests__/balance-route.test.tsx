@@ -677,4 +677,37 @@ describe("GET /api/reports/balance — type=budget-execution routing", () => {
     expect(text).toContain("INCOME");
     expect(text).toContain("RESERVE FUND");
   });
+
+  it("format=pdf — 200, application/pdf with attachment Content-Disposition (stubbed renderer, #298)", async () => {
+    setupBudgetExecutionPrisma({
+      budgets: [
+        { id: "b3", condominiumId: "c1", fiscalYear: 2026, status: "ACTIVE" },
+      ],
+      categories: [
+        {
+          id: "cat1",
+          budgetId: "b3",
+          name: "Maintenance",
+          group: null,
+          plannedAmount: new Prisma.Decimal(1000),
+          sortOrder: 0,
+          isSystem: false,
+        },
+      ],
+    });
+    mockRenderToStream.mockResolvedValue({ fakeStream: true });
+
+    const res = await GET(
+      new Request(
+        url({ type: "budget-execution", fiscalYear: "2026", format: "pdf" }),
+      ),
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(res.headers.get("content-disposition")).toBe(
+      'attachment; filename="budget-execution-2026.pdf"',
+    );
+    expect(mockRenderToStream).toHaveBeenCalledTimes(1);
+  });
 });
