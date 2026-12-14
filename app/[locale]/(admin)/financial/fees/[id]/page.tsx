@@ -2,7 +2,10 @@ import { notFound } from "next/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { getQuotaById } from "@/services/quota.service";
+import {
+  getQuotaById,
+  serializeQuotaWithCharges,
+} from "@/services/quota.service";
 import { FeeDetailClient } from "./fee-detail-client";
 import { redirect } from "@/src/navigation";
 import type { SerializedRelatedCharge } from "./fee-detail-client";
@@ -68,5 +71,10 @@ export default async function FeeDetailPage({ params }: FeeDetailPageProps) {
     createdAt: c.createdAt.toISOString(),
   }));
 
-  return <FeeDetailClient quota={quota} relatedCharges={serializedRelated} />;
+  return (
+    <FeeDetailClient
+      quota={serializeQuotaWithCharges(quota)}
+      relatedCharges={serializedRelated}
+    />
+  );
 }

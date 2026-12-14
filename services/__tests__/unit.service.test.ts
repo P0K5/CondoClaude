@@ -8,6 +8,7 @@
  * Each test function returns on pass, throws on failure.
  */
 
+import { Prisma } from "@prisma/client";
 import {
   getUnits,
   getUnitById,
@@ -19,6 +20,7 @@ import {
   changeOwner,
   serializeUnit,
   type SerializedUnit,
+  type UnitWithOwner,
 } from "../unit.service";
 import type { PrismaClient } from "@prisma/client";
 
@@ -65,6 +67,37 @@ function makeUnit(overrides: Partial<MockUnit> = {}): MockUnit {
     createdAt: BASE_DATE,
     updatedAt: BASE_DATE,
     ...overrides,
+  };
+}
+
+/**
+ * Build a real `UnitWithOwner` (the type `serializeUnit` accepts) with real
+ * `Prisma.Decimal` instances for `permilage`/`area`, so serializer tests
+ * exercise the actual Decimal → number conversion path without casting
+ * around the type.
+ */
+function makeUnitWithOwner(
+  overrides: Partial<Omit<UnitWithOwner, "permilage" | "area">> & {
+    permilage?: number;
+    area?: number | null;
+  } = {},
+): UnitWithOwner {
+  const { permilage = 100, area = 80, ...rest } = overrides;
+  return {
+    id: "unit-1",
+    condominiumId: "condo-1",
+    identifier: "A1",
+    type: "APARTMENT",
+    floor: "1",
+    currentOwnerId: null,
+    currentOwner: null,
+    tenants: [],
+    isActive: true,
+    createdAt: BASE_DATE,
+    updatedAt: BASE_DATE,
+    ...rest,
+    permilage: new Prisma.Decimal(permilage),
+    area: area === null ? null : new Prisma.Decimal(area),
   };
 }
 
@@ -688,9 +721,7 @@ async function runTests() {
   // ── serializeUnit (Decimal → number conversion) ──────────────────────────
 
   await test("serializeUnit converts permilage Decimal to number", async () => {
-    const unit = makeUnit({ permilage: 100.5 }) as any;
-    // Mock Decimal-like object with toString method
-    unit.permilage = { toString: () => "100.5" };
+    const unit = makeUnitWithOwner({ permilage: 100.5 });
     const serialized = serializeUnit(unit);
     assert(
       typeof serialized.permilage === "number",
@@ -703,9 +734,7 @@ async function runTests() {
   });
 
   await test("serializeUnit converts area Decimal to number", async () => {
-    const unit = makeUnit({ area: 80.25 }) as any;
-    // Mock Decimal-like object with toString method
-    unit.area = { toString: () => "80.25" };
+    const unit = makeUnitWithOwner({ area: 80.25 });
     const serialized = serializeUnit(unit);
     assert(typeof serialized.area === "number", "area should be a number");
     assert(
@@ -715,21 +744,21 @@ async function runTests() {
   });
 
   await test("serializeUnit preserves null area as null", async () => {
-    const unit = makeUnit({ area: null }) as any;
+    const unit = makeUnitWithOwner({ area: null });
     const serialized = serializeUnit(unit);
     assert(serialized.area === null, "null area should remain null");
   });
 
   await test("serializeUnit preserves all non-Decimal fields", async () => {
-    const unit = makeUnit({
+    const unit = makeUnitWithOwner({
       id: "unit-123",
       identifier: "A1",
       type: "APARTMENT",
       floor: "2",
       isActive: true,
       currentOwnerId: "owner-1",
-    }) as any;
-    unit.permilage = { toString: () => "100" };
+      permilage: 100,
+    });
     const serialized = serializeUnit(unit);
     assert(serialized.id === "unit-123", "id should be preserved");
     assert(serialized.identifier === "A1", "identifier should be preserved");

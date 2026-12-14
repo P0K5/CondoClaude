@@ -1,7 +1,11 @@
 import { notFound } from "next/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
-import { getPaymentById } from "@/services/payment.service";
+import {
+  getPaymentById,
+  serializePaymentWithDetails,
+  serializePaymentWithCharge,
+} from "@/services/payment.service";
 import { PaymentDetailClient } from "./payment-detail-client";
 import { redirect } from "@/src/navigation";
 
@@ -57,8 +61,10 @@ export default async function PaymentDetailPage({
 
   return (
     <PaymentDetailClient
-      payment={payment}
-      allPaymentsForReceipt={allPaymentsForReceipt}
+      payment={serializePaymentWithDetails(payment)}
+      allPaymentsForReceipt={allPaymentsForReceipt.map(
+        serializePaymentWithCharge,
+      )}
       auditLogs={auditLogs}
     />
   );

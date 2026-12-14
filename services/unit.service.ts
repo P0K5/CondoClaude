@@ -37,6 +37,18 @@ export type SerializedUnit = Omit<UnitWithOwner, "permilage" | "area"> & {
   area: number | null;
 };
 
+/**
+ * PaginatedUnits with every unit serialized — the shape passed across the
+ * server→client component boundary for unit list pages.
+ */
+export interface SerializedPaginatedUnits {
+  units: SerializedUnit[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface CreateUnitData {
   condominiumId: string;
   identifier: string;

@@ -8,7 +8,10 @@ import {
   getPermilageTotal,
   serializeUnit,
 } from "@/services/unit.service";
-import type { UnitFilter } from "@/services/unit.service";
+import type {
+  UnitFilter,
+  SerializedPaginatedUnits,
+} from "@/services/unit.service";
 import { getUsers, serializeUserWithUnits } from "@/services/user.service";
 import { prisma } from "@/lib/prisma";
 import type { UnitType } from "@prisma/client";
@@ -80,7 +83,7 @@ export default async function UnitsPage({
     usersData = null;
   }
 
-  const serializedData = data
+  const serializedData: SerializedPaginatedUnits | null = data
     ? {
         ...data,
         units: data.units.map(serializeUnit),
@@ -96,7 +99,7 @@ export default async function UnitsPage({
         description={t("listing.description")}
       />
       <UnitsClient
-        data={serializedData as typeof data}
+        data={serializedData}
         permilage={permilage}
         currentPage={page}
         condominiumId={condominiumId}

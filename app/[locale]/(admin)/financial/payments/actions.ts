@@ -12,15 +12,16 @@ import {
   getPayments,
   getPaymentById,
   getOutstandingCharges,
+  serializePaymentWithDetails,
 } from "@/services/payment.service";
 import { sendReceiptEmail, resendReceiptEmail } from "@/services/email.service";
 import type {
   PaymentFilter,
   PaginationParams,
-  PaginatedPayments,
-  PaymentWithDetails,
   RegisterPaymentResult,
   ChargeForAllocation,
+  SerializedPaginatedPayments,
+  SerializedPaymentWithDetails,
 } from "@/services/payment.service";
 
 // ---------------------------------------------------------------------------
@@ -176,7 +177,7 @@ export async function getPaymentsAction(
   condominiumId: string,
   filters?: PaymentFilter,
   pagination?: PaginationParams,
-): Promise<ActionResult<PaginatedPayments>> {
+): Promise<ActionResult<SerializedPaginatedPayments>> {
   try {
     await requireAdmin();
     const result = await getPayments(
@@ -185,7 +186,13 @@ export async function getPaymentsAction(
       filters,
       pagination,
     );
-    return { success: true, data: result };
+    return {
+      success: true,
+      data: {
+        ...result,
+        payments: result.payments.map(serializePaymentWithDetails),
+      },
+    };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };
@@ -198,11 +205,14 @@ export async function getPaymentsAction(
 
 export async function getPaymentByIdAction(
   id: string,
-): Promise<ActionResult<PaymentWithDetails | null>> {
+): Promise<ActionResult<SerializedPaymentWithDetails | null>> {
   try {
     await requireAdmin();
     const payment = await getPaymentById(prisma, id);
-    return { success: true, data: payment };
+    return {
+      success: true,
+      data: payment ? serializePaymentWithDetails(payment) : null,
+    };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unexpected error.";
     return { success: false, error: message };

@@ -45,8 +45,8 @@ import {
   MoreVertical,
 } from "lucide-react";
 import type {
-  PaginatedUnits,
-  UnitWithOwner,
+  SerializedPaginatedUnits,
+  SerializedUnit,
   PermilageTotal,
 } from "@/services/unit.service";
 import type { SerializedUserWithUnits } from "@/services/user.service";
@@ -54,7 +54,7 @@ import { toggleUnitActiveAction, deleteUnitAction } from "./actions";
 import type { UnitType } from "@prisma/client";
 
 interface UnitsClientProps {
-  data: PaginatedUnits | null;
+  data: SerializedPaginatedUnits | null;
   permilage: PermilageTotal | null;
   currentPage: number;
   condominiumId: string;
@@ -100,11 +100,11 @@ export function UnitsClient({
   const [searchInput, setSearchInput] = useState(searchParams.search || "");
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [editUnit, setEditUnit] = useState<UnitWithOwner | null>(null);
+  const [editUnit, setEditUnit] = useState<SerializedUnit | null>(null);
   const [confirmToggleUnit, setConfirmToggleUnit] =
-    useState<UnitWithOwner | null>(null);
+    useState<SerializedUnit | null>(null);
   const [confirmDeleteUnit, setConfirmDeleteUnit] =
-    useState<UnitWithOwner | null>(null);
+    useState<SerializedUnit | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -414,7 +414,7 @@ export function UnitsClient({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.units.map((unit: UnitWithOwner) => (
+                {data.units.map((unit: SerializedUnit) => (
                   <TableRow
                     key={unit.id}
                     className="cursor-pointer hover:bg-muted/50"

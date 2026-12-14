@@ -2,8 +2,14 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getServerSession } from "@/lib/auth/session";
 import { PageHeader } from "@/components/common/PageHeader";
 import { FeesClient } from "./fees-client";
-import { getQuotas } from "@/services/quota.service";
-import type { QuotaFilter } from "@/services/quota.service";
+import {
+  getQuotas,
+  serializeQuotaWithProgress,
+} from "@/services/quota.service";
+import type {
+  QuotaFilter,
+  SerializedPaginatedQuotas,
+} from "@/services/quota.service";
 import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
 import { Link, redirect } from "@/src/navigation";
@@ -59,13 +65,17 @@ export default async function FeesPage({
   // Status filter: active/completed based on collection percentage
   // We'll handle this in the client component since it requires calculation
 
-  let data;
+  let data: SerializedPaginatedQuotas | null;
 
   try {
-    data = await getQuotas(prisma, condominiumId, filters, {
+    const result = await getQuotas(prisma, condominiumId, filters, {
       page,
       pageSize: 20,
     });
+    data = {
+      ...result,
+      quotas: result.quotas.map(serializeQuotaWithProgress),
+    };
   } catch (error) {
     console.error("Failed to load fees:", error);
     data = null;

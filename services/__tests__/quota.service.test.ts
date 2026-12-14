@@ -21,8 +21,18 @@ import {
   getQuotasByBudget,
   supersedeQuotas,
   computeReserveFundCharges,
+  serializeQuotaWithProgress,
+  serializeQuotaWithCharges,
 } from "../quota.service";
-import type { PrismaClient } from "@prisma/client";
+import type {
+  PrismaClient,
+  QuotaType,
+  DistributionMethod,
+  QuotaStatus,
+  ChargeStatus,
+  ChargeKind,
+} from "@prisma/client";
+import type { QuotaWithProgress, QuotaWithCharges } from "../quota.service";
 
 // ---------------------------------------------------------------------------
 // Minimal in-memory mock types
@@ -1364,6 +1374,200 @@ async function runTests() {
       `expected 1 quota for budget b1, got ${result.quotas.length}`,
     );
     assert(result.quotas[0]!.id === "q1", "should return quota for budget b1");
+  });
+
+  // ── serializeQuotaWithProgress (Decimal → number conversion) ─────────────
+
+  await test("serializeQuotaWithProgress converts totalAmount and collectedAmount to numbers", async () => {
+    const quota: QuotaWithProgress = {
+      id: "quota-1",
+      condominiumId: "condo-1",
+      type: "ORDINARY" as QuotaType,
+      description: "Jan 2026",
+      totalAmount: new Prisma.Decimal("1200"),
+      distributionMethod: "BY_PERMILAGE" as DistributionMethod,
+      periodStart: BASE_DATE,
+      periodEnd: PERIOD_END,
+      dueDate: DUE_DATE,
+      status: "ACTIVE" as QuotaStatus,
+      budgetId: null,
+      parentQuotaId: null,
+      penaltyEnabled: false,
+      createdAt: BASE_DATE,
+      updatedAt: BASE_DATE,
+      collectedAmount: new Prisma.Decimal("450.5"),
+      chargeCount: 3,
+    };
+
+    const serialized = serializeQuotaWithProgress(quota);
+    assert(
+      typeof serialized.totalAmount === "number",
+      "totalAmount should be a number",
+    );
+    assert(
+      serialized.totalAmount === 1200,
+      `expected totalAmount 1200, got ${serialized.totalAmount}`,
+    );
+    assert(
+      typeof serialized.collectedAmount === "number",
+      "collectedAmount should be a number",
+    );
+    assert(
+      serialized.collectedAmount === 450.5,
+      `expected collectedAmount 450.5, got ${serialized.collectedAmount}`,
+    );
+  });
+
+  // ── serializeQuotaWithCharges (Decimal → number conversion) ──────────────
+
+  await test("serializeQuotaWithCharges converts quota, charge and nested unit Decimal fields to numbers", async () => {
+    const chargeUnit: QuotaWithCharges["charges"][number]["unit"] = {
+      id: "unit-1",
+      condominiumId: "condo-1",
+      identifier: "A1",
+      type: "APARTMENT",
+      floor: "1",
+      permilage: new Prisma.Decimal("100.5"),
+      area: new Prisma.Decimal("80.25"),
+      currentOwnerId: null,
+      isActive: true,
+      createdAt: BASE_DATE,
+      updatedAt: BASE_DATE,
+      currentOwner: null,
+    };
+
+    const quota: QuotaWithCharges = {
+      id: "quota-1",
+      condominiumId: "condo-1",
+      type: "ORDINARY" as QuotaType,
+      description: "Jan 2026",
+      totalAmount: new Prisma.Decimal("1200"),
+      distributionMethod: "BY_PERMILAGE" as DistributionMethod,
+      periodStart: BASE_DATE,
+      periodEnd: PERIOD_END,
+      dueDate: DUE_DATE,
+      status: "ACTIVE" as QuotaStatus,
+      budgetId: null,
+      parentQuotaId: null,
+      penaltyEnabled: false,
+      createdAt: BASE_DATE,
+      updatedAt: BASE_DATE,
+      charges: [
+        {
+          id: "charge-1",
+          condominiumId: "condo-1",
+          quotaId: "quota-1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal("100"),
+          status: "PENDING" as ChargeStatus,
+          paidAmount: new Prisma.Decimal("0"),
+          paidAt: null,
+          dueDate: DUE_DATE,
+          kind: "BUDGET" as ChargeKind,
+          parentChargeId: null,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+          unit: chargeUnit,
+          payments: [],
+        },
+      ],
+    };
+
+    const serialized = serializeQuotaWithCharges(quota);
+    assert(
+      typeof serialized.totalAmount === "number",
+      "totalAmount should be a number",
+    );
+    assert(
+      serialized.totalAmount === 1200,
+      `expected totalAmount 1200, got ${serialized.totalAmount}`,
+    );
+
+    const charge = serialized.charges[0]!;
+    assert(
+      typeof charge.amount === "number",
+      "charge amount should be a number",
+    );
+    assert(
+      charge.amount === 100,
+      `expected charge amount 100, got ${charge.amount}`,
+    );
+    assert(
+      typeof charge.paidAmount === "number",
+      "charge paidAmount should be a number",
+    );
+    assert(
+      typeof charge.unit.permilage === "number",
+      "unit permilage should be a number",
+    );
+    assert(
+      charge.unit.permilage === 100.5,
+      `expected unit permilage 100.5, got ${charge.unit.permilage}`,
+    );
+    assert(
+      charge.unit.area === 80.25,
+      `expected unit area 80.25, got ${charge.unit.area}`,
+    );
+  });
+
+  await test("serializeQuotaWithCharges preserves null unit area as null", async () => {
+    const chargeUnit: QuotaWithCharges["charges"][number]["unit"] = {
+      id: "unit-1",
+      condominiumId: "condo-1",
+      identifier: "A1",
+      type: "APARTMENT",
+      floor: "1",
+      permilage: new Prisma.Decimal("100"),
+      area: null,
+      currentOwnerId: null,
+      isActive: true,
+      createdAt: BASE_DATE,
+      updatedAt: BASE_DATE,
+      currentOwner: null,
+    };
+
+    const quota: QuotaWithCharges = {
+      id: "quota-1",
+      condominiumId: "condo-1",
+      type: "ORDINARY" as QuotaType,
+      description: "Jan 2026",
+      totalAmount: new Prisma.Decimal("1200"),
+      distributionMethod: "BY_PERMILAGE" as DistributionMethod,
+      periodStart: BASE_DATE,
+      periodEnd: PERIOD_END,
+      dueDate: DUE_DATE,
+      status: "ACTIVE" as QuotaStatus,
+      budgetId: null,
+      parentQuotaId: null,
+      penaltyEnabled: false,
+      createdAt: BASE_DATE,
+      updatedAt: BASE_DATE,
+      charges: [
+        {
+          id: "charge-1",
+          condominiumId: "condo-1",
+          quotaId: "quota-1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal("100"),
+          status: "PENDING" as ChargeStatus,
+          paidAmount: new Prisma.Decimal("0"),
+          paidAt: null,
+          dueDate: DUE_DATE,
+          kind: "BUDGET" as ChargeKind,
+          parentChargeId: null,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+          unit: chargeUnit,
+          payments: [],
+        },
+      ],
+    };
+
+    const serialized = serializeQuotaWithCharges(quota);
+    assert(
+      serialized.charges[0]!.unit.area === null,
+      "null unit area should remain null",
+    );
   });
 
   // ── Summary ──────────────────────────────────────────────────────────────

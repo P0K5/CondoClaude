@@ -90,6 +90,140 @@ export interface RegisterPaymentResult {
   isCreditPayment: boolean;
 }
 
+/**
+ * PaymentWithDetails with every Decimal field — on the payment itself, its
+ * charge (and the charge's quota, if any), and its unit — converted to a
+ * plain number, for passing across the server→client component boundary.
+ */
+export type SerializedPaymentWithDetails = Omit<
+  PaymentWithDetails,
+  "amount" | "charge" | "unit"
+> & {
+  amount: number;
+  charge: Omit<
+    PaymentWithDetails["charge"],
+    "amount" | "paidAmount" | "quota"
+  > & {
+    amount: number;
+    paidAmount: number;
+    quota:
+      | (Omit<
+          NonNullable<PaymentWithDetails["charge"]["quota"]>,
+          "totalAmount"
+        > & { totalAmount: number })
+      | null;
+  };
+  unit: Omit<PaymentWithDetails["unit"], "permilage" | "area"> & {
+    permilage: number;
+    area: number | null;
+  };
+};
+
+export interface SerializedPaginatedPayments {
+  payments: SerializedPaymentWithDetails[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/**
+ * PaymentWithCharge with the payment's and its charge's Decimal fields
+ * (and the charge's quota and parentCharge, if any) converted to plain
+ * numbers, for passing across the server→client component boundary.
+ */
+export type SerializedPaymentWithCharge = Omit<
+  PaymentWithCharge,
+  "amount" | "charge"
+> & {
+  amount: number;
+  charge: Omit<
+    PaymentWithCharge["charge"],
+    "amount" | "paidAmount" | "quota" | "parentCharge"
+  > & {
+    amount: number;
+    paidAmount: number;
+    quota:
+      | (Omit<
+          NonNullable<PaymentWithCharge["charge"]["quota"]>,
+          "totalAmount"
+        > & { totalAmount: number })
+      | null;
+    parentCharge:
+      | (Omit<
+          NonNullable<PaymentWithCharge["charge"]["parentCharge"]>,
+          "amount" | "paidAmount"
+        > & { amount: number; paidAmount: number })
+      | null;
+  };
+};
+
+// ---------------------------------------------------------------------------
+// Serialization helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Serialize a PaymentWithDetails for the server→client boundary.
+ * Converts Decimal fields on the payment, its charge/quota and its unit to
+ * plain numbers.
+ */
+export function serializePaymentWithDetails(
+  payment: PaymentWithDetails,
+): SerializedPaymentWithDetails {
+  return {
+    ...payment,
+    amount: Number(payment.amount),
+    charge: {
+      ...payment.charge,
+      amount: Number(payment.charge.amount),
+      paidAmount: Number(payment.charge.paidAmount),
+      quota: payment.charge.quota
+        ? {
+            ...payment.charge.quota,
+            totalAmount: Number(payment.charge.quota.totalAmount),
+          }
+        : null,
+    },
+    unit: {
+      ...payment.unit,
+      permilage: Number(payment.unit.permilage),
+      area: payment.unit.area != null ? Number(payment.unit.area) : null,
+    },
+  };
+}
+
+/**
+ * Serialize a PaymentWithCharge for the server→client boundary.
+ * Converts Decimal fields on the payment and its charge/quota/parentCharge
+ * to plain numbers.
+ */
+export function serializePaymentWithCharge(
+  payment: PaymentWithCharge,
+): SerializedPaymentWithCharge {
+  return {
+    ...payment,
+    amount: Number(payment.amount),
+    charge: {
+      ...payment.charge,
+      amount: Number(payment.charge.amount),
+      paidAmount: Number(payment.charge.paidAmount),
+      quota: payment.charge.quota
+        ? {
+            ...payment.charge.quota,
+            totalAmount: Number(payment.charge.quota.totalAmount),
+          }
+        : null,
+      parentCharge: payment.charge.parentCharge
+        ? {
+            ...payment.charge.parentCharge,
+            amount: Number(payment.charge.parentCharge.amount),
+            paidAmount: Number(payment.charge.parentCharge.paidAmount),
+          }
+        : null,
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Pure helpers
 // ---------------------------------------------------------------------------
