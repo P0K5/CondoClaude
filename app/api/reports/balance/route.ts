@@ -55,19 +55,22 @@ import React from "react";
  * `renderToStream`'s real type takes `ReactElement<DocumentProps>` (a
  * literal `<Document>` element), but every call site below passes
  * `React.createElement(<CustomPDFComponent>, props)` — a wrapper that
- * renders a `<Document>` at its root but doesn't structurally satisfy
- * `DocumentProps`. `import()`'s result type is widened to `unknown` here
- * (same as the untyped `require()` this replaces) so there's a single,
- * explicit assertion to the loose signature the call sites actually need,
- * instead of forcing a second cast at every call site.
+ * renders a `<Document>` at its root but has no property in common with
+ * `DocumentProps`, which TypeScript's weak-type check rejects outright (not
+ * just a mismatch — these specific two types can never satisfy each other
+ * without a cast on one side). The `require()` call this replaces sidestepped
+ * that the same way: its result is untyped (`any`), and `any` always allows
+ * a single, direct cast to whatever shape the caller needs. `import()`,
+ * unlike `require()`, is fully typed, so `any` is restored explicitly here
+ * to keep that same single-cast shape instead of fighting the weak-type
+ * check with a second, unrelated assertion.
  */
 async function loadRenderToStream(): Promise<
   (doc: unknown) => Promise<NodeJS.ReadableStream>
 > {
-  const mod: unknown = await import("@react-pdf/renderer");
-  return (
-    mod as { renderToStream: (doc: unknown) => Promise<NodeJS.ReadableStream> }
-  ).renderToStream;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mod: any = await import("@react-pdf/renderer");
+  return mod.renderToStream as (doc: unknown) => Promise<NodeJS.ReadableStream>;
 }
 
 const REPORT_TYPES = [
