@@ -6,6 +6,8 @@ on:
 
 permissions:
   contents: read
+  # Needed to fetch the linked issue's acceptance criteria (403 without it).
+  issues: read
   pull-requests: write
   checks: write
 
