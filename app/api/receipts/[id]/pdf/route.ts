@@ -24,7 +24,6 @@ import {
   ReceiptPDF,
   type ReceiptPDFProps,
 } from "@/components/pdf/receipt-template";
-import React from "react";
 // `@react-pdf/renderer` ships ESM-only ("type": "module", no CJS build), so
 // require()-ing it (the bug fixed by #298) threw in Next's module loader. A
 // plain static import is correct here — `@/components/pdf/receipt-template`
@@ -32,7 +31,7 @@ import React from "react";
 // for the receipt-email PDF path, and that's never hit this bug because it's
 // reached through a Server Action, not a Route Handler, so it was never
 // routed through `require()` in the first place.
-import { renderToStream, type DocumentProps } from "@react-pdf/renderer";
+import { renderToStream } from "@react-pdf/renderer";
 
 const METHOD_LABELS: Record<string, string> = {
   TRANSFER: "Transferência Bancária / Bank Transfer",
@@ -217,19 +216,12 @@ export async function GET(
     emissionDate: formatDateShort(new Date()),
   };
 
-  // 6. Stream the PDF
-  const element = React.createElement(ReceiptPDF, props);
-  // `ReceiptPDF` renders a `<Document>` at its root, but its own props
-  // (ReceiptPDFProps) share no property with react-pdf's `DocumentProps`,
-  // so TypeScript's weak-type check rejects a direct cast between the two
-  // unrelated prop shapes — hence the `unknown` bridge. This is the one
-  // place that cast is actually needed: the runtime value genuinely is a
-  // `<Document>` element once react-pdf's reconciler resolves `ReceiptPDF`,
-  // TypeScript just has no way to see through the wrapper component to
-  // know that.
-  const stream = await renderToStream(
-    element as unknown as React.ReactElement<DocumentProps>,
-  );
+  // 6. Stream the PDF. Call the component directly (not via
+  // React.createElement) so its React.ReactElement<DocumentProps> return
+  // type — it renders a <Document> at its root — flows straight into
+  // renderToStream with no cast needed.
+  const element = ReceiptPDF(props);
+  const stream = await renderToStream(element);
 
   return new Response(stream as unknown as ReadableStream, {
     status: 200,

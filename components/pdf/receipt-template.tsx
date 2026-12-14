@@ -10,7 +10,7 @@
  *  - renderReceiptToBuffer — async helper that returns a Node.js Buffer (for email attachments)
  */
 
-import React from 'react';
+import React from "react";
 import {
   Document,
   Page,
@@ -18,7 +18,8 @@ import {
   Text,
   StyleSheet,
   renderToBuffer,
-} from '@react-pdf/renderer';
+  type DocumentProps,
+} from "@react-pdf/renderer";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -56,13 +57,13 @@ export interface ReceiptPDFProps {
 // Design tokens
 // ---------------------------------------------------------------------------
 
-const NAVY = '#1e3a5f';
-const BLACK = '#000000';
-const GREY = '#444444';
-const RULE_COLOR = '#cccccc';
+const NAVY = "#1e3a5f";
+const BLACK = "#000000";
+const GREY = "#444444";
+const RULE_COLOR = "#cccccc";
 
-const FONT_FAMILY = 'Helvetica';
-const FONT_FAMILY_BOLD = 'Helvetica-Bold';
+const FONT_FAMILY = "Helvetica";
+const FONT_FAMILY_BOLD = "Helvetica-Bold";
 
 // ---------------------------------------------------------------------------
 // Styles
@@ -77,7 +78,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     paddingLeft: 48,
     paddingRight: 48,
-    backgroundColor: '#ffffff',
+    backgroundColor: "#ffffff",
   },
 
   // ── Header ────────────────────────────────────────────────────────────────
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
   divider: {
     borderBottomWidth: 1,
     borderBottomColor: RULE_COLOR,
-    borderBottomStyle: 'solid',
+    borderBottomStyle: "solid",
     marginTop: 10,
     marginBottom: 10,
   },
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   infoRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginBottom: 4,
   },
   infoLabel: {
@@ -149,10 +150,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   tableHeader: {
-    flexDirection: 'row',
+    flexDirection: "row",
     borderBottomWidth: 1,
     borderBottomColor: RULE_COLOR,
-    borderBottomStyle: 'solid',
+    borderBottomStyle: "solid",
     paddingBottom: 4,
     marginBottom: 4,
   },
@@ -167,17 +168,17 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: BLACK,
     flex: 2,
-    textAlign: 'center',
+    textAlign: "center",
   },
   tableHeaderAmount: {
     fontFamily: FONT_FAMILY_BOLD,
     fontSize: 10,
     color: BLACK,
     flex: 2,
-    textAlign: 'right',
+    textAlign: "right",
   },
   tableRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginBottom: 3,
   },
   tableRowDescription: {
@@ -189,19 +190,19 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: BLACK,
     flex: 2,
-    textAlign: 'center',
+    textAlign: "center",
   },
   tableRowAmount: {
     fontSize: 10,
     color: BLACK,
     flex: 2,
-    textAlign: 'right',
+    textAlign: "right",
   },
   totalRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     borderTopWidth: 1,
     borderTopColor: RULE_COLOR,
-    borderTopStyle: 'solid',
+    borderTopStyle: "solid",
     marginTop: 4,
     paddingTop: 4,
   },
@@ -210,7 +211,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: BLACK,
     flex: 5,
-    textAlign: 'right',
+    textAlign: "right",
     paddingRight: 8,
   },
   totalAmount: {
@@ -218,7 +219,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: BLACK,
     flex: 2,
-    textAlign: 'right',
+    textAlign: "right",
   },
 
   // ── Payment info ──────────────────────────────────────────────────────────
@@ -236,7 +237,9 @@ const styles = StyleSheet.create({
 // ReceiptPDF component
 // ---------------------------------------------------------------------------
 
-export function ReceiptPDF(props: ReceiptPDFProps): React.ReactElement {
+export function ReceiptPDF(
+  props: ReceiptPDFProps,
+): React.ReactElement<DocumentProps> {
   const {
     receiptNumber,
     condominiumName,
@@ -263,7 +266,6 @@ export function ReceiptPDF(props: ReceiptPDFProps): React.ReactElement {
       language="pt"
     >
       <Page size="A4" style={styles.page}>
-
         {/* ── Header: Condominium info ─────────────────────────────────── */}
         <View style={styles.headerSection}>
           <Text style={styles.condoName}>{condominiumName}</Text>
@@ -309,7 +311,9 @@ export function ReceiptPDF(props: ReceiptPDFProps): React.ReactElement {
         <View style={styles.tableSection}>
           {/* Table header */}
           <View style={styles.tableHeader}>
-            <Text style={styles.tableHeaderDescription}>Descrição / Description</Text>
+            <Text style={styles.tableHeaderDescription}>
+              Descrição / Description
+            </Text>
             <Text style={styles.tableHeaderPeriod}>Período / Period</Text>
             <Text style={styles.tableHeaderAmount}>Valor / Amount</Text>
           </View>
@@ -317,7 +321,9 @@ export function ReceiptPDF(props: ReceiptPDFProps): React.ReactElement {
           {/* Table rows */}
           {charges.map((charge, index) => (
             <View key={index} style={styles.tableRow}>
-              <Text style={styles.tableRowDescription}>{charge.description}</Text>
+              <Text style={styles.tableRowDescription}>
+                {charge.description}
+              </Text>
               <Text style={styles.tableRowPeriod}>{charge.period}</Text>
               <Text style={styles.tableRowAmount}>{charge.amount}</Text>
             </View>
@@ -353,11 +359,12 @@ export function ReceiptPDF(props: ReceiptPDFProps): React.ReactElement {
             <Text style={styles.infoValue}>{registeredBy}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Data de emissão / Emission date:</Text>
+            <Text style={styles.infoLabel}>
+              Data de emissão / Emission date:
+            </Text>
             <Text style={styles.infoValue}>{emissionDate}</Text>
           </View>
         </View>
-
       </Page>
     </Document>
   );
