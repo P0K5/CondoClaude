@@ -17,6 +17,8 @@ import {
   getPermilageTotal,
   assignOwner,
   changeOwner,
+  serializeUnit,
+  type SerializedUnit,
 } from "../unit.service";
 import type { PrismaClient } from "@prisma/client";
 
@@ -681,6 +683,63 @@ async function runTests() {
     const prisma = buildPrismaMock();
     const result = await getUnitById(prisma, "does-not-exist");
     assert(result === null, "should return null for unknown id");
+  });
+
+  // ── serializeUnit (Decimal → number conversion) ──────────────────────────
+
+  await test("serializeUnit converts permilage Decimal to number", async () => {
+    const unit = makeUnit({ permilage: 100.5 }) as any;
+    // Mock Decimal-like object with toString method
+    unit.permilage = { toString: () => "100.5" };
+    const serialized = serializeUnit(unit);
+    assert(
+      typeof serialized.permilage === "number",
+      "permilage should be a number",
+    );
+    assert(
+      serialized.permilage === 100.5,
+      `expected permilage 100.5, got ${serialized.permilage}`,
+    );
+  });
+
+  await test("serializeUnit converts area Decimal to number", async () => {
+    const unit = makeUnit({ area: 80.25 }) as any;
+    // Mock Decimal-like object with toString method
+    unit.area = { toString: () => "80.25" };
+    const serialized = serializeUnit(unit);
+    assert(typeof serialized.area === "number", "area should be a number");
+    assert(
+      serialized.area === 80.25,
+      `expected area 80.25, got ${serialized.area}`,
+    );
+  });
+
+  await test("serializeUnit preserves null area as null", async () => {
+    const unit = makeUnit({ area: null }) as any;
+    const serialized = serializeUnit(unit);
+    assert(serialized.area === null, "null area should remain null");
+  });
+
+  await test("serializeUnit preserves all non-Decimal fields", async () => {
+    const unit = makeUnit({
+      id: "unit-123",
+      identifier: "A1",
+      type: "APARTMENT",
+      floor: "2",
+      isActive: true,
+      currentOwnerId: "owner-1",
+    }) as any;
+    unit.permilage = { toString: () => "100" };
+    const serialized = serializeUnit(unit);
+    assert(serialized.id === "unit-123", "id should be preserved");
+    assert(serialized.identifier === "A1", "identifier should be preserved");
+    assert(serialized.type === "APARTMENT", "type should be preserved");
+    assert(serialized.floor === "2", "floor should be preserved");
+    assert(serialized.isActive === true, "isActive should be preserved");
+    assert(
+      serialized.currentOwnerId === "owner-1",
+      "currentOwnerId should be preserved",
+    );
   });
 
   // ── Summary ───────────────────────────────────────────────────────────────

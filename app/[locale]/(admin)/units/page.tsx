@@ -3,7 +3,11 @@ import { getTranslations } from "next-intl/server";
 import { getServerSession } from "@/lib/auth/session";
 import { PageHeader } from "@/components/common/PageHeader";
 import { UnitsClient } from "./units-client";
-import { getUnits, getPermilageTotal } from "@/services/unit.service";
+import {
+  getUnits,
+  getPermilageTotal,
+  serializeUnit,
+} from "@/services/unit.service";
 import type { UnitFilter } from "@/services/unit.service";
 import { getUsers, serializeUserWithUnits } from "@/services/user.service";
 import { prisma } from "@/lib/prisma";
@@ -75,17 +79,6 @@ export default async function UnitsPage({
     permilage = null;
     usersData = null;
   }
-
-  // Prisma Decimal fields can't cross the server→client boundary — convert to numbers.
-  const serializeUnit = (unit: {
-    permilage: unknown;
-    area: unknown;
-    [key: string]: unknown;
-  }) => ({
-    ...unit,
-    permilage: Number(unit.permilage),
-    area: unit.area != null ? Number(unit.area) : null,
-  });
 
   const serializedData = data
     ? {
