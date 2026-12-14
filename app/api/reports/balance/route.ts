@@ -39,39 +39,14 @@ import {
   type BudgetExecutionPDFProps,
 } from "@/components/pdf/budget-execution-template";
 import React from "react";
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * `@react-pdf/renderer` ships ESM-only (`"type": "module"`, no CJS build).
- * Next.js treats it as a server-external package (see the default list in
- * `node_modules/next/dist/lib/server-external-packages.jsonc`) and expects
- * `require()`, but `require()`-ing an ESM-only package is unsafe — it broke
- * both `next dev` and the PDF export routes (#298). A dynamic `import()`
- * works for both ESM and CJS and is cached by Node after the first call.
- *
- * `renderToStream`'s real type takes `ReactElement<DocumentProps>` (a
- * literal `<Document>` element), but every call site below passes
- * `React.createElement(<CustomPDFComponent>, props)` — a wrapper that
- * renders a `<Document>` at its root but has no property in common with
- * `DocumentProps`, which TypeScript's weak-type check rejects outright (not
- * just a mismatch — these specific two types can never satisfy each other
- * without a cast on one side). The `require()` call this replaces sidestepped
- * that the same way: its result is untyped (`any`), and `any` always allows
- * a single, direct cast to whatever shape the caller needs. `import()`,
- * unlike `require()`, is fully typed, so `any` is restored explicitly here
- * to keep that same single-cast shape instead of fighting the weak-type
- * check with a second, unrelated assertion.
- */
-async function loadRenderToStream(): Promise<
-  (doc: unknown) => Promise<NodeJS.ReadableStream>
-> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const mod: any = await import("@react-pdf/renderer");
-  return mod.renderToStream as (doc: unknown) => Promise<NodeJS.ReadableStream>;
-}
+// `@react-pdf/renderer` ships ESM-only ("type": "module", no CJS build), so
+// require()-ing it (the bug fixed by #298) threw in Next's module loader. A
+// plain static import is correct here — `@/components/pdf/receipt-template`
+// and `services/email.service.ts` already import this package the same way
+// for the receipt-email PDF path, and that's never hit this bug because it's
+// reached through a Server Action, not a Route Handler, so it was never
+// routed through `require()` in the first place.
+import { renderToStream, type DocumentProps } from "@react-pdf/renderer";
 
 const REPORT_TYPES = [
   "balance-sheet",
@@ -336,8 +311,17 @@ export async function GET(request: Request) {
         pdfProps.condominiumNif = condo?.nif ?? undefined;
 
         const element = React.createElement(BalanceSheetPDF, pdfProps);
-        const renderToStream = await loadRenderToStream();
-        const stream = await renderToStream(element);
+        // `BalanceSheetPDF` renders a `<Document>` at its root, but its own
+        // props (BalanceSheetPDFProps) share no property with react-pdf's
+        // `DocumentProps`, so TypeScript's weak-type check rejects a direct
+        // cast between the two unrelated prop shapes — hence the `unknown`
+        // bridge. This is the one place that cast is actually needed: the
+        // runtime value genuinely is a `<Document>` element once react-pdf's
+        // reconciler resolves `BalanceSheetPDF`, TypeScript just has no way
+        // to see through the wrapper component to know that.
+        const stream = await renderToStream(
+          element as unknown as React.ReactElement<DocumentProps>,
+        );
         const filename = `balance-sheet-${startDateStr}-${endDateStr}.pdf`;
 
         return new Response(stream as unknown as ReadableStream, {
@@ -708,8 +692,11 @@ export async function GET(request: Request) {
         };
 
         const element = React.createElement(BudgetExecutionPDF, pdfProps);
-        const renderToStream = await loadRenderToStream();
-        const stream = await renderToStream(element);
+        // See the comment on the balance-sheet PDF branch above — same
+        // wrapper-component/DocumentProps mismatch, same single cast.
+        const stream = await renderToStream(
+          element as unknown as React.ReactElement<DocumentProps>,
+        );
 
         return new Response(stream as unknown as ReadableStream, {
           status: 200,
