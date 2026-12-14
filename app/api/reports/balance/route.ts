@@ -51,14 +51,23 @@ import React from "react";
  * `require()`, but `require()`-ing an ESM-only package is unsafe — it broke
  * both `next dev` and the PDF export routes (#298). A dynamic `import()`
  * works for both ESM and CJS and is cached by Node after the first call.
+ *
+ * `renderToStream`'s real type takes `ReactElement<DocumentProps>` (a
+ * literal `<Document>` element), but every call site below passes
+ * `React.createElement(<CustomPDFComponent>, props)` — a wrapper that
+ * renders a `<Document>` at its root but doesn't structurally satisfy
+ * `DocumentProps`. `import()`'s result type is widened to `unknown` here
+ * (same as the untyped `require()` this replaces) so there's a single,
+ * explicit assertion to the loose signature the call sites actually need,
+ * instead of forcing a second cast at every call site.
  */
 async function loadRenderToStream(): Promise<
   (doc: unknown) => Promise<NodeJS.ReadableStream>
 > {
-  const { renderToStream } = await import("@react-pdf/renderer");
-  return renderToStream as unknown as (
-    doc: unknown,
-  ) => Promise<NodeJS.ReadableStream>;
+  const mod: unknown = await import("@react-pdf/renderer");
+  return (
+    mod as { renderToStream: (doc: unknown) => Promise<NodeJS.ReadableStream> }
+  ).renderToStream;
 }
 
 const REPORT_TYPES = [

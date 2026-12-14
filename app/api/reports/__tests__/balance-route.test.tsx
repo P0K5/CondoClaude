@@ -678,6 +678,19 @@ describe("GET /api/reports/balance — type=budget-execution routing", () => {
     expect(text).toContain("RESERVE FUND");
   });
 
+  // NOTE on #298 (require() → dynamic import() of @react-pdf/renderer): this
+  // test covers the budget-execution PDF response shape, which had no test
+  // driving the real route handler before this fix. It does NOT prove the
+  // require()-vs-import() fix itself — jest.mock("@react-pdf/renderer", ...)
+  // intercepts Jest's module registry the same way regardless of whether the
+  // route source says `require(...)` or `await import(...)`, so this test
+  // would pass identically against the pre-fix code. The bug only exists in
+  // a real Node/Next module loader (require() rejecting an ESM-only
+  // package), which Jest's CJS-only mocked registry can't reproduce either
+  // way. The regression test for the actual fix is the E2E spec
+  // (`e2e/tests/10-reports.spec.ts` — "PDF export endpoint returns
+  // application/pdf"), which failed against the pre-fix `require()` code in
+  // CI (#290/#297) and is tightened in this PR to require a strict 200.
   it("format=pdf — 200, application/pdf with attachment Content-Disposition (stubbed renderer, #298)", async () => {
     setupBudgetExecutionPrisma({
       budgets: [
