@@ -42,7 +42,7 @@ function extractLocale(pathname: string): string {
   return m?.[1] ?? routing.defaultLocale;
 }
 
-export default auth(function middleware(req) {
+export default auth(function proxy(req) {
   const { pathname } = req.nextUrl;
   const token = req.auth;
 
@@ -51,10 +51,14 @@ export default auth(function middleware(req) {
   if (pathname.startsWith("/auth/") && !pathname.match(/^\/[a-z]{2}\/auth/)) {
     const localeCookie = req.cookies.get("NEXT_LOCALE")?.value;
     const locale =
-      localeCookie && (routing.locales as readonly string[]).includes(localeCookie)
+      localeCookie &&
+      (routing.locales as readonly string[]).includes(localeCookie)
         ? localeCookie
         : routing.defaultLocale;
-    const target = new URL(`/${locale}${pathname}${req.nextUrl.search}`, req.url);
+    const target = new URL(
+      `/${locale}${pathname}${req.nextUrl.search}`,
+      req.url,
+    );
     return NextResponse.redirect(target);
   }
 
@@ -68,17 +72,28 @@ export default auth(function middleware(req) {
     const locale = extractLocale(pathname);
 
     if (!token) {
-      return NextResponse.redirect(getLocalizedSignInUrl(req as unknown as NextRequest, locale));
+      return NextResponse.redirect(
+        getLocalizedSignInUrl(req as unknown as NextRequest, locale),
+      );
     }
 
     const role = (token.user as { role?: UserRole } | undefined)?.role;
 
     if (isAdminPath(pathname) && role !== "ADMIN") {
-      return NextResponse.redirect(new URL(`/${locale}/auth/error?error=AccessDenied`, req.url));
+      return NextResponse.redirect(
+        new URL(`/${locale}/auth/error?error=AccessDenied`, req.url),
+      );
     }
 
-    if (isPortalPath(pathname) && role !== "OWNER" && role !== "TENANT" && role !== "ADMIN") {
-      return NextResponse.redirect(new URL(`/${locale}/auth/error?error=AccessDenied`, req.url));
+    if (
+      isPortalPath(pathname) &&
+      role !== "OWNER" &&
+      role !== "TENANT" &&
+      role !== "ADMIN"
+    ) {
+      return NextResponse.redirect(
+        new URL(`/${locale}/auth/error?error=AccessDenied`, req.url),
+      );
     }
 
     return intlMiddleware(req as unknown as NextRequest);
@@ -92,5 +107,5 @@ export default auth(function middleware(req) {
 }) as (req: NextRequest) => Response | Promise<Response>;
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)" ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

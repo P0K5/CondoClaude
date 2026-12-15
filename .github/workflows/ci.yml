@@ -92,6 +92,64 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  smoke:
+    name: Smoke (next start)
+    runs-on: ubuntu-latest
+    # Same dummy env as `Build`, but this job actually serves a request instead
+    # of only compiling — `next build` succeeds even when middleware/proxy
+    # imports Node-only APIs (e.g. Prisma's `crypto` usage) into the Edge
+    # runtime; the failure only surfaces once a real request hits it (#308).
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
+      NEXTAUTH_SECRET: ci-dummy-secret-not-for-production-00000000
+      NEXTAUTH_URL: http://localhost:3000
+      RESEND_API_KEY: re_dummy_0000000000000000000000000
+      EMAIL_FROM: noreply@condogest.app
+      NEXT_PUBLIC_SUPABASE_URL: https://dummy.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: dummy-service-role-key
+      CRON_SECRET: dummy-cron-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Start the built app
+        run: nohup npm start > next-start.log 2>&1 &
+      - name: Wait for the server and check for 500s
+        run: |
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null http://localhost:3000/api/health; then
+              break
+            fi
+            sleep 1
+          done
+
+          check() {
+            local path="$1"
+            local code
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3000${path}")
+            echo "GET ${path} -> ${code}"
+            if [ "$code" != "200" ]; then
+              echo "::error::GET ${path} returned ${code}, expected 200"
+              return 1
+            fi
+          }
+
+          status=0
+          check /api/health || status=1
+          check /pt/auth/signin || status=1
+
+          if [ "$status" != "0" ]; then
+            echo "--- next start log ---"
+            cat next-start.log
+            exit 1
+          fi
+
   prisma-schema-drift:
     name: Prisma schema drift
     runs-on: ubuntu-latest
