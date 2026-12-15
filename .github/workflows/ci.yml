@@ -97,6 +97,9 @@ jobs:
   smoke:
     name: Smoke (next start)
     runs-on: ubuntu-latest
+    # Fail fast instead of sitting on the default 6h if `next start` hangs
+    # or the readiness loop never breaks.
+    timeout-minutes: 15
     # Same dummy env as `Build` (see the `&build-env` anchor above), but this
     # job actually serves a request instead of only compiling — `next build`
     # succeeds even when middleware/proxy imports Node-only APIs (e.g.
@@ -118,8 +121,9 @@ jobs:
           ready=0
           for i in $(seq 1 30); do
             # -f: fail (non-zero exit) on a non-2xx response, so a 500 never
-            # looks like "ready".
-            if curl -sf -o /dev/null http://localhost:3000/api/health; then
+            # looks like "ready". --max-time: a hung request fails loudly
+            # instead of blocking the step for the rest of its timeout.
+            if curl -sf --max-time 30 -o /dev/null http://localhost:3000/api/health; then
               ready=1
               break
             fi
@@ -135,7 +139,7 @@ jobs:
           # Fetches once, leaving the raw response in $FETCH_OUT and its
           # status code in $FETCH_CODE for the checks below to share.
           fetch() {
-            FETCH_OUT=$(curl -s -D - "http://localhost:3000$1")
+            FETCH_OUT=$(curl -s --max-time 30 -D - "http://localhost:3000$1")
             FETCH_CODE=$(printf '%s' "$FETCH_OUT" | head -1 | awk '{print $2}')
             echo "GET $1 -> ${FETCH_CODE:-<no response>}"
           }

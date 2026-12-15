@@ -1,10 +1,14 @@
 // IMPORTANT (#308): this file must be named `proxy.ts`, not `middleware.ts`.
-// Next 16 routes a file named `proxy` straight to the Node.js server bundle
-// unconditionally; `middleware` still defaults to the Edge runtime, which
-// can't load `auth()` below (it pulls in `lib/auth.ts`'s PrismaAdapter, and
-// Prisma/the adapter need Node's `crypto`). Renaming this back to
-// `middleware.ts` reintroduces the "edge runtime does not support Node.js
-// 'crypto' module" 500 on every request.
+// Verified against Next 16.2.1: a file named `proxy` routes straight to the
+// Node.js server bundle unconditionally (next/dist/build/entries.js,
+// runDependingOnPageType → isProxyFile → onServer); `middleware` still
+// defaults to the Edge runtime, which can't load `auth()` below (it pulls in
+// `lib/auth.ts`'s PrismaAdapter, and Prisma/the adapter need Node's
+// `crypto`). Renaming this back to `middleware.ts` reintroduces the "edge
+// runtime does not support Node.js 'crypto' module" 500 on every request.
+// A future Next major/minor could change this routing — re-check
+// next/dist/docs/01-app/03-api-reference/03-file-conventions/proxy.md and
+// the Smoke CI job (which would start failing) before upgrading.
 import { auth } from "@/lib/auth";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./routing";

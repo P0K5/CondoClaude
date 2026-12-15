@@ -11,6 +11,16 @@
  * the module import below, and the `config.matcher` check) should fail one
  * of these.
  *
+ * Import-time note: `../proxy` imports `@/lib/auth`, which constructs
+ * `NextAuth(authConfig)` with `PrismaAdapter(prisma)` at module scope. That
+ * currently works with zero environment variables set (verified with
+ * `env -i npm run test:unit`, matching CI's `Unit tests` job exactly) because
+ * `lib/prisma.ts` defers `DATABASE_URL` validation to first query and
+ * `NextAuth()`'s constructor doesn't need `NEXTAUTH_SECRET` at import time.
+ * If `lib/auth.ts` ever starts validating env eagerly at import, this test
+ * file (and `npm run test:unit` in CI) would start failing without a DB —
+ * worth remembering when touching that file.
+ *
  * Run with: `npx tsx src/__tests__/proxy.test.ts`
  */
 
