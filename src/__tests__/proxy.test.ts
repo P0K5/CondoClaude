@@ -242,15 +242,18 @@ async function runTests() {
     );
   });
 
-  await test("authenticated ADMIN can access an admin page (no AccessDenied redirect)", async () => {
+  await test("authenticated ADMIN can access an admin page (reaches intlMiddleware pass-through, not a redirect)", async () => {
     const req = fakeRequest("http://localhost:3000/pt/admin", {
       auth: { user: { role: "ADMIN" } },
     });
     const res = await proxyHandler(req);
-    const location = locationOf(res);
     assert(
-      !location || !location.includes("AccessDenied"),
-      `ADMIN should not be denied access to /pt/admin, got: ${location}`,
+      res.status === 200,
+      `ADMIN should reach the intlMiddleware pass-through (200), got: ${res.status}`,
+    );
+    assert(
+      !locationOf(res),
+      `ADMIN should not be redirected at all, got Location: ${locationOf(res)}`,
     );
   });
 
@@ -266,15 +269,18 @@ async function runTests() {
     );
   });
 
-  await test("authenticated OWNER can access the portal (no AccessDenied redirect)", async () => {
+  await test("authenticated OWNER can access the portal (reaches intlMiddleware pass-through, not a redirect)", async () => {
     const req = fakeRequest("http://localhost:3000/pt/portal", {
       auth: { user: { role: "OWNER" } },
     });
     const res = await proxyHandler(req);
-    const location = locationOf(res);
     assert(
-      !location || !location.includes("AccessDenied"),
-      `OWNER should not be denied access to /pt/portal, got: ${location}`,
+      res.status === 200,
+      `OWNER should reach the intlMiddleware pass-through (200), got: ${res.status}`,
+    );
+    assert(
+      !locationOf(res),
+      `OWNER should not be redirected at all, got Location: ${locationOf(res)}`,
     );
   });
 

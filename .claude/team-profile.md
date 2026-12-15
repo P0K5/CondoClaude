@@ -66,6 +66,12 @@ All must be green on the PR's **head SHA** before the PM approves:
   - `i18n parity`: `npm run check:i18n`; `messages/pt.json` and `en.json` must
     have the same keys and ICU placeholders
   - `Build`: `next build` with dummy env
+  - `Smoke (next start)` (since #308): builds, runs `next start` with the
+    same dummy env as `Build`, and requires `/api/health` and
+    `/pt/auth/signin` to return 200 and an unauthenticated `/pt/admin` to
+    redirect to sign-in without a 500 — catches bugs (e.g. Edge-runtime
+    middleware/proxy importing Node-only code) that only surface once a
+    request is actually served, which `Build` alone can't
   - `Prisma schema drift`: a schema change without a migration fails
 - `Secret Scanning` (`gitleaks`): PR and push commits; a full-history scan runs
   weekly and on demand (Actions → Secret Scanning → Run workflow). A finding

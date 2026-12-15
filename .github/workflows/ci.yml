@@ -132,19 +132,23 @@ jobs:
             exit 1
           fi
 
+          # Fetches once, leaving the raw response in $FETCH_OUT and its
+          # status code in $FETCH_CODE for the checks below to share.
+          fetch() {
+            FETCH_OUT=$(curl -s -D - "http://localhost:3000$1")
+            FETCH_CODE=$(printf '%s' "$FETCH_OUT" | head -1 | awk '{print $2}')
+            echo "GET $1 -> ${FETCH_CODE:-<no response>}"
+          }
+
           check_not_500() {
             local path="$1"
             local want_200="$2"
-            local out code
-            out=$(curl -s -D - "http://localhost:3000${path}")
-            code=$(printf '%s' "$out" | head -1 | awk '{print $2}')
-            echo "GET ${path} -> ${code}"
-            if [ "$code" -ge 500 ] 2>/dev/null || [ -z "$code" ]; then
-              echo "::error::GET ${path} returned ${code:-<no response>}"
+            if [ "$FETCH_CODE" -ge 500 ] 2>/dev/null || [ -z "$FETCH_CODE" ]; then
+              echo "::error::GET ${path} returned ${FETCH_CODE:-<no response>}"
               return 1
             fi
-            if [ "$want_200" = "true" ] && [ "$code" != "200" ]; then
-              echo "::error::GET ${path} returned ${code}, expected 200"
+            if [ "$want_200" = "true" ] && [ "$FETCH_CODE" != "200" ]; then
+              echo "::error::GET ${path} returned ${FETCH_CODE}, expected 200"
               return 1
             fi
           }
@@ -158,14 +162,16 @@ jobs:
           # back to when a page-level `redirect()` fires after streaming has
           # already flushed a 200 and can't change the status code anymore.
           # That tag id is a Next.js implementation detail, not page content,
-          # so it can't be produced by an ordinary sign-in link.
+          # so it can't be produced by an ordinary sign-in link. (If a future
+          # Next upgrade renames this internal marker, this check starts
+          # failing loudly rather than silently passing — the primary signal
+          # is still the standard `Location:` header.)
           check_redirects_to_signin() {
             local path="$1"
-            local out location meta_redirect
-            out=$(curl -s -D - "http://localhost:3000${path}")
+            local location meta_redirect
             check_not_500 "$path" false || return 1
-            location=$(printf '%s' "$out" | grep -i '^location:' || true)
-            meta_redirect=$(printf '%s' "$out" | grep -o '<meta[^>]*__next-page-redirect[^>]*>' || true)
+            location=$(printf '%s' "$FETCH_OUT" | grep -i '^location:' || true)
+            meta_redirect=$(printf '%s' "$FETCH_OUT" | grep -o '<meta[^>]*__next-page-redirect[^>]*>' || true)
             if ! printf '%s\n%s' "$location" "$meta_redirect" | grep -qi "auth/signin"; then
               echo "::error::GET ${path} did not redirect to sign-in (no Location header or __next-page-redirect meta tag targeting auth/signin)"
               return 1
@@ -173,9 +179,9 @@ jobs:
           }
 
           status=0
-          check_not_500 /api/health true || status=1
-          check_not_500 /pt/auth/signin true || status=1
-          check_redirects_to_signin /pt/admin || status=1
+          fetch /api/health && check_not_500 /api/health true || status=1
+          fetch /pt/auth/signin && check_not_500 /pt/auth/signin true || status=1
+          fetch /pt/admin && check_redirects_to_signin /pt/admin || status=1
 
           if [ "$status" != "0" ]; then
             echo "--- next start log ---"
