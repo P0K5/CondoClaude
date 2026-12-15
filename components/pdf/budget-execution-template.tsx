@@ -13,6 +13,7 @@ import {
   Text,
   StyleSheet,
   renderToBuffer,
+  type DocumentProps,
 } from "@react-pdf/renderer";
 
 // ---------------------------------------------------------------------------
@@ -222,7 +223,7 @@ export function BudgetExecutionPDF({
   reserveFundContributions,
   reserveFundClosing,
   netPosition,
-}: BudgetExecutionPDFProps) {
+}: BudgetExecutionPDFProps): React.ReactElement<DocumentProps> {
   // Group categories by group field
   const grouped = new Map<string | null, BudgetExecutionCategoryLine[]>();
   for (const line of categoryLines) {

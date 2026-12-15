@@ -11,7 +11,7 @@
  *  - renderBalanceSheetToBuffer   — async helper returning a Node.js Buffer
  */
 
-import React from 'react';
+import React from "react";
 import {
   Document,
   Page,
@@ -19,7 +19,8 @@ import {
   Text,
   StyleSheet,
   renderToBuffer,
-} from '@react-pdf/renderer';
+  type DocumentProps,
+} from "@react-pdf/renderer";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -56,14 +57,14 @@ export interface BalanceSheetPDFProps {
 // Design tokens
 // ---------------------------------------------------------------------------
 
-const NAVY = '#1e3a5f';
-const BLACK = '#000000';
-const GREY = '#444444';
-const RULE_COLOR = '#cccccc';
-const SECTION_BG = '#f5f7fa';
+const NAVY = "#1e3a5f";
+const BLACK = "#000000";
+const GREY = "#444444";
+const RULE_COLOR = "#cccccc";
+const SECTION_BG = "#f5f7fa";
 
-const FONT_FAMILY = 'Helvetica';
-const FONT_FAMILY_BOLD = 'Helvetica-Bold';
+const FONT_FAMILY = "Helvetica";
+const FONT_FAMILY_BOLD = "Helvetica-Bold";
 
 // ---------------------------------------------------------------------------
 // Styles (A4 landscape)
@@ -78,20 +79,20 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
     paddingLeft: 48,
     paddingRight: 48,
-    backgroundColor: '#ffffff',
+    backgroundColor: "#ffffff",
   },
 
   // ── Header ────────────────────────────────────────────────────────────────
   headerSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 12,
   },
   headerLeft: {
     flex: 1,
   },
   headerRight: {
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
   },
   condoName: {
     fontFamily: FONT_FAMILY_BOLD,
@@ -113,39 +114,39 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: NAVY,
     marginBottom: 2,
-    textAlign: 'right',
+    textAlign: "right",
   },
   reportPeriod: {
     fontSize: 9,
     color: GREY,
-    textAlign: 'right',
+    textAlign: "right",
     marginBottom: 1,
   },
   reportGenerated: {
     fontSize: 8,
     color: GREY,
-    textAlign: 'right',
+    textAlign: "right",
   },
 
   // ── Divider ───────────────────────────────────────────────────────────────
   divider: {
     borderBottomWidth: 1,
     borderBottomColor: RULE_COLOR,
-    borderBottomStyle: 'solid',
+    borderBottomStyle: "solid",
     marginTop: 8,
     marginBottom: 8,
   },
   thickDivider: {
     borderBottomWidth: 2,
     borderBottomColor: NAVY,
-    borderBottomStyle: 'solid',
+    borderBottomStyle: "solid",
     marginTop: 8,
     marginBottom: 8,
   },
 
   // ── Two-column layout ──────────────────────────────────────────────────────
   twoColumn: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 24,
   },
   column: {
@@ -161,13 +162,13 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     paddingHorizontal: 4,
     marginBottom: 4,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
     letterSpacing: 0.5,
   },
 
   // ── Line item row ──────────────────────────────────────────────────────────
   lineRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginBottom: 2,
     paddingHorizontal: 4,
   },
@@ -179,16 +180,16 @@ const styles = StyleSheet.create({
   lineAmount: {
     fontSize: 9,
     color: BLACK,
-    textAlign: 'right',
+    textAlign: "right",
     minWidth: 80,
   },
 
   // ── Subtotal row ───────────────────────────────────────────────────────────
   subtotalRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     borderTopWidth: 1,
     borderTopColor: RULE_COLOR,
-    borderTopStyle: 'solid',
+    borderTopStyle: "solid",
     marginTop: 3,
     paddingTop: 3,
     paddingHorizontal: 4,
@@ -204,7 +205,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY_BOLD,
     fontSize: 9,
     color: BLACK,
-    textAlign: 'right',
+    textAlign: "right",
     minWidth: 80,
   },
 
@@ -216,7 +217,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   netBalanceRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginBottom: 3,
   },
   netBalanceLabel: {
@@ -229,7 +230,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY_BOLD,
     fontSize: 11,
     color: NAVY,
-    textAlign: 'right',
+    textAlign: "right",
     minWidth: 100,
   },
   reserveFundLabel: {
@@ -240,18 +241,18 @@ const styles = StyleSheet.create({
   reserveFundAmount: {
     fontSize: 9,
     color: GREY,
-    textAlign: 'right',
+    textAlign: "right",
     minWidth: 100,
   },
 
   // ── Footer ────────────────────────────────────────────────────────────────
   footer: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 20,
     left: 48,
     right: 48,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   footerText: {
     fontSize: 7,
@@ -263,7 +264,9 @@ const styles = StyleSheet.create({
 // BalanceSheetPDF component
 // ---------------------------------------------------------------------------
 
-export function BalanceSheetPDF(props: BalanceSheetPDFProps): React.ReactElement {
+export function BalanceSheetPDF(
+  props: BalanceSheetPDFProps,
+): React.ReactElement<DocumentProps> {
   const {
     condominiumName,
     condominiumAddress,
@@ -288,7 +291,6 @@ export function BalanceSheetPDF(props: BalanceSheetPDFProps): React.ReactElement
       language="pt"
     >
       <Page size="A4" orientation="landscape" style={styles.page}>
-
         {/* ── Header ──────────────────────────────────────────────────────── */}
         <View style={styles.headerSection}>
           <View style={styles.headerLeft}>
@@ -303,7 +305,9 @@ export function BalanceSheetPDF(props: BalanceSheetPDFProps): React.ReactElement
               BALANÇO FINANCEIRO / BALANCE SHEET
             </Text>
             <Text style={styles.reportPeriod}>{periodLabel}</Text>
-            <Text style={styles.reportGenerated}>Gerado em / Generated: {generatedDate}</Text>
+            <Text style={styles.reportGenerated}>
+              Gerado em / Generated: {generatedDate}
+            </Text>
           </View>
         </View>
 
@@ -311,7 +315,6 @@ export function BalanceSheetPDF(props: BalanceSheetPDFProps): React.ReactElement
 
         {/* ── Two-column layout: Revenue | Expenses ───────────────────────── */}
         <View style={styles.twoColumn}>
-
           {/* ── REVENUE column ──────────────────────────────────────────── */}
           <View style={styles.column}>
             <Text style={styles.sectionHeading}>Receitas / Revenue</Text>
@@ -324,7 +327,9 @@ export function BalanceSheetPDF(props: BalanceSheetPDFProps): React.ReactElement
             ))}
 
             <View style={styles.subtotalRow}>
-              <Text style={styles.subtotalLabel}>Total Receitas / Total Revenue</Text>
+              <Text style={styles.subtotalLabel}>
+                Total Receitas / Total Revenue
+              </Text>
               <Text style={styles.subtotalAmount}>{totalRevenue}</Text>
             </View>
           </View>
@@ -341,11 +346,12 @@ export function BalanceSheetPDF(props: BalanceSheetPDFProps): React.ReactElement
             ))}
 
             <View style={styles.subtotalRow}>
-              <Text style={styles.subtotalLabel}>Total Despesas / Total Expenses</Text>
+              <Text style={styles.subtotalLabel}>
+                Total Despesas / Total Expenses
+              </Text>
               <Text style={styles.subtotalAmount}>{totalExpenses}</Text>
             </View>
           </View>
-
         </View>
 
         <View style={styles.divider} />
@@ -353,7 +359,9 @@ export function BalanceSheetPDF(props: BalanceSheetPDFProps): React.ReactElement
         {/* ── Net balance + reserve fund ───────────────────────────────────── */}
         <View style={styles.netBalanceSection}>
           <View style={styles.netBalanceRow}>
-            <Text style={styles.netBalanceLabel}>Saldo Líquido / Net Balance</Text>
+            <Text style={styles.netBalanceLabel}>
+              Saldo Líquido / Net Balance
+            </Text>
             <Text style={styles.netBalanceAmount}>{netBalance}</Text>
           </View>
           <View style={styles.netBalanceRow}>
@@ -366,10 +374,11 @@ export function BalanceSheetPDF(props: BalanceSheetPDFProps): React.ReactElement
 
         {/* ── Footer ──────────────────────────────────────────────────────── */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>CondoClaude — Gestão de Condomínios</Text>
+          <Text style={styles.footerText}>
+            CondoClaude — Gestão de Condomínios
+          </Text>
           <Text style={styles.footerText}>{generatedDate}</Text>
         </View>
-
       </Page>
     </Document>
   );

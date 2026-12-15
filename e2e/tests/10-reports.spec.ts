@@ -188,12 +188,12 @@ test.describe("Reports Page — Export API Content-Type", () => {
       `/api/reports/balance?type=balance-sheet&startDate=${startDate}&endDate=${endDate}&format=pdf`,
     );
 
-    // PDF route requires ADMIN session — we expect either 200 (PDF) or 401 (no session in test).
-    // Either way the endpoint exists and responds.
-    expect([200, 401, 403]).toContain(response.status());
-    if (response.status() === 200) {
-      expect(response.headers()["content-type"]).toContain("application/pdf");
-    }
+    // This run is authenticated as ADMIN (chromium project reuses the admin
+    // storageState — see auth.setup.ts), so the PDF must actually render (#298).
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("application/pdf");
+    const body = await response.body();
+    expect(body.length).toBeGreaterThan(0);
   });
 
   test("CSV export endpoint returns text/csv", async ({ request }) => {
