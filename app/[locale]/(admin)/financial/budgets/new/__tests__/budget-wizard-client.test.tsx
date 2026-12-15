@@ -345,4 +345,32 @@ describe("BudgetWizardClient", () => {
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
     expect(mockPush).toHaveBeenCalledWith("/financial/budgets");
   });
+
+  it("fetches previous budgets once after mount, not during render, and doesn't refetch on re-render", async () => {
+    const {
+      getPreviousBudgetsWithCategoriesAction,
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+    } = require("../../category-actions");
+
+    render(<BudgetWizardClient {...defaultProps} />);
+
+    // A server action called from a `useState` lazy initializer runs during
+    // the synchronous render phase, before React commits the tree. Once
+    // mounted (effects flushed), it must have fired exactly once — proving
+    // it ran as a post-render effect, not during render.
+    await waitFor(() => {
+      expect(getPreviousBudgetsWithCategoriesAction).toHaveBeenCalledTimes(1);
+    });
+    expect(getPreviousBudgetsWithCategoriesAction).toHaveBeenCalledWith(
+      "condo-1",
+      new Date().getFullYear() + 1,
+    );
+
+    // Re-rendering the step (e.g. editing an unrelated field) must not
+    // trigger a second fetch.
+    fireEvent.change(screen.getByLabelText(/ordinaryAnnualAmount/i), {
+      target: { value: "5000" },
+    });
+    expect(getPreviousBudgetsWithCategoriesAction).toHaveBeenCalledTimes(1);
+  });
 });

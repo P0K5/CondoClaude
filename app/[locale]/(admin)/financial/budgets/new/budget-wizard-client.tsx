@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "@/src/navigation";
 import { useTranslations } from "next-intl";
 import type { DistributionMethod } from "@prisma/client";
@@ -297,24 +297,37 @@ function StepPlannedExpenses({
   const [copyError, setCopyError] = useState<string | null>(null);
   const hasFetchedRef = useRef(false);
 
-  const fetchPreviousBudgets = useCallback(async () => {
+  // Load previous budgets after mount, not during render — calling a server
+  // action from a `useState` lazy initializer runs it during the initial
+  // render, which React rejects ("Server Functions cannot be called during
+  // initial render"). `ignore` guards against setting state from a stale
+  // request if the component unmounts (or this effect re-runs) before it
+  // resolves.
+  useEffect(() => {
     if (hasFetchedRef.current) return;
     hasFetchedRef.current = true;
-    setIsFetchingPrevious(true);
-    try {
-      const result = await getPreviousBudgetsWithCategoriesAction(
-        condominiumId,
-        fiscalYear,
-      );
-      if (result.success) setPreviousBudgets(result.data.budgets);
-    } finally {
-      setIsFetchingPrevious(false);
-    }
-  }, [condominiumId, fiscalYear]);
 
-  useState(() => {
-    fetchPreviousBudgets();
-  });
+    let ignore = false;
+    setIsFetchingPrevious(true);
+
+    (async () => {
+      try {
+        const result = await getPreviousBudgetsWithCategoriesAction(
+          condominiumId,
+          fiscalYear,
+        );
+        if (!ignore && result.success) {
+          setPreviousBudgets(result.data.budgets);
+        }
+      } finally {
+        if (!ignore) setIsFetchingPrevious(false);
+      }
+    })();
+
+    return () => {
+      ignore = true;
+    };
+  }, [condominiumId, fiscalYear]);
 
   const categoryTotal = categories.reduce(
     (sum, c) => sum + (parseFloat(c.plannedAmount) || 0),
