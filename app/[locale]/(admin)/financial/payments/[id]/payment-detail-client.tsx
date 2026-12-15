@@ -13,8 +13,8 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import type {
-  PaymentWithDetails,
-  PaymentWithCharge,
+  SerializedPaymentWithDetails,
+  SerializedPaymentWithCharge,
 } from "@/services/payment.service";
 import { describeCharge } from "@/lib/charge-description";
 import { resendReceiptAction } from "../actions";
@@ -57,8 +57,8 @@ function parseAuditDetails(details: Prisma.JsonValue): AuditLogDetails {
 }
 
 interface PaymentDetailClientProps {
-  payment: PaymentWithDetails;
-  allPaymentsForReceipt: PaymentWithCharge[];
+  payment: SerializedPaymentWithDetails;
+  allPaymentsForReceipt: SerializedPaymentWithCharge[];
   auditLogs: AuditLogWithUser[];
 }
 

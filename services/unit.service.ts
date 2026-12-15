@@ -1,5 +1,5 @@
-import { Prisma } from '@prisma/client';
-import type { PrismaClient, UnitType } from '@prisma/client';
+import { Prisma } from "@prisma/client";
+import type { PrismaClient, UnitType } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -28,6 +28,27 @@ export type UnitWithOwner = Prisma.UnitGetPayload<{
   include: { currentOwner: true; tenants: true };
 }>;
 
+/**
+ * UnitWithOwner with Decimal fields converted to plain numbers,
+ * for passing across the server→client component boundary.
+ */
+export type SerializedUnit = Omit<UnitWithOwner, "permilage" | "area"> & {
+  permilage: number;
+  area: number | null;
+};
+
+/**
+ * PaginatedUnits with every unit serialized — the shape passed across the
+ * server→client component boundary for unit list pages.
+ */
+export interface SerializedPaginatedUnits {
+  units: SerializedUnit[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface CreateUnitData {
   condominiumId: string;
   identifier: string;
@@ -51,7 +72,28 @@ export interface UpdateUnitData {
 
 export interface PermilageTotal {
   total: number;
-  breakdown: Array<{ unitId: string; identifier: string; type: UnitType; permilage: number }>;
+  breakdown: Array<{
+    unitId: string;
+    identifier: string;
+    type: UnitType;
+    permilage: number;
+  }>;
+}
+
+// ---------------------------------------------------------------------------
+// Serialization helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Serialize a UnitWithOwner for the server→client boundary.
+ * Converts Decimal fields (permilage, area) to plain numbers.
+ */
+export function serializeUnit(unit: UnitWithOwner): SerializedUnit {
+  return {
+    ...unit,
+    permilage: Number(unit.permilage),
+    area: unit.area != null ? Number(unit.area) : null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -85,8 +127,8 @@ export async function getUnits(
   if (filters.search) {
     const term = filters.search.trim();
     where.OR = [
-      { identifier: { contains: term, mode: 'insensitive' } },
-      { floor: { contains: term, mode: 'insensitive' } },
+      { identifier: { contains: term, mode: "insensitive" } },
+      { floor: { contains: term, mode: "insensitive" } },
     ];
   }
 
@@ -94,7 +136,7 @@ export async function getUnits(
     prisma.unit.findMany({
       where,
       include: { currentOwner: true, tenants: true },
-      orderBy: { identifier: 'asc' },
+      orderBy: { identifier: "asc" },
       skip,
       take: pageSize,
     }),
@@ -135,7 +177,7 @@ export async function createUnit(
   const existing = await prisma.unit.findFirst({
     where: {
       condominiumId: data.condominiumId,
-      identifier: { equals: data.identifier, mode: 'insensitive' },
+      identifier: { equals: data.identifier, mode: "insensitive" },
     },
   });
   if (existing) {
@@ -176,7 +218,7 @@ export async function updateUnit(
     const duplicate = await prisma.unit.findFirst({
       where: {
         condominiumId: target.condominiumId,
-        identifier: { equals: data.identifier, mode: 'insensitive' },
+        identifier: { equals: data.identifier, mode: "insensitive" },
         NOT: { id },
       },
     });
@@ -236,12 +278,15 @@ export async function deleteUnit(
 ): Promise<void> {
   const unit = await prisma.unit.findUniqueOrThrow({ where: { id } });
   if (unit.isActive) {
-    throw new Error('Cannot delete an active unit. Deactivate it first.');
+    throw new Error("Cannot delete an active unit. Deactivate it first.");
   }
 
   await prisma.$transaction([
     // Detach any tenants that reference this unit
-    prisma.user.updateMany({ where: { tenantUnitId: id }, data: { tenantUnitId: null } }),
+    prisma.user.updateMany({
+      where: { tenantUnitId: id },
+      data: { tenantUnitId: null },
+    }),
     // Delete payments linked to this unit
     prisma.payment.deleteMany({ where: { unitId: id } }),
     // Delete charges linked to this unit
@@ -274,15 +319,15 @@ export async function getPermilageTotal(
   if (filters.search) {
     const term = filters.search.trim();
     where.OR = [
-      { identifier: { contains: term, mode: 'insensitive' } },
-      { floor: { contains: term, mode: 'insensitive' } },
+      { identifier: { contains: term, mode: "insensitive" } },
+      { floor: { contains: term, mode: "insensitive" } },
     ];
   }
 
   const units = await prisma.unit.findMany({
     where,
     select: { id: true, identifier: true, type: true, permilage: true },
-    orderBy: { identifier: 'asc' },
+    orderBy: { identifier: "asc" },
   });
 
   const breakdown = units.map((u) => ({
@@ -312,7 +357,7 @@ export async function assignOwner(
 
   if (unit.currentOwnerId !== null) {
     throw new Error(
-      'Unit already has an owner. Use changeOwner to transfer ownership.',
+      "Unit already has an owner. Use changeOwner to transfer ownership.",
     );
   }
 
@@ -348,7 +393,7 @@ export async function removeOwner(
   const unit = await prisma.unit.findUniqueOrThrow({ where: { id: unitId } });
 
   if (unit.currentOwnerId === null) {
-    throw new Error('Unit has no current owner to remove.');
+    throw new Error("Unit has no current owner to remove.");
   }
 
   const previousOwnerId = unit.currentOwnerId;
@@ -382,7 +427,7 @@ export async function changeOwner(
 
   if (unit.currentOwnerId === null) {
     throw new Error(
-      'Unit has no current owner. Use assignOwner to set an initial owner.',
+      "Unit has no current owner. Use assignOwner to set an initial owner.",
     );
   }
 

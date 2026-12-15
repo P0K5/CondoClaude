@@ -5,7 +5,7 @@ import { useRouter } from "@/src/navigation";
 import { useTranslations } from "next-intl";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { QuotaType, DistributionMethod } from "@prisma/client";
-import type { QuotaWithCharges } from "@/services/quota.service";
+import type { SerializedQuotaWithCharges } from "@/services/quota.service";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { StatusBadge, type StatusType } from "@/components/common/StatusBadge";
@@ -41,15 +41,15 @@ export interface SerializedRelatedCharge {
     currentOwner: { name: string } | null;
   };
   parentChargeId: string | null;
-  amount: string;
-  paidAmount: string;
+  amount: number;
+  paidAmount: number;
   status: string;
   dueDate: string;
   createdAt: string;
 }
 
 interface FeeDetailClientProps {
-  quota: QuotaWithCharges;
+  quota: SerializedQuotaWithCharges;
   relatedCharges?: SerializedRelatedCharge[];
 }
 

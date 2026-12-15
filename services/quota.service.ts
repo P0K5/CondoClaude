@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from "@prisma/client";
 import type {
   PrismaClient,
   QuotaType,
@@ -6,7 +6,7 @@ import type {
   ChargeStatus,
   QuotaStatus,
   ChargeKind,
-} from '@prisma/client';
+} from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -36,7 +36,7 @@ export interface PaginatedQuotas {
 export type QuotaWithCharges = Prisma.QuotaGetPayload<{
   include: {
     charges: {
-      include: { unit: { include: { currentOwner: true } }, payments: true };
+      include: { unit: { include: { currentOwner: true } }; payments: true };
     };
   };
 }>;
@@ -60,6 +60,71 @@ export interface QuotaWithProgress {
   collectedAmount: Prisma.Decimal;
   chargeCount: number;
 }
+
+/**
+ * QuotaWithProgress with Decimal fields converted to plain numbers, for
+ * passing across the server→client component boundary.
+ */
+export type SerializedQuotaWithProgress = Omit<
+  QuotaWithProgress,
+  "totalAmount" | "collectedAmount"
+> & {
+  totalAmount: number;
+  collectedAmount: number;
+};
+
+export interface SerializedPaginatedQuotas {
+  quotas: SerializedQuotaWithProgress[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/**
+ * A payment within a charge of `QuotaWithCharges`, with its Decimal `amount`
+ * converted to a plain number.
+ */
+export type SerializedChargePayment = Omit<
+  QuotaWithCharges["charges"][number]["payments"][number],
+  "amount"
+> & {
+  amount: number;
+};
+
+/**
+ * A charge within `QuotaWithCharges`, with its own Decimal fields, its
+ * nested unit's Decimal fields and its nested payments' Decimal fields
+ * converted to plain numbers.
+ */
+export type SerializedChargeWithUnit = Omit<
+  QuotaWithCharges["charges"][number],
+  "amount" | "paidAmount" | "unit" | "payments"
+> & {
+  amount: number;
+  paidAmount: number;
+  unit: Omit<
+    QuotaWithCharges["charges"][number]["unit"],
+    "permilage" | "area"
+  > & {
+    permilage: number;
+    area: number | null;
+  };
+  payments: SerializedChargePayment[];
+};
+
+/**
+ * QuotaWithCharges with Decimal fields converted to plain numbers on the
+ * quota itself and on every nested charge/unit, for passing across the
+ * server→client component boundary.
+ */
+export type SerializedQuotaWithCharges = Omit<
+  QuotaWithCharges,
+  "totalAmount" | "charges"
+> & {
+  totalAmount: number;
+  charges: SerializedChargeWithUnit[];
+};
 
 export interface UnitDistribution {
   unitId: string;
@@ -93,6 +158,72 @@ export interface UpdateQuotaData {
 }
 
 // ---------------------------------------------------------------------------
+// Serialization helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Convert a charge's Decimal `amount`/`paidAmount` fields to plain numbers.
+ * Shared by `serializeQuotaWithCharges` and any view that projects a
+ * narrower set of charge fields (e.g. the related penalty/adjustment
+ * charges on the fee detail page), so money fields never diverge in format
+ * between serializers.
+ */
+export function serializeChargeAmounts<
+  T extends { amount: Prisma.Decimal; paidAmount: Prisma.Decimal },
+>(
+  charge: T,
+): Omit<T, "amount" | "paidAmount"> & {
+  amount: number;
+  paidAmount: number;
+} {
+  return {
+    ...charge,
+    amount: Number(charge.amount),
+    paidAmount: Number(charge.paidAmount),
+  };
+}
+
+/**
+ * Serialize a QuotaWithProgress for the server→client boundary.
+ * Converts Decimal fields (totalAmount, collectedAmount) to plain numbers.
+ */
+export function serializeQuotaWithProgress(
+  quota: QuotaWithProgress,
+): SerializedQuotaWithProgress {
+  return {
+    ...quota,
+    totalAmount: Number(quota.totalAmount),
+    collectedAmount: Number(quota.collectedAmount),
+  };
+}
+
+/**
+ * Serialize a QuotaWithCharges for the server→client boundary.
+ * Converts Decimal fields on the quota and on every nested charge/unit
+ * (amount, paidAmount, permilage, area) to plain numbers.
+ */
+export function serializeQuotaWithCharges(
+  quota: QuotaWithCharges,
+): SerializedQuotaWithCharges {
+  return {
+    ...quota,
+    totalAmount: Number(quota.totalAmount),
+    charges: quota.charges.map((charge) => ({
+      ...serializeChargeAmounts(charge),
+      unit: {
+        ...charge.unit,
+        permilage: Number(charge.unit.permilage),
+        area: charge.unit.area != null ? Number(charge.unit.area) : null,
+      },
+      payments: charge.payments.map((payment) => ({
+        ...payment,
+        amount: Number(payment.amount),
+      })),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Distribution calculation engine
 // ---------------------------------------------------------------------------
 
@@ -114,15 +245,15 @@ export function calculateDistribution(
   customDistribution?: CustomDistributionEntry[],
 ): UnitDistribution[] {
   if (units.length === 0) {
-    throw new Error('No units provided for distribution.');
+    throw new Error("No units provided for distribution.");
   }
 
   switch (method) {
-    case 'BY_PERMILAGE':
+    case "BY_PERMILAGE":
       return distributeByPermilage(totalAmount, units);
-    case 'EQUAL':
+    case "EQUAL":
       return distributeEqual(totalAmount, units);
-    case 'CUSTOM':
+    case "CUSTOM":
       return distributeCustom(totalAmount, units, customDistribution);
     default:
       throw new Error(`Unknown distribution method: ${method}`);
@@ -139,7 +270,9 @@ function distributeByPermilage(
   );
 
   if (totalPermilage.isZero()) {
-    throw new Error('Total permilage is zero — cannot distribute by permilage.');
+    throw new Error(
+      "Total permilage is zero — cannot distribute by permilage.",
+    );
   }
 
   // Calculate raw amounts (unrounded) and rounded amounts
@@ -176,7 +309,9 @@ function distributeByPermilage(
 
   return results.map((r) => {
     const isLargest = r.unitId === largestPermilageUnit.unitId;
-    const finalAmount = isLargest ? r.roundedAmount.add(remainder) : r.roundedAmount;
+    const finalAmount = isLargest
+      ? r.roundedAmount.add(remainder)
+      : r.roundedAmount;
     const roundingAdj = isLargest ? remainder : new Prisma.Decimal(0);
 
     return {
@@ -207,7 +342,9 @@ function distributeEqual(
 
   return units.map((u) => {
     const isLargest = u.id === largestPermilageUnit.id;
-    const finalAmount = isLargest ? roundedPerUnit.add(remainder) : roundedPerUnit;
+    const finalAmount = isLargest
+      ? roundedPerUnit.add(remainder)
+      : roundedPerUnit;
     const roundingAdj = isLargest ? remainder : new Prisma.Decimal(0);
 
     return {
@@ -224,7 +361,9 @@ function distributeCustom(
   customDistribution?: CustomDistributionEntry[],
 ): UnitDistribution[] {
   if (!customDistribution || customDistribution.length === 0) {
-    throw new Error('Custom distribution requires a list of { unitId, amount } entries.');
+    throw new Error(
+      "Custom distribution requires a list of { unitId, amount } entries.",
+    );
   }
 
   const unitIdSet = new Set(units.map((u) => u.id));
@@ -232,7 +371,9 @@ function distributeCustom(
   // Validate all entries reference valid units
   for (const entry of customDistribution) {
     if (!unitIdSet.has(entry.unitId)) {
-      throw new Error(`Unit "${entry.unitId}" is not in the provided unit list.`);
+      throw new Error(
+        `Unit "${entry.unitId}" is not in the provided unit list.`,
+      );
     }
   }
 
@@ -272,11 +413,11 @@ export async function createQuotaWithCharges(
   const activeUnits = await prisma.unit.findMany({
     where: { condominiumId: data.condominiumId, isActive: true },
     select: { id: true, permilage: true },
-    orderBy: { identifier: 'asc' },
+    orderBy: { identifier: "asc" },
   });
 
   if (activeUnits.length === 0) {
-    throw new Error('No active units found in this condominium.');
+    throw new Error("No active units found in this condominium.");
   }
 
   const totalAmountDecimal = new Prisma.Decimal(data.totalAmount);
@@ -290,47 +431,52 @@ export async function createQuotaWithCharges(
   );
 
   // Execute in transaction
-  const quota = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    const createdQuota = await tx.quota.create({
-      data: {
-        condominiumId: data.condominiumId,
-        type: data.type,
-        description: data.description,
-        totalAmount: totalAmountDecimal,
-        distributionMethod: data.distributionMethod,
-        periodStart: data.periodStart,
-        periodEnd: data.periodEnd,
-        dueDate: data.dueDate,
-        budgetId: data.budgetId ?? null,
-        parentQuotaId: data.parentQuotaId ?? null,
-        penaltyEnabled: data.penaltyEnabled ?? false,
-      },
-    });
-
-    // Create charges for each unit
-    await tx.charge.createMany({
-      data: distribution.map((d) => ({
-        condominiumId: data.condominiumId,
-        quotaId: createdQuota.id,
-        unitId: d.unitId,
-        amount: d.amount,
-        status: 'PENDING' as ChargeStatus,
-        kind: 'BUDGET' as ChargeKind,
-        paidAmount: new Prisma.Decimal(0),
-        dueDate: data.dueDate,
-      })),
-    });
-
-    // Return the quota with charges included
-    return tx.quota.findUniqueOrThrow({
-      where: { id: createdQuota.id },
-      include: {
-        charges: {
-          include: { unit: { include: { currentOwner: true } }, payments: true },
+  const quota = await prisma.$transaction(
+    async (tx: Prisma.TransactionClient) => {
+      const createdQuota = await tx.quota.create({
+        data: {
+          condominiumId: data.condominiumId,
+          type: data.type,
+          description: data.description,
+          totalAmount: totalAmountDecimal,
+          distributionMethod: data.distributionMethod,
+          periodStart: data.periodStart,
+          periodEnd: data.periodEnd,
+          dueDate: data.dueDate,
+          budgetId: data.budgetId ?? null,
+          parentQuotaId: data.parentQuotaId ?? null,
+          penaltyEnabled: data.penaltyEnabled ?? false,
         },
-      },
-    });
-  });
+      });
+
+      // Create charges for each unit
+      await tx.charge.createMany({
+        data: distribution.map((d) => ({
+          condominiumId: data.condominiumId,
+          quotaId: createdQuota.id,
+          unitId: d.unitId,
+          amount: d.amount,
+          status: "PENDING" as ChargeStatus,
+          kind: "BUDGET" as ChargeKind,
+          paidAmount: new Prisma.Decimal(0),
+          dueDate: data.dueDate,
+        })),
+      });
+
+      // Return the quota with charges included
+      return tx.quota.findUniqueOrThrow({
+        where: { id: createdQuota.id },
+        include: {
+          charges: {
+            include: {
+              unit: { include: { currentOwner: true } },
+              payments: true,
+            },
+          },
+        },
+      });
+    },
+  );
 
   return quota as QuotaWithCharges;
 }
@@ -368,7 +514,7 @@ export async function getQuotas(
 
   if (filters.search) {
     const term = filters.search.trim();
-    where.description = { contains: term, mode: 'insensitive' };
+    where.description = { contains: term, mode: "insensitive" };
   }
 
   const [quotas, total] = await prisma.$transaction([
@@ -379,7 +525,7 @@ export async function getQuotas(
           select: { paidAmount: true },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       skip,
       take: pageSize,
     }),
@@ -453,8 +599,8 @@ export async function updateQuota(
     include: { charges: { include: { payments: true } } },
   });
 
-  if (quota.status === 'SUPERSEDED') {
-    throw new Error('Cannot update a superseded quota.');
+  if (quota.status === "SUPERSEDED") {
+    throw new Error("Cannot update a superseded quota.");
   }
 
   // Check if any charge has payments (for defensive validation)
@@ -481,7 +627,7 @@ export async function updateQuota(
   // If dueDate changed, also update dueDate on all charges that are still PENDING
   if (data.dueDate !== undefined) {
     await prisma.charge.updateMany({
-      where: { quotaId: id, status: 'PENDING' },
+      where: { quotaId: id, status: "PENDING" },
       data: { dueDate: data.dueDate },
     });
   }
@@ -503,14 +649,14 @@ export async function deleteQuota(
     include: { charges: { include: { payments: true } } },
   });
 
-  if (quota.status === 'SUPERSEDED') {
-    throw new Error('Cannot delete a superseded quota.');
+  if (quota.status === "SUPERSEDED") {
+    throw new Error("Cannot delete a superseded quota.");
   }
 
   const hasPayments = quota.charges.some((c) => c.payments.length > 0);
   if (hasPayments) {
     throw new Error(
-      'Cannot delete this quota because one or more charges already have payments.',
+      "Cannot delete this quota because one or more charges already have payments.",
     );
   }
 
@@ -532,8 +678,8 @@ export async function getReserveFundBalance(
   const result = await prisma.charge.aggregate({
     where: {
       condominiumId,
-      status: 'PAID',
-      quota: { type: 'RESERVE_FUND' },
+      status: "PAID",
+      quota: { type: "RESERVE_FUND" },
     },
     _sum: { paidAmount: true },
   });
@@ -550,7 +696,10 @@ export function getSuggestedReserveFundContribution(
   percentage: Prisma.Decimal,
 ): Prisma.Decimal {
   return new Prisma.Decimal(
-    amount.mul(percentage).div(new Prisma.Decimal(100)).toFixed(2, Prisma.Decimal.ROUND_HALF_UP),
+    amount
+      .mul(percentage)
+      .div(new Prisma.Decimal(100))
+      .toFixed(2, Prisma.Decimal.ROUND_HALF_UP),
   );
 }
 
@@ -577,12 +726,22 @@ export async function getQuotasByBudget(
  * Only updates quotas that are currently ACTIVE.
  */
 export async function supersedeQuotas(
-  prisma: PrismaClient | Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>,
+  prisma:
+    | PrismaClient
+    | Omit<
+        PrismaClient,
+        | "$connect"
+        | "$disconnect"
+        | "$on"
+        | "$transaction"
+        | "$use"
+        | "$extends"
+      >,
   quotaIds: string[],
 ): Promise<void> {
   await prisma.quota.updateMany({
-    where: { id: { in: quotaIds }, status: 'ACTIVE' },
-    data: { status: 'SUPERSEDED' },
+    where: { id: { in: quotaIds }, status: "ACTIVE" },
+    data: { status: "SUPERSEDED" },
   });
 }
 
@@ -593,7 +752,11 @@ export async function supersedeQuotas(
  * permilage.
  */
 export function computeReserveFundCharges(
-  parentCharges: Array<{ unitId: string; amount: Prisma.Decimal; permilage: Prisma.Decimal }>,
+  parentCharges: Array<{
+    unitId: string;
+    amount: Prisma.Decimal;
+    permilage: Prisma.Decimal;
+  }>,
   rfPercentage: Prisma.Decimal,
 ): Array<{ unitId: string; amount: Prisma.Decimal }> {
   if (parentCharges.length === 0) {
@@ -603,7 +766,9 @@ export function computeReserveFundCharges(
   // Compute raw RF amount per unit and round DOWN to 2dp
   const rounded = parentCharges.map((pc) => {
     const rawRf = pc.amount.mul(rfPercentage).div(100);
-    const roundedRf = new Prisma.Decimal(rawRf.toFixed(2, Prisma.Decimal.ROUND_DOWN));
+    const roundedRf = new Prisma.Decimal(
+      rawRf.toFixed(2, Prisma.Decimal.ROUND_DOWN),
+    );
     return { unitId: pc.unitId, amount: roundedRf, permilage: pc.permilage };
   });
 
@@ -627,6 +792,9 @@ export function computeReserveFundCharges(
 
   return rounded.map((r) => ({
     unitId: r.unitId,
-    amount: r.unitId === largestPermilageUnit.unitId ? r.amount.add(remainder) : r.amount,
+    amount:
+      r.unitId === largestPermilageUnit.unitId
+        ? r.amount.add(remainder)
+        : r.amount,
   }));
 }

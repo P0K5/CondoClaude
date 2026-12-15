@@ -9,9 +9,18 @@
  */
 
 import { Prisma } from "@prisma/client";
-import { allocatePayment, registerPayment } from "../payment.service";
+import {
+  allocatePayment,
+  registerPayment,
+  serializePaymentWithDetails,
+  serializePaymentWithCharge,
+} from "../payment.service";
 import type { PrismaClient } from "@prisma/client";
-import type { ChargeForAllocation } from "../payment.service";
+import type {
+  ChargeForAllocation,
+  PaymentWithDetails,
+  PaymentWithCharge,
+} from "../payment.service";
 
 // ---------------------------------------------------------------------------
 // Mock types
@@ -93,6 +102,174 @@ function toAllocation(charge: MockCharge): ChargeForAllocation {
     paidAmount: charge.paidAmount,
     status: charge.status as ChargeForAllocation["status"],
     dueDate: charge.dueDate,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Serializer test fixtures — real PaymentWithDetails / PaymentWithCharge
+// shapes with real Prisma.Decimal instances, so serializer tests exercise
+// the actual Decimal → number conversion path without casting around types.
+// ---------------------------------------------------------------------------
+
+function makeUser(
+  overrides: Partial<PaymentWithDetails["registeredBy"]> = {},
+): PaymentWithDetails["registeredBy"] {
+  return {
+    id: "user-1",
+    condominiumId: "condo-1",
+    email: "user@example.com",
+    emailVerified: null,
+    name: "Test User",
+    phone: null,
+    nif: null,
+    role: "ADMIN",
+    locale: "pt",
+    isActive: true,
+    lastLoginAt: null,
+    invitedAt: null,
+    invitedBy: null,
+    tenantUnitId: null,
+    createdAt: BASE_DATE,
+    updatedAt: BASE_DATE,
+    ...overrides,
+  };
+}
+
+function makePaymentWithDetails(
+  overrides: Partial<Omit<PaymentWithDetails, "charge" | "unit">> & {
+    charge?: Partial<
+      Omit<PaymentWithDetails["charge"], "quota"> & {
+        quota: PaymentWithDetails["charge"]["quota"];
+      }
+    >;
+    unit?: Partial<PaymentWithDetails["unit"]>;
+  } = {},
+): PaymentWithDetails {
+  const { charge, unit, ...rest } = overrides;
+  return {
+    id: "payment-1",
+    condominiumId: "condo-1",
+    chargeId: "charge-1",
+    unitId: "unit-1",
+    amount: new Prisma.Decimal("900"),
+    method: "TRANSFER",
+    reference: null,
+    paymentDate: BASE_DATE,
+    registeredById: "user-1",
+    receiptNumber: "REC-2026-001",
+    receiptSentAt: null,
+    notes: null,
+    createdAt: BASE_DATE,
+    updatedAt: BASE_DATE,
+    ...rest,
+    charge: {
+      id: "charge-1",
+      condominiumId: "condo-1",
+      quotaId: "quota-1",
+      unitId: "unit-1",
+      amount: new Prisma.Decimal("900"),
+      status: "PAID",
+      paidAmount: new Prisma.Decimal("900"),
+      paidAt: BASE_DATE,
+      dueDate: BASE_DATE,
+      kind: "BUDGET",
+      parentChargeId: null,
+      createdAt: BASE_DATE,
+      updatedAt: BASE_DATE,
+      quota: {
+        id: "quota-1",
+        condominiumId: "condo-1",
+        type: "ORDINARY",
+        description: "Monthly fee",
+        totalAmount: new Prisma.Decimal("900"),
+        distributionMethod: "BY_PERMILAGE",
+        periodStart: BASE_DATE,
+        periodEnd: BASE_DATE,
+        dueDate: BASE_DATE,
+        status: "ACTIVE",
+        budgetId: null,
+        parentQuotaId: null,
+        penaltyEnabled: false,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+      ...charge,
+    },
+    unit: {
+      id: "unit-1",
+      condominiumId: "condo-1",
+      identifier: "A1",
+      type: "APARTMENT",
+      floor: "1",
+      permilage: new Prisma.Decimal("100.5"),
+      area: new Prisma.Decimal("80.25"),
+      currentOwnerId: null,
+      isActive: true,
+      createdAt: BASE_DATE,
+      updatedAt: BASE_DATE,
+      currentOwner: null,
+      ...unit,
+    },
+    registeredBy: makeUser(),
+  };
+}
+
+function makePaymentWithCharge(
+  overrides: Partial<Omit<PaymentWithCharge, "charge">> & {
+    charge?: Partial<PaymentWithCharge["charge"]>;
+  } = {},
+): PaymentWithCharge {
+  const { charge, ...rest } = overrides;
+  return {
+    id: "payment-1",
+    condominiumId: "condo-1",
+    chargeId: "charge-1",
+    unitId: "unit-1",
+    amount: new Prisma.Decimal("900"),
+    method: "TRANSFER",
+    reference: null,
+    paymentDate: BASE_DATE,
+    registeredById: "user-1",
+    receiptNumber: "REC-2026-001",
+    receiptSentAt: null,
+    notes: null,
+    createdAt: BASE_DATE,
+    updatedAt: BASE_DATE,
+    ...rest,
+    charge: {
+      id: "charge-1",
+      condominiumId: "condo-1",
+      quotaId: "quota-1",
+      unitId: "unit-1",
+      amount: new Prisma.Decimal("900"),
+      status: "PAID",
+      paidAmount: new Prisma.Decimal("900"),
+      paidAt: BASE_DATE,
+      dueDate: BASE_DATE,
+      kind: "BUDGET",
+      parentChargeId: null,
+      parentCharge: null,
+      createdAt: BASE_DATE,
+      updatedAt: BASE_DATE,
+      quota: {
+        id: "quota-1",
+        condominiumId: "condo-1",
+        type: "ORDINARY",
+        description: "Monthly fee",
+        totalAmount: new Prisma.Decimal("900"),
+        distributionMethod: "BY_PERMILAGE",
+        periodStart: BASE_DATE,
+        periodEnd: BASE_DATE,
+        dueDate: BASE_DATE,
+        status: "ACTIVE",
+        budgetId: null,
+        parentQuotaId: null,
+        penaltyEnabled: false,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      },
+      ...charge,
+    },
   };
 }
 
@@ -1067,6 +1244,103 @@ async function runTests() {
     assert(
       allocations[0]!.chargeId === "penalty-1",
       "older PENALTY charge should be paid first (FIFO)",
+    );
+  });
+
+  // ── serializePaymentWithDetails (Decimal → number conversion) ────────────
+
+  await test("serializePaymentWithDetails converts payment, charge, quota and unit Decimal fields to numbers", async () => {
+    const payment = makePaymentWithDetails();
+    const serialized = serializePaymentWithDetails(payment);
+
+    assert(
+      typeof serialized.amount === "number",
+      "payment amount should be a number",
+    );
+    assert(
+      serialized.amount === 900,
+      `expected payment amount 900, got ${serialized.amount}`,
+    );
+    assert(
+      typeof serialized.charge.amount === "number",
+      "charge amount should be a number",
+    );
+    assert(
+      typeof serialized.charge.paidAmount === "number",
+      "charge paidAmount should be a number",
+    );
+    const quota = serialized.charge.quota;
+    assert(quota !== null, "charge.quota should not be null");
+    assert(
+      typeof quota.totalAmount === "number",
+      "charge.quota.totalAmount should be a number",
+    );
+    assert(
+      quota.totalAmount === 900,
+      `expected quota totalAmount 900, got ${quota.totalAmount}`,
+    );
+    assert(
+      typeof serialized.unit.permilage === "number",
+      "unit permilage should be a number",
+    );
+    assert(
+      serialized.unit.permilage === 100.5,
+      `expected unit permilage 100.5, got ${serialized.unit.permilage}`,
+    );
+    assert(
+      serialized.unit.area === 80.25,
+      `expected unit area 80.25, got ${serialized.unit.area}`,
+    );
+  });
+
+  await test("serializePaymentWithDetails preserves a null charge.quota and null unit.area", async () => {
+    const payment = makePaymentWithDetails({
+      charge: { quotaId: null, quota: null, kind: "PENALTY" },
+      unit: { area: null },
+    });
+    const serialized = serializePaymentWithDetails(payment);
+
+    assert(
+      serialized.charge.quota === null,
+      "null charge.quota should remain null",
+    );
+    assert(serialized.unit.area === null, "null unit area should remain null");
+  });
+
+  // ── serializePaymentWithCharge (Decimal → number conversion) ─────────────
+
+  await test("serializePaymentWithCharge converts payment, charge and quota Decimal fields to numbers", async () => {
+    const payment = makePaymentWithCharge();
+    const serialized = serializePaymentWithCharge(payment);
+
+    assert(
+      serialized.amount === 900,
+      `expected payment amount 900, got ${serialized.amount}`,
+    );
+    assert(
+      serialized.charge.amount === 900,
+      `expected charge amount 900, got ${serialized.charge.amount}`,
+    );
+    assert(
+      serialized.charge.paidAmount === 900,
+      `expected charge paidAmount 900, got ${serialized.charge.paidAmount}`,
+    );
+    assert(
+      serialized.charge.quota !== null &&
+        serialized.charge.quota.totalAmount === 900,
+      `expected quota totalAmount 900, got ${serialized.charge.quota?.totalAmount}`,
+    );
+  });
+
+  await test("serializePaymentWithCharge preserves a null charge.quota (quota-less penalty/adjustment charges)", async () => {
+    const payment = makePaymentWithCharge({
+      charge: { quotaId: null, quota: null, kind: "PENALTY" },
+    });
+    const serialized = serializePaymentWithCharge(payment);
+
+    assert(
+      serialized.charge.quota === null,
+      "null charge.quota should remain null",
     );
   });
 

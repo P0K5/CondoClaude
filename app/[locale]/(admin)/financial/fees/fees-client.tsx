@@ -27,8 +27,8 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 import { MoreVertical, DollarSign } from "lucide-react";
 import type {
-  PaginatedQuotas,
-  QuotaWithProgress,
+  SerializedPaginatedQuotas,
+  SerializedQuotaWithProgress,
 } from "@/services/quota.service";
 import type { QuotaType } from "@prisma/client";
 
@@ -89,7 +89,7 @@ function getKindBadgeVariant(
   }
 }
 
-function getCollectionPercentage(quota: QuotaWithProgress): number {
+function getCollectionPercentage(quota: SerializedQuotaWithProgress): number {
   const total = Number(quota.totalAmount);
   if (total === 0) return 0;
   const collected = Number(quota.collectedAmount);
@@ -102,7 +102,7 @@ function getProgressBarColor(percentage: number): string {
   return "bg-status-danger";
 }
 
-function getQuotaYear(quota: QuotaWithProgress): number {
+function getQuotaYear(quota: SerializedQuotaWithProgress): number {
   return new Date(quota.periodStart).getFullYear();
 }
 
@@ -110,7 +110,11 @@ function getQuotaYear(quota: QuotaWithProgress): number {
 // Sub-components
 // ---------------------------------------------------------------------------
 
-function CollectionProgressBar({ quota }: { quota: QuotaWithProgress }) {
+function CollectionProgressBar({
+  quota,
+}: {
+  quota: SerializedQuotaWithProgress;
+}) {
   const percentage = getCollectionPercentage(quota);
   const color = getProgressBarColor(percentage);
 
@@ -138,7 +142,7 @@ function KindBadge({ kind, label }: { kind: QuotaKind; label: string }) {
 // ---------------------------------------------------------------------------
 
 interface FeesClientProps {
-  data: PaginatedQuotas | null;
+  data: SerializedPaginatedQuotas | null;
   currentPage: number;
   condominiumId: string;
   searchParams: {
@@ -196,7 +200,7 @@ export function FeesClient({
   // ---------------------------------------------------------------------------
 
   const groupedByYear = useMemo(() => {
-    const groups = new Map<number, QuotaWithProgress[]>();
+    const groups = new Map<number, SerializedQuotaWithProgress[]>();
     for (const quota of quotasToDisplay) {
       const year = getQuotaYear(quota);
       if (!groups.has(year)) groups.set(year, []);
@@ -355,7 +359,7 @@ export function FeesClient({
                     </TableRow>
 
                     {/* Quotas for this year */}
-                    {quotas.map((quota: QuotaWithProgress) => {
+                    {quotas.map((quota: SerializedQuotaWithProgress) => {
                       const kind = quotaTypeToKind(quota.type);
                       return (
                         <TableRow

@@ -8,6 +8,7 @@
  * Each test function returns on pass, throws on failure.
  */
 
+import { Prisma, UserRole } from "@prisma/client";
 import {
   getUnits,
   getUnitById,
@@ -17,6 +18,9 @@ import {
   getPermilageTotal,
   assignOwner,
   changeOwner,
+  serializeUnit,
+  type SerializedUnit,
+  type UnitWithOwner,
 } from "../unit.service";
 import type { PrismaClient } from "@prisma/client";
 
@@ -63,6 +67,67 @@ function makeUnit(overrides: Partial<MockUnit> = {}): MockUnit {
     createdAt: BASE_DATE,
     updatedAt: BASE_DATE,
     ...overrides,
+  };
+}
+
+/**
+ * Build a real `User` as returned by the `currentOwner`/`tenants` relations
+ * on `UnitWithOwner`, for tests that exercise those nested relations.
+ */
+function makeUser(
+  overrides: Partial<UnitWithOwner["tenants"][number]> = {},
+): UnitWithOwner["tenants"][number] {
+  return {
+    id: "owner-1",
+    condominiumId: "condo-1",
+    email: "owner@example.com",
+    emailVerified: null,
+    name: "Owner One",
+    phone: null,
+    nif: null,
+    role: UserRole.OWNER,
+    locale: "pt",
+    isActive: true,
+    lastLoginAt: null,
+    invitedAt: null,
+    invitedBy: null,
+    createdAt: BASE_DATE,
+    updatedAt: BASE_DATE,
+    tenantUnitId: null,
+    ...overrides,
+  };
+}
+
+/**
+ * Build a real `UnitWithOwner` (the type `serializeUnit` accepts) with real
+ * `Prisma.Decimal` instances for `permilage`/`area`, so serializer tests
+ * exercise the actual Decimal → number conversion path without casting
+ * around the type. `currentOwner`/`tenants` default to empty so most tests
+ * can ignore the owner relation; pass real `makeUser()` fixtures to exercise
+ * it (see "serializeUnit preserves nested currentOwner and tenants").
+ */
+function makeUnitWithOwner(
+  overrides: Partial<Omit<UnitWithOwner, "permilage" | "area">> & {
+    permilage?: number;
+    area?: number | null;
+  } = {},
+): UnitWithOwner {
+  const { permilage = 100, area = 80, ...rest } = overrides;
+  return {
+    id: "unit-1",
+    condominiumId: "condo-1",
+    identifier: "A1",
+    type: "APARTMENT",
+    floor: "1",
+    currentOwnerId: null,
+    currentOwner: null,
+    tenants: [],
+    isActive: true,
+    createdAt: BASE_DATE,
+    updatedAt: BASE_DATE,
+    ...rest,
+    permilage: new Prisma.Decimal(permilage),
+    area: area === null ? null : new Prisma.Decimal(area),
   };
 }
 
@@ -681,6 +746,94 @@ async function runTests() {
     const prisma = buildPrismaMock();
     const result = await getUnitById(prisma, "does-not-exist");
     assert(result === null, "should return null for unknown id");
+  });
+
+  // ── serializeUnit (Decimal → number conversion) ──────────────────────────
+
+  await test("serializeUnit converts permilage Decimal to number", async () => {
+    const unit = makeUnitWithOwner({ permilage: 100.5 });
+    const serialized = serializeUnit(unit);
+    assert(
+      typeof serialized.permilage === "number",
+      "permilage should be a number",
+    );
+    assert(
+      serialized.permilage === 100.5,
+      `expected permilage 100.5, got ${serialized.permilage}`,
+    );
+  });
+
+  await test("serializeUnit converts area Decimal to number", async () => {
+    const unit = makeUnitWithOwner({ area: 80.25 });
+    const serialized = serializeUnit(unit);
+    assert(typeof serialized.area === "number", "area should be a number");
+    assert(
+      serialized.area === 80.25,
+      `expected area 80.25, got ${serialized.area}`,
+    );
+  });
+
+  await test("serializeUnit preserves null area as null", async () => {
+    const unit = makeUnitWithOwner({ area: null });
+    const serialized = serializeUnit(unit);
+    assert(serialized.area === null, "null area should remain null");
+  });
+
+  await test("serializeUnit preserves all non-Decimal fields", async () => {
+    const unit = makeUnitWithOwner({
+      id: "unit-123",
+      identifier: "A1",
+      type: "APARTMENT",
+      floor: "2",
+      isActive: true,
+      currentOwnerId: "owner-1",
+      permilage: 100,
+    });
+    const serialized = serializeUnit(unit);
+    assert(serialized.id === "unit-123", "id should be preserved");
+    assert(serialized.identifier === "A1", "identifier should be preserved");
+    assert(serialized.type === "APARTMENT", "type should be preserved");
+    assert(serialized.floor === "2", "floor should be preserved");
+    assert(serialized.isActive === true, "isActive should be preserved");
+    assert(
+      serialized.currentOwnerId === "owner-1",
+      "currentOwnerId should be preserved",
+    );
+  });
+
+  await test("serializeUnit preserves nested currentOwner and tenants", async () => {
+    const owner = makeUser({ id: "owner-1", name: "Owner One" });
+    const tenant = makeUser({
+      id: "tenant-1",
+      name: "Tenant One",
+      role: UserRole.TENANT,
+    });
+    const unit = makeUnitWithOwner({
+      currentOwnerId: owner.id,
+      currentOwner: owner,
+      tenants: [tenant],
+    });
+
+    const serialized = serializeUnit(unit);
+
+    assert(
+      serialized.currentOwner !== null,
+      "currentOwner should be preserved",
+    );
+    assert(
+      serialized.currentOwner.id === "owner-1",
+      `expected currentOwner.id owner-1, got ${serialized.currentOwner.id}`,
+    );
+    assert(
+      serialized.tenants.length === 1,
+      `expected 1 tenant, got ${serialized.tenants.length}`,
+    );
+    const firstTenant = serialized.tenants[0];
+    assert(firstTenant !== undefined, "serialized.tenants[0] should exist");
+    assert(
+      firstTenant.id === "tenant-1",
+      `expected tenant.id tenant-1, got ${firstTenant.id}`,
+    );
   });
 
   // ── Summary ───────────────────────────────────────────────────────────────

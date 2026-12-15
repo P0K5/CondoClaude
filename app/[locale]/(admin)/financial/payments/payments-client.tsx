@@ -27,13 +27,13 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { KPICard } from "@/components/common/KPICard";
 import { MoreVertical, CreditCard } from "lucide-react";
 import type {
-  PaginatedPayments,
-  PaymentWithDetails,
+  SerializedPaginatedPayments,
+  SerializedPaymentWithDetails,
 } from "@/services/payment.service";
 import type { PaymentKPIs } from "./actions";
 
 interface PaymentsClientProps {
-  data: PaginatedPayments | null;
+  data: SerializedPaginatedPayments | null;
   kpiData: PaymentKPIs | null;
   currentPage: number;
   condominiumId: string;
@@ -264,7 +264,7 @@ export function PaymentsClient({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.payments.map((payment: PaymentWithDetails) => (
+                {data.payments.map((payment: SerializedPaymentWithDetails) => (
                   <TableRow
                     key={payment.id}
                     className="cursor-pointer hover:bg-muted/50"

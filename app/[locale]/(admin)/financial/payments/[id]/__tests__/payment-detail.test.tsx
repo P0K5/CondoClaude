@@ -14,10 +14,10 @@
 import { render, screen } from "@testing-library/react";
 import { PaymentDetailClient } from "../payment-detail-client";
 import type {
-  PaymentWithDetails,
-  PaymentWithCharge,
+  SerializedPaymentWithDetails,
+  SerializedPaymentWithCharge,
 } from "@/services/payment.service";
-import { Prisma, type User } from "@prisma/client";
+import type { User } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -110,12 +110,12 @@ function makeUser(overrides: Partial<User> = {}): User {
 // Test data
 // ---------------------------------------------------------------------------
 
-const mockPayment: PaymentWithDetails = {
+const mockPayment: SerializedPaymentWithDetails = {
   id: "payment-1",
   condominiumId: "condo-1",
   chargeId: "charge-1",
   unitId: "unit-1",
-  amount: new Prisma.Decimal(900),
+  amount: 900,
   method: "TRANSFER" as const,
   reference: "REF-12345",
   paymentDate: new Date("2026-03-22"),
@@ -130,8 +130,8 @@ const mockPayment: PaymentWithDetails = {
     quotaId: "quota-1",
     unitId: "unit-1",
     condominiumId: "condo-1",
-    amount: new Prisma.Decimal(900),
-    paidAmount: new Prisma.Decimal(900),
+    amount: 900,
+    paidAmount: 900,
     status: "PAID" as const,
     dueDate: new Date("2026-03-31"),
     paidAt: new Date("2026-03-22"),
@@ -145,7 +145,7 @@ const mockPayment: PaymentWithDetails = {
       description: "Monthly Fee — March 2026",
       type: "ORDINARY" as const,
       distributionMethod: "BY_PERMILAGE" as const,
-      totalAmount: new Prisma.Decimal(900),
+      totalAmount: 900,
       periodStart: new Date("2026-03-01"),
       periodEnd: new Date("2026-03-31"),
       dueDate: new Date("2026-03-31"),
@@ -163,8 +163,8 @@ const mockPayment: PaymentWithDetails = {
     identifier: "A",
     type: "APARTMENT" as const,
     floor: "1",
-    permilage: new Prisma.Decimal(100),
-    area: new Prisma.Decimal(75),
+    permilage: 100,
+    area: 75,
     isActive: true,
     currentOwnerId: "owner-1",
     createdAt: new Date("2026-01-01"),
@@ -186,12 +186,12 @@ const mockPayment: PaymentWithDetails = {
   }),
 };
 
-const mockPaymentForReceipt: PaymentWithCharge = {
+const mockPaymentForReceipt: SerializedPaymentWithCharge = {
   id: "payment-1",
   condominiumId: "condo-1",
   chargeId: "charge-1",
   unitId: "unit-1",
-  amount: new Prisma.Decimal(900),
+  amount: 900,
   method: "TRANSFER" as const,
   reference: "REF-12345",
   paymentDate: new Date("2026-03-22"),
@@ -206,8 +206,8 @@ const mockPaymentForReceipt: PaymentWithCharge = {
     quotaId: "quota-1",
     unitId: "unit-1",
     condominiumId: "condo-1",
-    amount: new Prisma.Decimal(900),
-    paidAmount: new Prisma.Decimal(900),
+    amount: 900,
+    paidAmount: 900,
     status: "PAID" as const,
     dueDate: new Date("2026-03-31"),
     paidAt: new Date("2026-03-22"),
@@ -222,7 +222,7 @@ const mockPaymentForReceipt: PaymentWithCharge = {
       description: "Monthly Fee — March 2026",
       type: "ORDINARY" as const,
       distributionMethod: "BY_PERMILAGE" as const,
-      totalAmount: new Prisma.Decimal(900),
+      totalAmount: 900,
       periodStart: new Date("2026-03-01"),
       periodEnd: new Date("2026-03-31"),
       dueDate: new Date("2026-03-31"),
@@ -297,7 +297,7 @@ describe("PaymentDetailClient", () => {
     });
 
     it("describes a quota-less penalty charge by the quota it penalises", () => {
-      const penaltyPayment: PaymentWithCharge = {
+      const penaltyPayment: SerializedPaymentWithCharge = {
         ...mockPaymentForReceipt,
         id: "payment-2",
         charge: {
@@ -324,7 +324,7 @@ describe("PaymentDetailClient", () => {
     });
 
     it("falls back to a generic penalty label with no resolvable parent quota", () => {
-      const penaltyPayment: PaymentWithCharge = {
+      const penaltyPayment: SerializedPaymentWithCharge = {
         ...mockPaymentForReceipt,
         id: "payment-2",
         charge: {
