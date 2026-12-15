@@ -10,6 +10,7 @@ import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./routing";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import type { NextAuthRequest } from "next-auth";
 import type { UserRole } from "@prisma/client";
 
 const intlMiddleware = createIntlMiddleware(routing);
@@ -54,7 +55,15 @@ export function extractLocale(pathname: string): string {
   return m?.[1] ?? routing.defaultLocale;
 }
 
-export default auth(function proxy(req) {
+// Exported for unit testing (src/__tests__/proxy.test.ts) — this is the
+// actual routing/auth decision logic; `auth()` below just supplies `req.auth`
+// from the session cookie before calling it. A test that calls this function
+// directly with a fake `NextAuthRequest` exercises the same role checks and
+// redirects that run in production, so it fails if a future edit drops the
+// admin/portal role check or the `/auth/*` locale-redirect branch.
+export function proxyHandler(
+  req: NextAuthRequest,
+): Response | Promise<Response> {
   const { pathname } = req.nextUrl;
   const token = req.auth;
 
@@ -116,7 +125,11 @@ export default auth(function proxy(req) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   return NextResponse.next();
-}) as (req: NextRequest) => Response | Promise<Response>;
+}
+
+export default auth(proxyHandler) as (
+  req: NextRequest,
+) => Response | Promise<Response>;
 
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],

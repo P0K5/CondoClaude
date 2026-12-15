@@ -1,27 +1,40 @@
 /**
- * Unit tests for the pure path-classification helpers in src/proxy.ts
- * (#308 follow-up: guard the Edge→Node proxy rename against regressions in
- * the auth/locale routing decisions, since the file itself has no DB/network
- * dependency to mock).
+ * Unit tests for src/proxy.ts (#308 follow-up): guard the Edge→Node proxy
+ * rename and its auth/locale routing logic against regressions, since the
+ * file itself has no DB/network dependency to mock.
+ *
+ * These exercise `proxyHandler` — the actual decision logic `auth()` wraps
+ * to produce the default export — with a real `next/server` `NextRequest`
+ * plus a fake `.auth` session, the same shape NextAuth attaches at runtime.
+ * A future edit that drops the admin/portal role check, the `/auth/*`
+ * locale-redirect branch, or renames this file back to `middleware.ts` (see
+ * the module import below, and the `config.matcher` check) should fail one
+ * of these.
  *
  * Run with: `npx tsx src/__tests__/proxy.test.ts`
  */
 
-import {
+import { NextRequest } from "next/server";
+import type { NextAuthRequest } from "next-auth";
+import * as proxyModule from "../proxy";
+
+const {
   isPublicPath,
   isAdminPath,
   isPortalPath,
   isApiPath,
   extractLocale,
   getLocalizedSignInUrl,
-} from "../proxy";
+  proxyHandler,
+  config,
+} = proxyModule;
 
 let passed = 0;
 let failed = 0;
 
-async function test(name: string, fn: () => void) {
+async function test(name: string, fn: () => void | Promise<void>) {
   try {
-    fn();
+    await fn();
     console.log(`  PASS  ${name}`);
     passed++;
   } catch (err) {
@@ -35,8 +48,48 @@ function assert(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(`Assertion failed: ${message}`);
 }
 
+/** Builds a fake NextAuth-wrapped request: a real NextRequest (so
+ * `nextUrl`/`cookies` behave exactly as in production) plus a `.auth`
+ * session, which is what NextAuth's `auth()` HOF attaches before calling
+ * the wrapped handler. */
+function fakeRequest(
+  url: string,
+  opts: { auth?: { user: { role?: string } } | null; cookie?: string } = {},
+): NextAuthRequest {
+  const init = opts.cookie ? { headers: { cookie: opts.cookie } } : undefined;
+  const req = new NextRequest(url, init);
+  return Object.assign(req, {
+    auth: opts.auth ?? null,
+  }) as unknown as NextAuthRequest;
+}
+
+function locationOf(res: Response): string | null {
+  return res.headers.get("location");
+}
+
 async function runTests() {
-  console.log("\nRunning proxy path-classification tests…\n");
+  console.log("\nRunning proxy tests…\n");
+
+  // ── Module shape (regression guard for the #308 rename itself) ────────
+
+  await test("the module has a default export (the proxy/middleware function)", () => {
+    assert(
+      typeof proxyModule.default === "function",
+      "default export should be a function",
+    );
+  });
+
+  await test("config.matcher is unchanged", () => {
+    assert(
+      Array.isArray(config.matcher) && config.matcher.length === 1,
+      "matcher should be a single-entry array",
+    );
+    assert(
+      config.matcher[0] ===
+        "/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)",
+      `matcher regex changed, got: ${config.matcher[0]}`,
+    );
+  });
 
   // ── isPublicPath ──────────────────────────────────────────────────────
 
@@ -131,6 +184,110 @@ async function runTests() {
     assert(
       url.includes("callbackUrl=%2Fpt%2Fadmin"),
       `should preserve the original path as callbackUrl, got: ${url}`,
+    );
+  });
+
+  // ── proxyHandler: the actual request-handling logic ───────────────────
+
+  await test("redirects the un-localized NextAuth /auth/* target using the NEXT_LOCALE cookie", async () => {
+    const req = fakeRequest("http://localhost:3000/auth/verify", {
+      cookie: "NEXT_LOCALE=en",
+    });
+    const res = await proxyHandler(req);
+    assert(res.status === 307 || res.status === 308, "should be a redirect");
+    assert(
+      locationOf(res) === "http://localhost:3000/en/auth/verify",
+      `should redirect to the localized path, got: ${locationOf(res)}`,
+    );
+  });
+
+  await test("falls back to the default locale for /auth/* with no NEXT_LOCALE cookie", async () => {
+    const req = fakeRequest("http://localhost:3000/auth/verify");
+    const res = await proxyHandler(req);
+    assert(
+      locationOf(res) === "http://localhost:3000/pt/auth/verify",
+      `should redirect to the default-locale path, got: ${locationOf(res)}`,
+    );
+  });
+
+  await test("unauthenticated access to a protected page redirects to localized sign-in with callbackUrl", async () => {
+    const req = fakeRequest("http://localhost:3000/pt/units");
+    const res = await proxyHandler(req);
+    const location = locationOf(res);
+    assert(
+      !!location && location.startsWith("http://localhost:3000/pt/auth/signin"),
+      `should redirect to sign-in, got: ${location}`,
+    );
+    assert(
+      location!.includes("callbackUrl=%2Fpt%2Funits"),
+      `should preserve callbackUrl, got: ${location}`,
+    );
+  });
+
+  await test("unauthenticated API request gets 401, not a redirect", async () => {
+    const req = fakeRequest("http://localhost:3000/api/reports/balance");
+    const res = await proxyHandler(req);
+    assert(res.status === 401, `should be 401, got: ${res.status}`);
+  });
+
+  await test("authenticated non-ADMIN visiting an admin page is redirected to AccessDenied", async () => {
+    const req = fakeRequest("http://localhost:3000/pt/admin", {
+      auth: { user: { role: "VIEWER" } },
+    });
+    const res = await proxyHandler(req);
+    const location = locationOf(res);
+    assert(
+      !!location && location.includes("/pt/auth/error?error=AccessDenied"),
+      `VIEWER should be denied access to /pt/admin, got: ${location}`,
+    );
+  });
+
+  await test("authenticated ADMIN can access an admin page (no AccessDenied redirect)", async () => {
+    const req = fakeRequest("http://localhost:3000/pt/admin", {
+      auth: { user: { role: "ADMIN" } },
+    });
+    const res = await proxyHandler(req);
+    const location = locationOf(res);
+    assert(
+      !location || !location.includes("AccessDenied"),
+      `ADMIN should not be denied access to /pt/admin, got: ${location}`,
+    );
+  });
+
+  await test("authenticated VIEWER visiting the portal is redirected to AccessDenied", async () => {
+    const req = fakeRequest("http://localhost:3000/pt/portal", {
+      auth: { user: { role: "VIEWER" } },
+    });
+    const res = await proxyHandler(req);
+    const location = locationOf(res);
+    assert(
+      !!location && location.includes("/pt/auth/error?error=AccessDenied"),
+      `VIEWER should be denied access to /pt/portal, got: ${location}`,
+    );
+  });
+
+  await test("authenticated OWNER can access the portal (no AccessDenied redirect)", async () => {
+    const req = fakeRequest("http://localhost:3000/pt/portal", {
+      auth: { user: { role: "OWNER" } },
+    });
+    const res = await proxyHandler(req);
+    const location = locationOf(res);
+    assert(
+      !location || !location.includes("AccessDenied"),
+      `OWNER should not be denied access to /pt/portal, got: ${location}`,
+    );
+  });
+
+  await test("public paths (e.g. the sign-in page) pass through without an auth check", async () => {
+    const req = fakeRequest("http://localhost:3000/pt/auth/signin");
+    const res = await proxyHandler(req);
+    // No token, but a public path must not redirect to sign-in (that would
+    // be a redirect loop) and must not 401.
+    assert(res.status !== 401, "public path should not be rejected");
+    const location = locationOf(res);
+    assert(
+      !location || !location.includes("/auth/signin"),
+      `public path should not redirect to sign-in, got: ${location}`,
     );
   });
 

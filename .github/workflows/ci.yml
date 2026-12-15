@@ -137,6 +137,11 @@ jobs:
           # response — either a real redirect's `Location` header, or the
           # meta-refresh fallback Next.js renders when a page-level
           # `redirect()` fires after streaming has already started).
+          # Limitation: grepping the whole response for "auth/signin" can't
+          # tell "the server redirected" apart from "the server rendered a
+          # page that happens to link to sign-in" — acceptable for a smoke
+          # guard against 500s, not a substitute for the E2E auth spec,
+          # which asserts on the final browser URL.
           check_not_500() {
             local path="$1"
             local want_200="$2"
