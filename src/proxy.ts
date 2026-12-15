@@ -1,3 +1,10 @@
+// IMPORTANT (#308): this file must be named `proxy.ts`, not `middleware.ts`.
+// Next 16 routes a file named `proxy` straight to the Node.js server bundle
+// unconditionally; `middleware` still defaults to the Edge runtime, which
+// can't load `auth()` below (it pulls in `lib/auth.ts`'s PrismaAdapter, and
+// Prisma/the adapter need Node's `crypto`). Renaming this back to
+// `middleware.ts` reintroduces the "edge runtime does not support Node.js
+// 'crypto' module" 500 on every request.
 import { auth } from "@/lib/auth";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./routing";
@@ -15,29 +22,34 @@ const PUBLIC_PATH_PATTERNS = [
   /^\/api\/health$/,
 ];
 
-function isPublicPath(pathname: string): boolean {
+// Exported for unit testing (src/__tests__/proxy.test.ts) — pure functions,
+// no behaviour change from exporting them.
+export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATH_PATTERNS.some((p) => p.test(pathname));
 }
 
-function isAdminPath(pathname: string): boolean {
+export function isAdminPath(pathname: string): boolean {
   return /^\/[a-z]{2}\/admin(\/.*)?$/.test(pathname);
 }
 
-function isPortalPath(pathname: string): boolean {
+export function isPortalPath(pathname: string): boolean {
   return /^\/[a-z]{2}\/portal(\/.*)?$/.test(pathname);
 }
 
-function isApiPath(pathname: string): boolean {
+export function isApiPath(pathname: string): boolean {
   return pathname.startsWith("/api/");
 }
 
-function getLocalizedSignInUrl(request: NextRequest, locale: string): string {
+export function getLocalizedSignInUrl(
+  request: NextRequest,
+  locale: string,
+): string {
   const url = new URL(`/${locale}/auth/signin`, request.url);
   url.searchParams.set("callbackUrl", request.nextUrl.pathname);
   return url.toString();
 }
 
-function extractLocale(pathname: string): string {
+export function extractLocale(pathname: string): string {
   const m = pathname.match(/^\/([a-z]{2})(\/|$)/);
   return m?.[1] ?? routing.defaultLocale;
 }

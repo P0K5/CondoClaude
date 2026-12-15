@@ -65,8 +65,10 @@ jobs:
     # Dummy, non-secret values only — enough for `next build` to compile every
     # route (incl. `lib/supabase.ts`, which throws at import time if the
     # Supabase vars are unset). `lib/prisma.ts` defers DATABASE_URL validation
-    # to first query, so the build never talks to a real database.
-    env:
+    # to first query, so the build never talks to a real database. Anchored
+    # (`&build-env`) so the `Smoke` job below can reuse the exact same values
+    # (`*build-env`) without the two env blocks drifting apart.
+    env: &build-env
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
       NEXTAUTH_SECRET: ci-dummy-secret-not-for-production-00000000
@@ -95,21 +97,12 @@ jobs:
   smoke:
     name: Smoke (next start)
     runs-on: ubuntu-latest
-    # Same dummy env as `Build`, but this job actually serves a request instead
-    # of only compiling — `next build` succeeds even when middleware/proxy
-    # imports Node-only APIs (e.g. Prisma's `crypto` usage) into the Edge
-    # runtime; the failure only surfaces once a real request hits it (#308).
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
-      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/condoclaude
-      NEXTAUTH_SECRET: ci-dummy-secret-not-for-production-00000000
-      NEXTAUTH_URL: http://localhost:3000
-      RESEND_API_KEY: re_dummy_0000000000000000000000000
-      EMAIL_FROM: noreply@condogest.app
-      NEXT_PUBLIC_SUPABASE_URL: https://dummy.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
-      SUPABASE_SERVICE_ROLE_KEY: dummy-service-role-key
-      CRON_SECRET: dummy-cron-secret
+    # Same dummy env as `Build` (see the `&build-env` anchor above), but this
+    # job actually serves a request instead of only compiling — `next build`
+    # succeeds even when middleware/proxy imports Node-only APIs (e.g.
+    # Prisma's `crypto` usage) into the Edge runtime; the failure only
+    # surfaces once a real request hits it (#308).
+    env: *build-env
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -122,27 +115,62 @@ jobs:
         run: nohup npm start > next-start.log 2>&1 &
       - name: Wait for the server and check for 500s
         run: |
+          ready=0
           for i in $(seq 1 30); do
-            if curl -s -o /dev/null http://localhost:3000/api/health; then
+            # -f: fail (non-zero exit) on a non-2xx response, so a 500 never
+            # looks like "ready".
+            if curl -sf -o /dev/null http://localhost:3000/api/health; then
+              ready=1
               break
             fi
             sleep 1
           done
+          if [ "$ready" != "1" ]; then
+            echo "::error::Server never returned a 2xx from /api/health within 30s"
+            echo "--- next start log ---"
+            cat next-start.log
+            exit 1
+          fi
 
-          check() {
+          # Fails on a 500 ("$code" -ge 500) and on anything that isn't a
+          # sign-in redirect ("auth/signin" must appear somewhere in the
+          # response — either a real redirect's `Location` header, or the
+          # meta-refresh fallback Next.js renders when a page-level
+          # `redirect()` fires after streaming has already started).
+          check_not_500() {
             local path="$1"
-            local code
-            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3000${path}")
+            local want_200="$2"
+            local out code
+            out=$(curl -s -D - "http://localhost:3000${path}")
+            code=$(printf '%s' "$out" | head -1 | awk '{print $2}')
             echo "GET ${path} -> ${code}"
-            if [ "$code" != "200" ]; then
+            if [ "$code" -ge 500 ] 2>/dev/null || [ -z "$code" ]; then
+              echo "::error::GET ${path} returned ${code:-<no response>}"
+              return 1
+            fi
+            if [ "$want_200" = "true" ] && [ "$code" != "200" ]; then
               echo "::error::GET ${path} returned ${code}, expected 200"
               return 1
             fi
           }
 
+          # Unauthenticated protected routes must redirect to sign-in, not
+          # render their own content.
+          check_redirects_to_signin() {
+            local path="$1"
+            local out
+            out=$(curl -s -D - "http://localhost:3000${path}")
+            check_not_500 "$path" false || return 1
+            if ! printf '%s' "$out" | grep -qi "auth/signin"; then
+              echo "::error::GET ${path} did not redirect to sign-in"
+              return 1
+            fi
+          }
+
           status=0
-          check /api/health || status=1
-          check /pt/auth/signin || status=1
+          check_not_500 /api/health true || status=1
+          check_not_500 /pt/auth/signin true || status=1
+          check_redirects_to_signin /pt/admin || status=1
 
           if [ "$status" != "0" ]; then
             echo "--- next start log ---"
