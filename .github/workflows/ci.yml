@@ -132,16 +132,6 @@ jobs:
             exit 1
           fi
 
-          # Fails on a 500 ("$code" -ge 500) and on anything that isn't a
-          # sign-in redirect ("auth/signin" must appear somewhere in the
-          # response — either a real redirect's `Location` header, or the
-          # meta-refresh fallback Next.js renders when a page-level
-          # `redirect()` fires after streaming has already started).
-          # Limitation: grepping the whole response for "auth/signin" can't
-          # tell "the server redirected" apart from "the server rendered a
-          # page that happens to link to sign-in" — acceptable for a smoke
-          # guard against 500s, not a substitute for the E2E auth spec,
-          # which asserts on the final browser URL.
           check_not_500() {
             local path="$1"
             local want_200="$2"
@@ -160,14 +150,24 @@ jobs:
           }
 
           # Unauthenticated protected routes must redirect to sign-in, not
-          # render their own content.
+          # render their own content. Look for an actual redirect target,
+          # not just any mention of "auth/signin" in the page (a rendered
+          # page could merely link to sign-in without redirecting there):
+          # either a real `Location:` response header, or Next's own
+          # `__next-page-redirect` meta-refresh tag — the mechanism it falls
+          # back to when a page-level `redirect()` fires after streaming has
+          # already flushed a 200 and can't change the status code anymore.
+          # That tag id is a Next.js implementation detail, not page content,
+          # so it can't be produced by an ordinary sign-in link.
           check_redirects_to_signin() {
             local path="$1"
-            local out
+            local out location meta_redirect
             out=$(curl -s -D - "http://localhost:3000${path}")
             check_not_500 "$path" false || return 1
-            if ! printf '%s' "$out" | grep -qi "auth/signin"; then
-              echo "::error::GET ${path} did not redirect to sign-in"
+            location=$(printf '%s' "$out" | grep -i '^location:' || true)
+            meta_redirect=$(printf '%s' "$out" | grep -o '<meta[^>]*__next-page-redirect[^>]*>' || true)
+            if ! printf '%s\n%s' "$location" "$meta_redirect" | grep -qi "auth/signin"; then
+              echo "::error::GET ${path} did not redirect to sign-in (no Location header or __next-page-redirect meta tag targeting auth/signin)"
               return 1
             fi
           }
