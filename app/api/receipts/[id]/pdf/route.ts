@@ -15,6 +15,7 @@
  *   404 if the payment does not exist
  */
 
+import React from "react";
 import { getTranslations } from "next-intl/server";
 import { getServerSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -31,7 +32,7 @@ import {
 // for the receipt-email PDF path, and that's never hit this bug because it's
 // reached through a Server Action, not a Route Handler, so it was never
 // routed through `require()` in the first place.
-import { renderToStream } from "@react-pdf/renderer";
+import { renderToStream, type DocumentProps } from "@react-pdf/renderer";
 
 const METHOD_LABELS: Record<string, string> = {
   TRANSFER: "Transferência Bancária / Bank Transfer",
@@ -216,11 +217,19 @@ export async function GET(
     emissionDate: formatDateShort(new Date()),
   };
 
-  // 6. Stream the PDF. Call the component directly (not via
-  // React.createElement) so its React.ReactElement<DocumentProps> return
-  // type — it renders a <Document> at its root — flows straight into
-  // renderToStream with no cast needed.
-  const element = ReceiptPDF(props);
+  // 6. Stream the PDF via React.createElement, as with any other component.
+  // `ReceiptPDF` already declares its return type as
+  // React.ReactElement<DocumentProps> (it renders a <Document> at its
+  // root), but React.createElement's own signature ties its return type to
+  // the component's *props* type, not its return type, so TypeScript infers
+  // ReactElement<ReceiptPDFProps> here instead. The single cast below
+  // restores the component's real, already-declared return type — it does
+  // not widen through `unknown` or hide anything renderToStream wouldn't
+  // accept anyway.
+  const element = React.createElement(
+    ReceiptPDF,
+    props,
+  ) as React.ReactElement<DocumentProps>;
   const stream = await renderToStream(element);
 
   return new Response(stream as unknown as ReadableStream, {

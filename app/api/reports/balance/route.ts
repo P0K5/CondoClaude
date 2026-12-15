@@ -24,6 +24,7 @@
  *  - 403 on non-ADMIN
  */
 
+import React from "react";
 import { getServerSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import {
@@ -45,7 +46,7 @@ import {
 // for the receipt-email PDF path, and that's never hit this bug because it's
 // reached through a Server Action, not a Route Handler, so it was never
 // routed through `require()` in the first place.
-import { renderToStream } from "@react-pdf/renderer";
+import { renderToStream, type DocumentProps } from "@react-pdf/renderer";
 
 const REPORT_TYPES = [
   "balance-sheet",
@@ -309,11 +310,19 @@ export async function GET(request: Request) {
         pdfProps.condominiumAddress = condo?.address ?? "";
         pdfProps.condominiumNif = condo?.nif ?? undefined;
 
-        // Call the component directly (not via React.createElement) so its
-        // return type — React.ReactElement<DocumentProps>, since it renders
-        // a <Document> at its root — flows straight into renderToStream
-        // with no cast needed.
-        const element = BalanceSheetPDF(pdfProps);
+        // Stream via React.createElement, as with any other component.
+        // `BalanceSheetPDF` already declares its return type as
+        // React.ReactElement<DocumentProps> (it renders a <Document> at its
+        // root), but React.createElement's own signature ties its return
+        // type to the component's *props* type, not its return type, so
+        // TypeScript infers ReactElement<BalanceSheetPDFProps> here instead.
+        // The single cast below restores the component's real,
+        // already-declared return type — it does not widen through
+        // `unknown` or hide anything renderToStream wouldn't accept anyway.
+        const element = React.createElement(
+          BalanceSheetPDF,
+          pdfProps,
+        ) as React.ReactElement<DocumentProps>;
         const stream = await renderToStream(element);
         const filename = `balance-sheet-${startDateStr}-${endDateStr}.pdf`;
 
@@ -684,10 +693,14 @@ export async function GET(request: Request) {
           netPosition: formatAmount(netPosition),
         };
 
-        // See the comment on the balance-sheet PDF branch above — call the
-        // component directly so its React.ReactElement<DocumentProps>
-        // return type flows into renderToStream with no cast.
-        const element = BudgetExecutionPDF(pdfProps);
+        // See the comment on the balance-sheet PDF branch above — same
+        // React.createElement + single documented cast back to
+        // BudgetExecutionPDF's declared React.ReactElement<DocumentProps>
+        // return type.
+        const element = React.createElement(
+          BudgetExecutionPDF,
+          pdfProps,
+        ) as React.ReactElement<DocumentProps>;
         const stream = await renderToStream(element);
 
         return new Response(stream as unknown as ReadableStream, {
