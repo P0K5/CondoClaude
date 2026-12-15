@@ -41,8 +41,8 @@ export interface SerializedRelatedCharge {
     currentOwner: { name: string } | null;
   };
   parentChargeId: string | null;
-  amount: string;
-  paidAmount: string;
+  amount: number;
+  paidAmount: number;
   status: string;
   dueDate: string;
   createdAt: string;

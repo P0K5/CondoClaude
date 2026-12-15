@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import {
   getQuotaById,
   serializeQuotaWithCharges,
+  serializeChargeAmounts,
 } from "@/services/quota.service";
 import { FeeDetailClient } from "./fee-detail-client";
 import { redirect } from "@/src/navigation";
@@ -53,23 +54,26 @@ export default async function FeeDetailPage({ params }: FeeDetailPageProps) {
 
   const serializedRelated: SerializedRelatedCharge[] = (
     relatedCharges as RelatedCharge[]
-  ).map((c) => ({
-    id: c.id,
-    kind: c.kind,
-    unitId: c.unitId,
-    unit: {
-      identifier: c.unit.identifier,
-      currentOwner: c.unit.currentOwner
-        ? { name: c.unit.currentOwner.name }
-        : null,
-    },
-    parentChargeId: c.parentChargeId ?? null,
-    amount: c.amount.toString(),
-    paidAmount: c.paidAmount.toString(),
-    status: c.status,
-    dueDate: c.dueDate.toISOString(),
-    createdAt: c.createdAt.toISOString(),
-  }));
+  ).map((c) => {
+    const { amount, paidAmount } = serializeChargeAmounts(c);
+    return {
+      id: c.id,
+      kind: c.kind,
+      unitId: c.unitId,
+      unit: {
+        identifier: c.unit.identifier,
+        currentOwner: c.unit.currentOwner
+          ? { name: c.unit.currentOwner.name }
+          : null,
+      },
+      parentChargeId: c.parentChargeId ?? null,
+      amount,
+      paidAmount,
+      status: c.status,
+      dueDate: c.dueDate.toISOString(),
+      createdAt: c.createdAt.toISOString(),
+    };
+  });
 
   return (
     <FeeDetailClient

@@ -8,7 +8,7 @@
  * Each test function returns on pass, throws on failure.
  */
 
-import { Prisma } from "@prisma/client";
+import { Prisma, UserRole } from "@prisma/client";
 import {
   getUnits,
   getUnitById,
@@ -71,10 +71,40 @@ function makeUnit(overrides: Partial<MockUnit> = {}): MockUnit {
 }
 
 /**
+ * Build a real `User` as returned by the `currentOwner`/`tenants` relations
+ * on `UnitWithOwner`, for tests that exercise those nested relations.
+ */
+function makeUser(
+  overrides: Partial<UnitWithOwner["tenants"][number]> = {},
+): UnitWithOwner["tenants"][number] {
+  return {
+    id: "owner-1",
+    condominiumId: "condo-1",
+    email: "owner@example.com",
+    emailVerified: null,
+    name: "Owner One",
+    phone: null,
+    nif: null,
+    role: UserRole.OWNER,
+    locale: "pt",
+    isActive: true,
+    lastLoginAt: null,
+    invitedAt: null,
+    invitedBy: null,
+    createdAt: BASE_DATE,
+    updatedAt: BASE_DATE,
+    tenantUnitId: null,
+    ...overrides,
+  };
+}
+
+/**
  * Build a real `UnitWithOwner` (the type `serializeUnit` accepts) with real
  * `Prisma.Decimal` instances for `permilage`/`area`, so serializer tests
  * exercise the actual Decimal → number conversion path without casting
- * around the type.
+ * around the type. `currentOwner`/`tenants` default to empty so most tests
+ * can ignore the owner relation; pass real `makeUser()` fixtures to exercise
+ * it (see "serializeUnit preserves nested currentOwner and tenants").
  */
 function makeUnitWithOwner(
   overrides: Partial<Omit<UnitWithOwner, "permilage" | "area">> & {
@@ -768,6 +798,41 @@ async function runTests() {
     assert(
       serialized.currentOwnerId === "owner-1",
       "currentOwnerId should be preserved",
+    );
+  });
+
+  await test("serializeUnit preserves nested currentOwner and tenants", async () => {
+    const owner = makeUser({ id: "owner-1", name: "Owner One" });
+    const tenant = makeUser({
+      id: "tenant-1",
+      name: "Tenant One",
+      role: UserRole.TENANT,
+    });
+    const unit = makeUnitWithOwner({
+      currentOwnerId: owner.id,
+      currentOwner: owner,
+      tenants: [tenant],
+    });
+
+    const serialized = serializeUnit(unit);
+
+    assert(
+      serialized.currentOwner !== null,
+      "currentOwner should be preserved",
+    );
+    assert(
+      serialized.currentOwner.id === "owner-1",
+      `expected currentOwner.id owner-1, got ${serialized.currentOwner.id}`,
+    );
+    assert(
+      serialized.tenants.length === 1,
+      `expected 1 tenant, got ${serialized.tenants.length}`,
+    );
+    const firstTenant = serialized.tenants[0];
+    assert(firstTenant !== undefined, "serialized.tenants[0] should exist");
+    assert(
+      firstTenant.id === "tenant-1",
+      `expected tenant.id tenant-1, got ${firstTenant.id}`,
     );
   });
 

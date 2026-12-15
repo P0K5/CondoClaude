@@ -8,7 +8,15 @@
  * Each test function returns on pass, throws on failure.
  */
 
-import { Prisma } from "@prisma/client";
+import {
+  Prisma,
+  QuotaType,
+  DistributionMethod,
+  QuotaStatus,
+  ChargeStatus,
+  ChargeKind,
+  PaymentMethod,
+} from "@prisma/client";
 import {
   calculateDistribution,
   createQuotaWithCharges,
@@ -24,14 +32,7 @@ import {
   serializeQuotaWithProgress,
   serializeQuotaWithCharges,
 } from "../quota.service";
-import type {
-  PrismaClient,
-  QuotaType,
-  DistributionMethod,
-  QuotaStatus,
-  ChargeStatus,
-  ChargeKind,
-} from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import type { QuotaWithProgress, QuotaWithCharges } from "../quota.service";
 
 // ---------------------------------------------------------------------------
@@ -1382,14 +1383,14 @@ async function runTests() {
     const quota: QuotaWithProgress = {
       id: "quota-1",
       condominiumId: "condo-1",
-      type: "ORDINARY" as QuotaType,
+      type: QuotaType.ORDINARY,
       description: "Jan 2026",
       totalAmount: new Prisma.Decimal("1200"),
-      distributionMethod: "BY_PERMILAGE" as DistributionMethod,
+      distributionMethod: DistributionMethod.BY_PERMILAGE,
       periodStart: BASE_DATE,
       periodEnd: PERIOD_END,
       dueDate: DUE_DATE,
-      status: "ACTIVE" as QuotaStatus,
+      status: QuotaStatus.ACTIVE,
       budgetId: null,
       parentQuotaId: null,
       penaltyEnabled: false,
@@ -1439,14 +1440,14 @@ async function runTests() {
     const quota: QuotaWithCharges = {
       id: "quota-1",
       condominiumId: "condo-1",
-      type: "ORDINARY" as QuotaType,
+      type: QuotaType.ORDINARY,
       description: "Jan 2026",
       totalAmount: new Prisma.Decimal("1200"),
-      distributionMethod: "BY_PERMILAGE" as DistributionMethod,
+      distributionMethod: DistributionMethod.BY_PERMILAGE,
       periodStart: BASE_DATE,
       periodEnd: PERIOD_END,
       dueDate: DUE_DATE,
-      status: "ACTIVE" as QuotaStatus,
+      status: QuotaStatus.ACTIVE,
       budgetId: null,
       parentQuotaId: null,
       penaltyEnabled: false,
@@ -1459,16 +1460,33 @@ async function runTests() {
           quotaId: "quota-1",
           unitId: "unit-1",
           amount: new Prisma.Decimal("100"),
-          status: "PENDING" as ChargeStatus,
+          status: ChargeStatus.PENDING,
           paidAmount: new Prisma.Decimal("0"),
           paidAt: null,
           dueDate: DUE_DATE,
-          kind: "BUDGET" as ChargeKind,
+          kind: ChargeKind.BUDGET,
           parentChargeId: null,
           createdAt: BASE_DATE,
           updatedAt: BASE_DATE,
           unit: chargeUnit,
-          payments: [],
+          payments: [
+            {
+              id: "payment-1",
+              condominiumId: "condo-1",
+              chargeId: "charge-1",
+              unitId: "unit-1",
+              amount: new Prisma.Decimal("100"),
+              method: PaymentMethod.TRANSFER,
+              reference: null,
+              paymentDate: BASE_DATE,
+              registeredById: "user-1",
+              receiptNumber: "R-1",
+              receiptSentAt: null,
+              notes: null,
+              createdAt: BASE_DATE,
+              updatedAt: BASE_DATE,
+            },
+          ],
         },
       ],
     };
@@ -1483,7 +1501,8 @@ async function runTests() {
       `expected totalAmount 1200, got ${serialized.totalAmount}`,
     );
 
-    const charge = serialized.charges[0]!;
+    const charge = serialized.charges[0];
+    assert(charge !== undefined, "serialized.charges[0] should exist");
     assert(
       typeof charge.amount === "number",
       "charge amount should be a number",
@@ -1508,6 +1527,17 @@ async function runTests() {
       charge.unit.area === 80.25,
       `expected unit area 80.25, got ${charge.unit.area}`,
     );
+
+    const payment = charge.payments[0];
+    assert(payment !== undefined, "charge.payments[0] should exist");
+    assert(
+      typeof payment.amount === "number",
+      "charge.payments[0].amount should be a number",
+    );
+    assert(
+      payment.amount === 100,
+      `expected charge.payments[0].amount 100, got ${payment.amount}`,
+    );
   });
 
   await test("serializeQuotaWithCharges preserves null unit area as null", async () => {
@@ -1529,14 +1559,14 @@ async function runTests() {
     const quota: QuotaWithCharges = {
       id: "quota-1",
       condominiumId: "condo-1",
-      type: "ORDINARY" as QuotaType,
+      type: QuotaType.ORDINARY,
       description: "Jan 2026",
       totalAmount: new Prisma.Decimal("1200"),
-      distributionMethod: "BY_PERMILAGE" as DistributionMethod,
+      distributionMethod: DistributionMethod.BY_PERMILAGE,
       periodStart: BASE_DATE,
       periodEnd: PERIOD_END,
       dueDate: DUE_DATE,
-      status: "ACTIVE" as QuotaStatus,
+      status: QuotaStatus.ACTIVE,
       budgetId: null,
       parentQuotaId: null,
       penaltyEnabled: false,
@@ -1549,11 +1579,11 @@ async function runTests() {
           quotaId: "quota-1",
           unitId: "unit-1",
           amount: new Prisma.Decimal("100"),
-          status: "PENDING" as ChargeStatus,
+          status: ChargeStatus.PENDING,
           paidAmount: new Prisma.Decimal("0"),
           paidAt: null,
           dueDate: DUE_DATE,
-          kind: "BUDGET" as ChargeKind,
+          kind: ChargeKind.BUDGET,
           parentChargeId: null,
           createdAt: BASE_DATE,
           updatedAt: BASE_DATE,
@@ -1564,10 +1594,9 @@ async function runTests() {
     };
 
     const serialized = serializeQuotaWithCharges(quota);
-    assert(
-      serialized.charges[0]!.unit.area === null,
-      "null unit area should remain null",
-    );
+    const charge = serialized.charges[0];
+    assert(charge !== undefined, "serialized.charges[0] should exist");
+    assert(charge.unit.area === null, "null unit area should remain null");
   });
 
   // ── Summary ──────────────────────────────────────────────────────────────

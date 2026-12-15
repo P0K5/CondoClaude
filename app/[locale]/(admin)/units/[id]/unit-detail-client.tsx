@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import type { UnitType } from "@prisma/client";
 import type { SerializedUnit } from "@/services/unit.service";
-import type { UserWithUnits } from "@/services/user.service";
+import type { SerializedUserWithUnits } from "@/services/user.service";
 import { PageHeader } from "@/components/common/PageHeader";
 import { KPICard } from "@/components/common/KPICard";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -95,7 +95,7 @@ interface CreditEntryType {
 interface UnitDetailClientProps {
   unit: SerializedUnit;
   ownerHistory: OwnerHistoryEntry[];
-  availableUsers: UserWithUnits[];
+  availableUsers: SerializedUserWithUnits[];
   creditBalance: string;
   creditEntries: CreditEntryType[];
   locale: string;

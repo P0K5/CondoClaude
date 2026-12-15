@@ -3,7 +3,7 @@ import { redirect } from "@/src/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { getUnitById, serializeUnit } from "@/services/unit.service";
-import { getUsers } from "@/services/user.service";
+import { getUsers, serializeUserWithUnits } from "@/services/user.service";
 import { getCreditBalance, listCreditEntries } from "@/services/credit.service";
 import { UnitDetailClient } from "./unit-detail-client";
 
@@ -51,12 +51,13 @@ export default async function UnitDetailPage({ params }: UnitDetailPageProps) {
     ...entry,
     amount: entry.amount.toString(),
   }));
+  const serializedUsers = usersData.users.map(serializeUserWithUnits);
 
   return (
     <UnitDetailClient
       unit={serializedUnit}
       ownerHistory={ownerHistory}
-      availableUsers={usersData.users}
+      availableUsers={serializedUsers}
       creditBalance={serializedCreditBalance}
       creditEntries={serializedCreditEntries}
       locale={locale}

@@ -1269,14 +1269,15 @@ async function runTests() {
       typeof serialized.charge.paidAmount === "number",
       "charge paidAmount should be a number",
     );
+    const quota = serialized.charge.quota;
+    assert(quota !== null, "charge.quota should not be null");
     assert(
-      serialized.charge.quota !== null &&
-        typeof serialized.charge.quota.totalAmount === "number",
+      typeof quota.totalAmount === "number",
       "charge.quota.totalAmount should be a number",
     );
     assert(
-      serialized.charge.quota!.totalAmount === 900,
-      `expected quota totalAmount 900, got ${serialized.charge.quota!.totalAmount}`,
+      quota.totalAmount === 900,
+      `expected quota totalAmount 900, got ${quota.totalAmount}`,
     );
     assert(
       typeof serialized.unit.permilage === "number",

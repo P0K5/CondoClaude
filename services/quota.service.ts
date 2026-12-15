@@ -82,12 +82,24 @@ export interface SerializedPaginatedQuotas {
 }
 
 /**
- * A charge within `QuotaWithCharges`, with its own Decimal fields and its
- * nested unit's Decimal fields converted to plain numbers.
+ * A payment within a charge of `QuotaWithCharges`, with its Decimal `amount`
+ * converted to a plain number.
+ */
+export type SerializedChargePayment = Omit<
+  QuotaWithCharges["charges"][number]["payments"][number],
+  "amount"
+> & {
+  amount: number;
+};
+
+/**
+ * A charge within `QuotaWithCharges`, with its own Decimal fields, its
+ * nested unit's Decimal fields and its nested payments' Decimal fields
+ * converted to plain numbers.
  */
 export type SerializedChargeWithUnit = Omit<
   QuotaWithCharges["charges"][number],
-  "amount" | "paidAmount" | "unit"
+  "amount" | "paidAmount" | "unit" | "payments"
 > & {
   amount: number;
   paidAmount: number;
@@ -98,6 +110,7 @@ export type SerializedChargeWithUnit = Omit<
     permilage: number;
     area: number | null;
   };
+  payments: SerializedChargePayment[];
 };
 
 /**
@@ -149,6 +162,28 @@ export interface UpdateQuotaData {
 // ---------------------------------------------------------------------------
 
 /**
+ * Convert a charge's Decimal `amount`/`paidAmount` fields to plain numbers.
+ * Shared by `serializeQuotaWithCharges` and any view that projects a
+ * narrower set of charge fields (e.g. the related penalty/adjustment
+ * charges on the fee detail page), so money fields never diverge in format
+ * between serializers.
+ */
+export function serializeChargeAmounts<
+  T extends { amount: Prisma.Decimal; paidAmount: Prisma.Decimal },
+>(
+  charge: T,
+): Omit<T, "amount" | "paidAmount"> & {
+  amount: number;
+  paidAmount: number;
+} {
+  return {
+    ...charge,
+    amount: Number(charge.amount),
+    paidAmount: Number(charge.paidAmount),
+  };
+}
+
+/**
  * Serialize a QuotaWithProgress for the server→client boundary.
  * Converts Decimal fields (totalAmount, collectedAmount) to plain numbers.
  */
@@ -174,14 +209,16 @@ export function serializeQuotaWithCharges(
     ...quota,
     totalAmount: Number(quota.totalAmount),
     charges: quota.charges.map((charge) => ({
-      ...charge,
-      amount: Number(charge.amount),
-      paidAmount: Number(charge.paidAmount),
+      ...serializeChargeAmounts(charge),
       unit: {
         ...charge.unit,
         permilage: Number(charge.unit.permilage),
         area: charge.unit.area != null ? Number(charge.unit.area) : null,
       },
+      payments: charge.payments.map((payment) => ({
+        ...payment,
+        amount: Number(payment.amount),
+      })),
     })),
   };
 }
