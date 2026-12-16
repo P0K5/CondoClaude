@@ -146,7 +146,9 @@ test.describe("Budget Revision Wizard", () => {
     // Leave reason blank
     await page.getByRole("button", { name: "Seguinte" }).click();
 
-    // Should stay on step 1 (reason is required)
+    // Validation actually fired (not just "Next did nothing"), and we
+    // stayed on step 1 (reason is required).
+    await expect(page.getByText("O motivo é obrigatório.")).toBeVisible();
     await expect(page.locator("#reason")).toBeVisible();
   });
 

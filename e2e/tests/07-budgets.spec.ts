@@ -408,7 +408,11 @@ async function goToBudgetPreviewStep(page: import("@playwright/test").Page) {
     .getByRole("radio", { name: /Por Permilagem/ })
     .click();
   await page.getByRole("button", { name: "Seguinte" }).click();
-  await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
+  // Wait for a known unit's cell rather than a bare table role: a second
+  // table on this step would make the role query ambiguous.
+  await expect(page.getByRole("cell", { name: "E2E-101" })).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 async function goToBudgetReviewStep(page: import("@playwright/test").Page) {
