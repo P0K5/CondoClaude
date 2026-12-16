@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "@/src/navigation";
 import { useTranslations } from "next-intl";
 import type { DistributionMethod } from "@prisma/client";
@@ -295,18 +295,16 @@ function StepPlannedExpenses({
   const [isFetchingPrevious, setIsFetchingPrevious] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
-  const hasFetchedRef = useRef(false);
 
   // Load previous budgets after mount, not during render — calling a server
   // action from a `useState` lazy initializer runs it during the initial
   // render, which React rejects ("Server Functions cannot be called during
   // initial render"). `ignore` guards against setting state from a stale
-  // request if the component unmounts (or this effect re-runs) before it
-  // resolves.
+  // request: it is only ever set by this effect's own cleanup, so if the
+  // effect re-runs (deps change, or React StrictMode's mount→unmount→remount)
+  // before the in-flight request resolves, that earlier request's result is
+  // discarded instead of overwriting state applied by the newer run.
   useEffect(() => {
-    if (hasFetchedRef.current) return;
-    hasFetchedRef.current = true;
-
     let ignore = false;
     setIsFetchingPrevious(true);
 
@@ -318,6 +316,14 @@ function StepPlannedExpenses({
         );
         if (!ignore && result.success) {
           setPreviousBudgets(result.data.budgets);
+        }
+      } catch (err) {
+        // The "copy from previous budget" buttons are optional UX sugar, not
+        // required to complete the wizard — swallow (after logging) rather
+        // than let it escape as an unhandled rejection, the same class of
+        // noise this effect exists to avoid.
+        if (!ignore) {
+          console.error("Failed to load previous budgets for wizard", err);
         }
       } finally {
         if (!ignore) setIsFetchingPrevious(false);
