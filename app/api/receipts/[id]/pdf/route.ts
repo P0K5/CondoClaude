@@ -175,8 +175,8 @@ export async function GET(
     orderBy: { createdAt: "asc" },
   });
 
-  // This route isn't covered by the next-intl middleware (API paths are
-  // excluded — see middleware.ts), so there's no request-scoped locale to
+  // This route isn't covered by the next-intl proxy/middleware (API paths
+  // are excluded — see src/proxy.ts), so there's no request-scoped locale to
   // read; the rest of this PDF is already Portuguese-first (bilingual labels,
   // pt-PT date formatting), so default to 'pt' here too.
   const tCharge = await getTranslations({
