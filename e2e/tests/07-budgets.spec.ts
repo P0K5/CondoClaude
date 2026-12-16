@@ -19,6 +19,11 @@ import { test, expect } from "@playwright/test";
 const BUDGETS_URL = "/pt/financial/budgets";
 const BUDGET_NEW_URL = "/pt/financial/budgets/new";
 
+// Fiscal year + annual amount shared by every lifecycle test below, so a
+// seed-data or fiscal-year-guard change only needs updating here.
+const TEST_FISCAL_YEAR = "2027";
+const TEST_ANNUAL_AMOUNT = "12000";
+
 // Shared state across sequential tests in this file
 let createdBudgetId: string | null = null;
 
@@ -103,7 +108,10 @@ test.describe("Budget lifecycle — create draft → activate", () => {
     page,
   }) => {
     await page.goto(BUDGET_NEW_URL);
-    await fillBudgetStep1(page, { fiscalYear: "2027", annualAmount: "12000" });
+    await fillBudgetStep1(page, {
+      fiscalYear: TEST_FISCAL_YEAR,
+      annualAmount: TEST_ANNUAL_AMOUNT,
+    });
     await page.getByRole("button", { name: "Seguinte" }).click();
 
     // Step 2: distribution method + collection settings
@@ -155,7 +163,7 @@ test.describe("Budget lifecycle — create draft → activate", () => {
     page,
   }) => {
     await goToBudgetReviewStep(page);
-    await expect(page.getByText("2027")).toBeVisible();
+    await expect(page.getByText(TEST_FISCAL_YEAR)).toBeVisible();
     await expect(page.getByText(/12.000/)).toBeVisible();
   });
 
@@ -188,7 +196,7 @@ test.describe("Budget lifecycle — create draft → activate", () => {
       return;
     }
     await page.goto(`/pt/financial/budgets/${createdBudgetId}`);
-    await expect(page.getByText("2027")).toBeVisible();
+    await expect(page.getByText(TEST_FISCAL_YEAR)).toBeVisible();
     await expect(page.getByText("Rascunho")).toBeVisible();
   });
 
@@ -323,7 +331,10 @@ async function fillBudgetStep1(
 
 async function goToBudgetDistributionStep(
   page: import("@playwright/test").Page,
-  data: BudgetStep1Data = { fiscalYear: "2027", annualAmount: "12000" },
+  data: BudgetStep1Data = {
+    fiscalYear: TEST_FISCAL_YEAR,
+    annualAmount: TEST_ANNUAL_AMOUNT,
+  },
 ) {
   await page.goto(BUDGET_NEW_URL);
   await fillBudgetStep1(page, data);
