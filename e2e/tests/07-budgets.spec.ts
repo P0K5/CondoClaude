@@ -135,8 +135,13 @@ test.describe("Budget lifecycle — create draft → activate", () => {
   }) => {
     await goToBudgetDistributionStep(page);
     // The validation path only triggers if no method is pre-selected —
-    // confirm that precondition instead of assuming it.
-    await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+    // confirm that precondition instead of assuming it. Scoped to this
+    // step's radiogroup, not every radio on the page.
+    await expect(
+      page
+        .getByRole("radiogroup", { name: "Método de Distribuição" })
+        .getByRole("radio", { checked: true }),
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "Seguinte" }).click();
     await expect(
       page.getByText("O método de distribuição é obrigatório"),
@@ -392,7 +397,16 @@ async function goToBudgetPreviewStep(page: import("@playwright/test").Page) {
   await goToBudgetDistributionStep(page);
   // Installments (12), due day (10) and reserve fund % all have valid
   // pre-filled defaults — only the distribution method needs picking.
-  await page.getByRole("radio", { name: /Por Permilagem/ }).click();
+  // Scoped to the distribution radiogroup so a missing/renamed option
+  // fails here with a clear "radio not found in this group" error instead
+  // of silently matching an unrelated radio elsewhere on the page.
+  const distributionGroup = page.getByRole("radiogroup", {
+    name: "Método de Distribuição",
+  });
+  await expect(distributionGroup).toBeVisible();
+  await distributionGroup
+    .getByRole("radio", { name: /Por Permilagem/ })
+    .click();
   await page.getByRole("button", { name: "Seguinte" }).click();
   await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
 }

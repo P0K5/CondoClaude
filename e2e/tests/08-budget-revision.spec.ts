@@ -7,8 +7,10 @@ import { test, expect } from "@playwright/test";
  * These tests depend on the budget lifecycle tests in 07-budgets.spec.ts
  * having run first (workers:1, fullyParallel:false).
  *
- * If no active budget exists, the tests navigate to the budgets list
- * to verify the UI handles the empty state gracefully.
+ * If no active budget exists (e.g. this file is run in isolation), tests
+ * call test.skip() with a reason rather than silently returning, so a
+ * vacuous "did nothing" run shows up as skipped in the report instead of
+ * being indistinguishable from a real pass.
  */
 
 const BUDGETS_URL = "/pt/financial/budgets";
@@ -66,13 +68,10 @@ test.describe("Budget Revision Wizard", () => {
       .isVisible({ timeout: 3_000 })
       .catch(() => false);
 
-    if (!hasActive) {
-      // No active budget — skip UI validation, just confirm we can navigate to budgets
-      await expect(
-        page.getByRole("heading", { name: "Orçamentos Anuais" }),
-      ).toBeVisible();
-      return;
-    }
+    test.skip(
+      !hasActive,
+      "No active budget found — requires 07-budgets.spec.ts to run first",
+    );
 
     // Click the row to navigate to the detail page
     await activeRow.click();
@@ -89,16 +88,14 @@ test.describe("Budget Revision Wizard", () => {
       .isVisible({ timeout: 3_000 })
       .catch(() => false);
 
-    if (!hasReviseBtn) {
-      // Link might not be present if budget just activated — consider this
-      // a pass. Scoped to the header's status row (data-testid=
-      // "budget-status-main"), which structurally excludes the Version
-      // History card's duplicate "Ativo" badge — not relying on DOM order.
-      await expect(
-        page.getByTestId("budget-status-main").getByText(/Ativo/),
-      ).toBeVisible();
-      return;
-    }
+    // The revise link should always be present for an ACTIVE budget (see
+    // budget-detail-client.tsx's headerActions) — skip with a visible
+    // reason rather than silently passing if that's ever not the case, so
+    // a regression shows up as "skipped", not "passed".
+    test.skip(
+      !hasReviseBtn,
+      'No "Rever orçamento" link found on an active budget',
+    );
 
     await reviseBtn.click();
     await expect(page).toHaveURL(/\/revise/, { timeout: 10_000 });
@@ -123,11 +120,8 @@ test.describe("Budget Revision Wizard", () => {
 
   test("revision step 1 shows required fields", async ({ page }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    if (!reviseUrl) {
-      // No active budget to revise
-      return;
-    }
-    await page.goto(reviseUrl);
+    test.skip(!reviseUrl, "No active budget available to revise");
+    await page.goto(reviseUrl!);
 
     await expect(page.locator("#newOrdinaryAnnualAmount")).toBeVisible();
     await expect(page.locator("#effectiveFromMonth")).toBeVisible();
@@ -138,9 +132,9 @@ test.describe("Budget Revision Wizard", () => {
     page,
   }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    if (!reviseUrl) return;
+    test.skip(!reviseUrl, "No active budget available to revise");
 
-    await page.goto(reviseUrl);
+    await page.goto(reviseUrl!);
     await page.locator("#newOrdinaryAnnualAmount").fill("15000");
     // Leave reason blank
     await page.getByRole("button", { name: "Seguinte" }).click();
@@ -153,9 +147,9 @@ test.describe("Budget Revision Wizard", () => {
     page,
   }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    if (!reviseUrl) return;
+    test.skip(!reviseUrl, "No active budget available to revise");
 
-    await page.goto(reviseUrl);
+    await page.goto(reviseUrl!);
 
     // Fill with higher amount than original 12000
     await page.locator("#newOrdinaryAnnualAmount").fill("15600");
@@ -180,9 +174,9 @@ test.describe("Budget Revision Wizard", () => {
     page,
   }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    if (!reviseUrl) return;
+    test.skip(!reviseUrl, "No active budget available to revise");
 
-    await page.goto(reviseUrl);
+    await page.goto(reviseUrl!);
 
     // Fill with lower amount than original 12000 — creates credit entries
     await page.locator("#newOrdinaryAnnualAmount").fill("9600");
@@ -205,9 +199,9 @@ test.describe("Budget Revision Wizard", () => {
     page,
   }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    if (!reviseUrl) return;
+    test.skip(!reviseUrl, "No active budget available to revise");
 
-    await page.goto(reviseUrl);
+    await page.goto(reviseUrl!);
     await fillRevisionStep1(page, {
       newAmount: "14400",
       effectiveFromMonth: "6",
