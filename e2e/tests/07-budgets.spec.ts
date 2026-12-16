@@ -63,15 +63,23 @@ test.describe("Budget Creation Wizard — step navigation", () => {
     await expect(
       page.getByRole("heading", { name: "Criar Orçamento Anual", level: 1 }),
     ).toBeVisible();
-    // Step-indicator labels use exact text: the step-2/step-4 headings use
-    // longer phrases ("Método de Distribuição", "Rever e Guardar como
-    // Rascunho") that don't collide with the short indicator labels.
-    await expect(page.getByText("Orçamento", { exact: true })).toBeVisible();
-    await expect(page.getByText("Distribuição", { exact: true })).toBeVisible();
+    // Scoped to the step-indicator container (data-testid="step-indicator"
+    // on StepIndicator) rather than a bare page-wide text match: exact text
+    // alone is not a contract against future step content reusing these
+    // short words, only the indicator itself is guaranteed to show them.
+    const stepIndicator = page.getByTestId("step-indicator");
     await expect(
-      page.getByText("Pré-visualização", { exact: true }),
+      stepIndicator.getByText("Orçamento", { exact: true }),
     ).toBeVisible();
-    await expect(page.getByText("Revisão", { exact: true })).toBeVisible();
+    await expect(
+      stepIndicator.getByText("Distribuição", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      stepIndicator.getByText("Pré-visualização", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      stepIndicator.getByText("Revisão", { exact: true }),
+    ).toBeVisible();
   });
 
   test("step 1 shows budget detail inputs and the planned expenses section", async ({
@@ -114,14 +122,21 @@ test.describe("Budget lifecycle — create draft → activate", () => {
     });
     await page.getByRole("button", { name: "Seguinte" }).click();
 
-    // Step 2: distribution method + collection settings
-    await expect(page.getByRole("radiogroup")).toBeVisible();
+    // Step 2: distribution method + collection settings. Named, not just
+    // role: there is only one radiogroup in this wizard today, but a bare
+    // role query doesn't prove it's *this* step's radiogroup.
+    await expect(
+      page.getByRole("radiogroup", { name: "Método de Distribuição" }),
+    ).toBeVisible();
   });
 
   test("step 2: Next without a distribution method shows a validation error", async ({
     page,
   }) => {
     await goToBudgetDistributionStep(page);
+    // The validation path only triggers if no method is pre-selected —
+    // confirm that precondition instead of assuming it.
+    await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Seguinte" }).click();
     await expect(
       page.getByText("O método de distribuição é obrigatório"),
@@ -332,14 +347,17 @@ test.describe("Extraordinary Fee with 3 installments", () => {
 // The budget detail page always renders a "Version History" card, which
 // shows its own copy of the same status badge next to each version (e.g.
 // "v1 Rascunho (atual)") — so an exact-text match on the status alone is
-// ambiguous. The main status row renders first, directly below the page
-// header, so `.first()` picks it deterministically regardless of how many
-// versions exist.
+// ambiguous, and `.first()` on an unscoped locator relies on DOM order
+// rather than a real contract. Scope to the header's status row
+// (data-testid="budget-status-main" on budget-detail-client.tsx) instead,
+// which structurally excludes the Version History card.
 function mainStatusBadge(
   page: import("@playwright/test").Page,
   status: string,
 ) {
-  return page.getByText(status, { exact: true }).first();
+  return page
+    .getByTestId("budget-status-main")
+    .getByText(status, { exact: true });
 }
 
 interface BudgetStep1Data {
@@ -365,7 +383,9 @@ async function goToBudgetDistributionStep(
   await page.goto(BUDGET_NEW_URL);
   await fillBudgetStep1(page, data);
   await page.getByRole("button", { name: "Seguinte" }).click();
-  await expect(page.getByRole("radiogroup")).toBeVisible();
+  await expect(
+    page.getByRole("radiogroup", { name: "Método de Distribuição" }),
+  ).toBeVisible();
 }
 
 async function goToBudgetPreviewStep(page: import("@playwright/test").Page) {

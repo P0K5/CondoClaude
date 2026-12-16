@@ -55,7 +55,9 @@ test.describe("Budget Revision Wizard", () => {
   test("revision wizard at /revise shows step indicator", async ({ page }) => {
     await page.goto(BUDGETS_URL);
 
-    // Find an ACTIVE budget row and navigate to it
+    // Find an ACTIVE budget row and navigate to it. Safe to filter on bare
+    // "Ativo" text here: the Version History card that duplicates the
+    // status badge only exists on the budget *detail* page, not this list.
     const activeRow = page
       .getByRole("row")
       .filter({ hasText: /Ativo/ })
@@ -88,29 +90,35 @@ test.describe("Budget Revision Wizard", () => {
       .catch(() => false);
 
     if (!hasReviseBtn) {
-      // Link might not be present if budget just activated — consider this a
-      // pass. Scoped to .first(): the Version History card always renders
-      // its own copy of the same status badge (e.g. "v1 Ativo (atual)").
-      await expect(page.getByText(/Ativo/).first()).toBeVisible();
+      // Link might not be present if budget just activated — consider this
+      // a pass. Scoped to the header's status row (data-testid=
+      // "budget-status-main"), which structurally excludes the Version
+      // History card's duplicate "Ativo" badge — not relying on DOM order.
+      await expect(
+        page.getByTestId("budget-status-main").getByText(/Ativo/),
+      ).toBeVisible();
       return;
     }
 
     await reviseBtn.click();
     await expect(page).toHaveURL(/\/revise/, { timeout: 10_000 });
 
-    // Revision wizard's step indicator always renders all 3 step labels
-    // (StepIndicator maps over STEPS regardless of currentStep). On step 1,
+    // Revision wizard's step indicator (data-testid="step-indicator") always
+    // renders all 3 step labels regardless of currentStep. On step 1,
     // "Detalhes da Revisão" is both the indicator label and the step-1
-    // heading, so scope that one to the heading; the other two labels only
-    // exist in the indicator at this point, so a plain exact-text match is
-    // unambiguous.
+    // heading, so check the heading for that one specifically; the other
+    // two labels are scoped to the indicator container so they can't
+    // collide with a later step's own heading.
+    const stepIndicator = page.getByTestId("step-indicator");
     await expect(
       page.getByRole("heading", { name: "Detalhes da Revisão" }),
     ).toBeVisible();
     await expect(
-      page.getByText("Pré-visualização", { exact: true }),
+      stepIndicator.getByText("Pré-visualização", { exact: true }),
     ).toBeVisible();
-    await expect(page.getByText("Confirmar", { exact: true })).toBeVisible();
+    await expect(
+      stepIndicator.getByText("Confirmar", { exact: true }),
+    ).toBeVisible();
   });
 
   test("revision step 1 shows required fields", async ({ page }) => {

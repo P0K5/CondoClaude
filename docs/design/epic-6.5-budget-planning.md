@@ -13,6 +13,15 @@
 > one screen; distribution method + collection settings moved into their own
 > Step 2 ("Distribuição"), which this doc previously folded into Step 1. The
 > shipped layout is canonical — no app change. See Flow 1 and Screen 1 below.
+>
+> **Known discrepancy, flagged for Designer/PM confirmation:** issue #311's
+> own decision text describes this as a "3-step" layout, but the shipped
+> create-mode wizard renders 4 distinct step-indicator entries/screens
+> (`CREATE_STEPS` in `budget-wizard-client.tsx`); edit mode is the 3-step
+> one (no standalone preview screen). This doc and the E2E specs
+> (`07-budgets.spec.ts`) document the real 4-screen create-mode behaviour.
+> The Designer approval comment on this PR should resolve which count is
+> intended going forward.
 
 ---
 
