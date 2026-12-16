@@ -5,6 +5,14 @@
 > **Designer:** Design-Agent
 > **Date:** 2026-05-02
 > **Depends on:** Epic 1 Design System, Epic 5 Expenses, Epic 6 Financial Dashboard & Reports
+>
+> **2026-12-16 — Budget wizard section updated to match the shipped layout**
+> (product owner decision, issue #311): the wizard does not split "Budget
+> Details" and "Planned Expenses" into two steps. Step 1 ("Orçamento")
+> renders both the budget-detail fields and the planned-expenses editor on
+> one screen; distribution method + collection settings moved into their own
+> Step 2 ("Distribuição"), which this doc previously folded into Step 1. The
+> shipped layout is canonical — no app change. See Flow 1 and Screen 1 below.
 
 ---
 
@@ -19,23 +27,38 @@ The core problem this solves: today's AnnualBudget is a quota generator with no 
 ## User flows
 
 ### Flow 1: Create a new budget with planned expense categories
+
+As shipped, this is a 4-step wizard: **Orçamento** (budget details + planned
+expenses, same screen) → **Distribuição** (method + collection settings) →
+**Pré-visualização** (per-unit distribution preview) → **Revisão** (summary +
+save as draft).
+
 1. Admin navigates to Financial > Budgets > New Budget
-2. Completes Step 1 (Budget Details — unchanged)
-3. Completes **Step 2 (Planned Expenses) — NEW**
+2. Completes **Step 1 ("Orçamento")** — fiscal year and annual amount, with
+   the planned-expenses editor rendered inline below the same screen
    - Reviews the empty categories table with the auto-created "Others" system row
    - Adds named categories with group and planned amount
    - (Optional) copies categories from the previous fiscal year's budget
    - Sees a running total banner comparing total planned vs. annual budget amount
-4. Completes Step 3 (Distribution Preview — unchanged, now Step 3)
-5. Completes Step 4 (Review & Save as Draft — unchanged, now Step 4)
+3. Completes **Step 2 ("Distribuição")** — distribution method, installments,
+   due day, reserve fund %, late-penalty toggle, notes
+4. Completes **Step 3 ("Pré-visualização")** — per-unit distribution preview
+5. Completes **Step 4 ("Revisão")** — summary (including the distribution
+   table again) + "Guardar como Rascunho"
+
+Editing an existing draft skips the standalone preview screen: it is 3 steps
+(Orçamento → Distribuição → Revisão), with the distribution recalculated
+directly into the Review step.
 
 ### Flow 2: Record an expense and link it to a budget category
+
 1. Admin navigates to Financial > Expenses > Add Expense
 2. Fills in Category (existing expense type), Description, Amount, Date
 3. **Selects a Budget Category (optional, new field)** — shown when an active budget exists for the expense's fiscal year
 4. Saves expense — if no budget category selected, auto-assigned to "Others"
 
 ### Flow 3: Monitor budget execution on the budget detail page
+
 1. Admin opens Financial > Budgets > [Year] budget
 2. Scrolls past the metadata/quotas section
 3. **New sections (below existing quotas card):**
@@ -45,6 +68,7 @@ The core problem this solves: today's AnnualBudget is a quota generator with no 
    - **Overall Execution** — summary card with total planned/actual/variance
 
 ### Flow 4: Generate a budget execution report
+
 1. Admin navigates to Financial > Reports
 2. Selects **Budget Execution** from Report Type dropdown (new option)
 3. Selects fiscal year
@@ -57,32 +81,45 @@ The core problem this solves: today's AnnualBudget is a quota generator with no 
 
 ---
 
-### Screen 1: Budget Wizard — Step 2 "Planned Expenses" (Issue #232)
+### Screen 1: Budget Wizard — Step 1 "Orçamento" incl. Planned Expenses (Issue #232, revised #311)
 
-- **Route:** `/{locale}/financial/budgets/new` (new step inserted between Steps 1 and 2)
-- **Purpose:** Define named budget categories with planned amounts for the fiscal year. Enables execution tracking later.
-- **Step position in wizard:** Step 2 of 4 (Details → **Planned Expenses** → Distribution Preview → Review)
+- **Route:** `/{locale}/financial/budgets/new`
+- **Purpose:** Capture the budget's fiscal year and annual amount, and (on
+  the same screen) let the admin define named budget categories with
+  planned amounts for the fiscal year. Enables execution tracking later.
+- **Step position in wizard:** Step 1 of 4 — **Orçamento** (this screen,
+  budget details + planned expenses) → Distribuição → Pré-visualização →
+  Revisão. Editing an existing draft is 3 steps: Orçamento → Distribuição →
+  Revisão (no standalone preview screen).
 
-#### Step indicator update
+#### Step indicator (as shipped)
 
-The existing 3-step indicator (`details`, `preview`, `review`) must expand to 4 steps. The new step label is `budgets.wizard.steps.categories` (i18n key). Step numbers shift: Distribution Preview becomes Step 3, Review becomes Step 4.
+The wizard's `StepIndicator` shows 4 steps in create mode, using the i18n
+keys `budgets.wizard.steps.budget` ("Orçamento"), `.distribution`
+("Distribuição"), `.preview` ("Pré-visualização") and `.review` ("Revisão").
+There is no separate `categories` step key — the planned-expenses editor is
+part of Step 1, not its own step.
 
 ```
   ①  ─────  ②  ─────  ③  ─────  ④
-Details  Planned  Preview  Review
-         Expenses
+Orçamento  Distribuição  Pré-visualização  Revisão
 ```
 
 #### Full screen layout
 
 ```
 ┌─ PageHeader ──────────────────────────────────────────┐
-│ New Budget (or: Edit Budget Draft)                     │
+│ Criar Orçamento Anual (or: Editar Rascunho de Orçamento)│
 └───────────────────────────────────────────────────────┘
 
-┌─ Step Indicator (4 steps) ───────────────────────────┐
-│  ✓  ──────  ●  ──────  ○  ──────  ○                  │
-│  Details  Planned  Preview  Review                     │
+┌─ Step Indicator (4 steps, Step 1 active) ────────────┐
+│  ●  ──────  ○  ──────  ○  ──────  ○                  │
+│  Orçamento  Distribuição  Pré-visualização  Revisão    │
+└───────────────────────────────────────────────────────┘
+
+┌─ Card: Fiscal Year + Annual Amount ──────────────────┐
+│  Ano Fiscal *            Valor Anual Ordinário (€) *  │
+│  [ 2027          ]       [€ 12000.00         ]        │
 └───────────────────────────────────────────────────────┘
 
 ┌─ Running Total Banner (amber if mismatch) ───────────┐
@@ -124,12 +161,12 @@ Details  Planned  Preview  Review
 
 #### Running total banner specification
 
-| Condition | Banner state |
-|---|---|
-| No categories added (all to Others) | Neutral/info tone — `bg-muted/40 border-border` — "No planned categories yet. All expenses will flow to Others." |
-| Total planned < annual amount | Amber warning — `bg-status-warning/10 border-status-warning/30` — shows remaining amount going to Others |
-| Total planned = annual amount | Success — `bg-status-success/10 border-status-success/30` — "Budget fully allocated" |
-| Total planned > annual amount | Danger — `bg-status-danger/10 border-status-danger/30` — "Total exceeds budget by € X,XX. Reduce planned amounts." (blocks navigation to Next) |
+| Condition                           | Banner state                                                                                                                                   |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| No categories added (all to Others) | Neutral/info tone — `bg-muted/40 border-border` — "No planned categories yet. All expenses will flow to Others."                               |
+| Total planned < annual amount       | Amber warning — `bg-status-warning/10 border-status-warning/30` — shows remaining amount going to Others                                       |
+| Total planned = annual amount       | Success — `bg-status-success/10 border-status-success/30` — "Budget fully allocated"                                                           |
+| Total planned > annual amount       | Danger — `bg-status-danger/10 border-status-danger/30` — "Total exceeds budget by € X,XX. Reduce planned amounts." (blocks navigation to Next) |
 
 **Rationale:** The banner is always visible during editing. Admins are used to the concept of a budget envelope — the banner makes the allocation constraint immediately obvious without requiring mental math.
 
@@ -181,6 +218,7 @@ The "Others" row is always the last data row, separated by a divider, and render
 #### Skip-step guidance
 
 Below the card, a muted info callout (not a warning, no icon color):
+
 ```
 i  You can skip this step — click Next without adding categories.
    All expenses will be assigned to "Others" until you add categories.
@@ -317,6 +355,7 @@ The new execution sections are appended **below** the existing "Quotas" card and
 ```
 
 **Responsive grid:**
+
 - Desktop (≥1024px): Income Summary + Reserve Fund side-by-side (`grid-cols-2 gap-4`)
 - Tablet (768–1023px): `grid-cols-2 gap-4` (still side by side, cards taller)
 - Mobile (<768px): `grid-cols-1` (stacked)
@@ -348,22 +387,22 @@ The new execution sections are appended **below** the existing "Quotas" card and
 
 **Table columns:**
 
-| Column | Width | Content | Notes |
-|---|---|---|---|
-| Category | flexible | Category name | Bold for group header rows |
-| Group | 120px | Group name | Hidden on mobile (absorbed into category name display) |
-| Planned | 110px | `€ X.XXX,XX` | tabular-nums, right-aligned |
-| Actual | 110px | `€ X.XXX,XX` | tabular-nums, right-aligned |
-| Variance | 110px | `+€ X.XXX,XX` or `−€ X.XXX,XX` | Green when positive (under budget), red when negative (over budget) |
-| Progress | 160px | Color-coded progress bar + percentage | See color scheme below |
+| Column   | Width    | Content                               | Notes                                                               |
+| -------- | -------- | ------------------------------------- | ------------------------------------------------------------------- |
+| Category | flexible | Category name                         | Bold for group header rows                                          |
+| Group    | 120px    | Group name                            | Hidden on mobile (absorbed into category name display)              |
+| Planned  | 110px    | `€ X.XXX,XX`                          | tabular-nums, right-aligned                                         |
+| Actual   | 110px    | `€ X.XXX,XX`                          | tabular-nums, right-aligned                                         |
+| Variance | 110px    | `+€ X.XXX,XX` or `−€ X.XXX,XX`        | Green when positive (under budget), red when negative (over budget) |
+| Progress | 160px    | Color-coded progress bar + percentage | See color scheme below                                              |
 
 **Progress bar color scheme:**
 
-| Execution rate | Bar color token | Meaning |
-|---|---|---|
-| 0–74% | `--status-success` (green) | On track |
-| 75–90% | `--status-warning` (amber) | Approaching limit |
-| >90% | `--status-danger` (red) | Near or over budget |
+| Execution rate | Bar color token            | Meaning             |
+| -------------- | -------------------------- | ------------------- |
+| 0–74%          | `--status-success` (green) | On track            |
+| 75–90%         | `--status-warning` (amber) | Approaching limit   |
+| >90%           | `--status-danger` (red)    | Near or over budget |
 
 Progress bar: shadcn/ui `Progress` component with dynamic `className` based on the rate threshold. Width fills the 160px column; percentage text is right of the bar.
 
@@ -387,6 +426,7 @@ Progress bar: shadcn/ui `Progress` component with dynamic `className` based on t
 **"No categories" state:**
 
 When a budget was created without any categories, show a single row spanning all columns:
+
 ```
 │  No expense categories defined for this budget.               │
 │  [Add categories →]  (link to budget edit if status=DRAFT,    │
@@ -425,16 +465,16 @@ When a budget was created without any categories, show a single row spanning all
 
 **Data mapping:**
 
-| Row | Source |
-|---|---|
-| Invoiced (budget year) | Sum of all Quota.totalAmount for this AnnualBudget (type=ORDINARY + EXTRAORDINARY; RF separate row) |
-| Collected — Ordinary | Payments on BUDGET charges where quota.type=ORDINARY |
-| Collected — Extraordinary | Payments on BUDGET charges where quota.type=EXTRAORDINARY |
-| Collected — Reserve Fund | Payments on quota.type=RESERVE_FUND charges |
-| Penalty Income | Payments on PENALTY charges for this fiscal year |
-| Total Collected | Sum of all four collection rows |
-| Outstanding | Sum of pending/partial charges for this budget year |
-| Overdue | Sum of overdue charges for this budget year |
+| Row                       | Source                                                                                              |
+| ------------------------- | --------------------------------------------------------------------------------------------------- |
+| Invoiced (budget year)    | Sum of all Quota.totalAmount for this AnnualBudget (type=ORDINARY + EXTRAORDINARY; RF separate row) |
+| Collected — Ordinary      | Payments on BUDGET charges where quota.type=ORDINARY                                                |
+| Collected — Extraordinary | Payments on BUDGET charges where quota.type=EXTRAORDINARY                                           |
+| Collected — Reserve Fund  | Payments on quota.type=RESERVE_FUND charges                                                         |
+| Penalty Income            | Payments on PENALTY charges for this fiscal year                                                    |
+| Total Collected           | Sum of all four collection rows                                                                     |
+| Outstanding               | Sum of pending/partial charges for this budget year                                                 |
+| Overdue                   | Sum of overdue charges for this budget year                                                         |
 
 **Inline progress bars:** Each "Collected" row has a compact inline bar (same `Progress` component, `h-1.5`, `w-16`) rendered after the percentage. Color: `--status-success` always (income bars are always green — they represent progress toward full collection, not overage risk).
 
@@ -462,15 +502,16 @@ When a budget was created without any categories, show a single row spanning all
 
 **Data mapping:**
 
-| Row | Source |
-|---|---|
-| Opening Balance | `ReserveFund.balance` as of Jan 1 of fiscal year (or budget activation date) |
-| Contributions YTD | Sum of payments on `quota.type=RESERVE_FUND` charges for this budget year to date |
-| Disbursements YTD | Reserved for follow-up epic (always € 0,00 in V1) — show the row with a `(none)` note |
-| Closing Balance (projected) | Opening + Contributions − Disbursements |
-| Year-end target | `AnnualBudget.reserveFundPercentage` × `ordinaryAnnualAmount` |
+| Row                         | Source                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------- |
+| Opening Balance             | `ReserveFund.balance` as of Jan 1 of fiscal year (or budget activation date)          |
+| Contributions YTD           | Sum of payments on `quota.type=RESERVE_FUND` charges for this budget year to date     |
+| Disbursements YTD           | Reserved for follow-up epic (always € 0,00 in V1) — show the row with a `(none)` note |
+| Closing Balance (projected) | Opening + Contributions − Disbursements                                               |
+| Year-end target             | `AnnualBudget.reserveFundPercentage` × `ordinaryAnnualAmount`                         |
 
 **Target met/not met:**
+
 - Met: `text-status-success` + check icon
 - Not met: `text-status-warning` + warning icon + "Projected shortfall: € X,XX"
 
@@ -504,12 +545,12 @@ When a budget was created without any categories, show a single row spanning all
 
 **Execution status logic:**
 
-| Condition | Status label | Status color |
-|---|---|---|
-| Execution rate ≤ expected rate × 1.10 | "On track" | `--status-success` |
-| Execution rate between expected × 1.10 and × 1.25 | "Slightly over pace" | `--status-warning` |
-| Execution rate > expected rate × 1.25 | "Over pace — review categories" | `--status-danger` |
-| Execution rate < expected rate × 0.75 | "Under pace" | `--status-info` (blue, neutral) |
+| Condition                                         | Status label                    | Status color                    |
+| ------------------------------------------------- | ------------------------------- | ------------------------------- |
+| Execution rate ≤ expected rate × 1.10             | "On track"                      | `--status-success`              |
+| Execution rate between expected × 1.10 and × 1.25 | "Slightly over pace"            | `--status-warning`              |
+| Execution rate > expected rate × 1.25             | "Over pace — review categories" | `--status-danger`               |
+| Execution rate < expected rate × 0.75             | "Under pace"                    | `--status-info` (blue, neutral) |
 
 **Expected rate** = `(elapsed months / 12) × 100`. This is a simple pacing metric, not a seasonality-aware projection.
 
@@ -653,6 +694,7 @@ The PDF uses the same `@react-pdf/renderer` pattern as `components/pdf/receipt-t
 ```
 
 **PDF-specific styling:**
+
 - Font: embedded Inter (matching web app)
 - Section headings: all-caps, `--primary` navy color, 10pt, with a bottom border line
 - Amounts: right-aligned, tabular-nums, 9pt
@@ -691,38 +733,38 @@ Metric, Value
 
 ### Component mapping
 
-| UI element | Component |
-|---|---|
-| Wizard step indicator | Existing `StepIndicator` component (budget-wizard-client.tsx) — extend from 3 to 4 steps |
-| Running total banner | shadcn/ui `Alert` component, `variant="default"` with dynamic border/background classes |
-| Category table (wizard) | shadcn/ui `Table` with inline edit row |
-| Category progress table (detail) | shadcn/ui `Table` with group header rows |
-| Progress bars | shadcn/ui `Progress` component |
-| Budget category select (expense form) | shadcn/ui `Select` |
-| KPI-style cards | shadcn/ui `Card` + `CardHeader` + `CardContent` |
-| "Others" badge | shadcn/ui `Badge` variant `secondary` |
-| Copy from year popover | shadcn/ui `DropdownMenu` → confirmation inline or `AlertDialog` |
-| Execution status badge | shadcn/ui `Badge` with color variants |
+| UI element                            | Component                                                                                                                                                             |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wizard step indicator                 | Existing `StepIndicator` component (budget-wizard-client.tsx) — 4 steps in create mode (`budget`, `distribution`, `preview`, `review`), 3 in edit mode (no `preview`) |
+| Running total banner                  | shadcn/ui `Alert` component, `variant="default"` with dynamic border/background classes                                                                               |
+| Category table (wizard)               | shadcn/ui `Table` with inline edit row                                                                                                                                |
+| Category progress table (detail)      | shadcn/ui `Table` with group header rows                                                                                                                              |
+| Progress bars                         | shadcn/ui `Progress` component                                                                                                                                        |
+| Budget category select (expense form) | shadcn/ui `Select`                                                                                                                                                    |
+| KPI-style cards                       | shadcn/ui `Card` + `CardHeader` + `CardContent`                                                                                                                       |
+| "Others" badge                        | shadcn/ui `Badge` variant `secondary`                                                                                                                                 |
+| Copy from year popover                | shadcn/ui `DropdownMenu` → confirmation inline or `AlertDialog`                                                                                                       |
+| Execution status badge                | shadcn/ui `Badge` with color variants                                                                                                                                 |
 
 ### Color tokens
 
-| Use | Token |
-|---|---|
-| Progress bar 0–74% (on track) | `--status-success` (`#22C55E`) |
-| Progress bar 75–90% (warning) | `--status-warning` (`#F59E0B`) |
-| Progress bar >90% (danger) | `--status-danger` (`#EF4444`) |
-| Over-budget variance | `--status-danger` |
-| Under-budget variance (good) | `--status-success` |
-| "Others" row background | `bg-muted/30` |
-| "Others" row text | `text-muted-foreground italic` |
-| Group header row background | `bg-muted/50` |
-| Warning banner (running total) | `bg-status-warning/10 border-status-warning/30` |
-| Danger banner (over budget) | `bg-status-danger/10 border-status-danger/30` |
+| Use                              | Token                                           |
+| -------------------------------- | ----------------------------------------------- |
+| Progress bar 0–74% (on track)    | `--status-success` (`#22C55E`)                  |
+| Progress bar 75–90% (warning)    | `--status-warning` (`#F59E0B`)                  |
+| Progress bar >90% (danger)       | `--status-danger` (`#EF4444`)                   |
+| Over-budget variance             | `--status-danger`                               |
+| Under-budget variance (good)     | `--status-success`                              |
+| "Others" row background          | `bg-muted/30`                                   |
+| "Others" row text                | `text-muted-foreground italic`                  |
+| Group header row background      | `bg-muted/50`                                   |
+| Warning banner (running total)   | `bg-status-warning/10 border-status-warning/30` |
+| Danger banner (over budget)      | `bg-status-danger/10 border-status-danger/30`   |
 | Success banner (fully allocated) | `bg-status-success/10 border-status-success/30` |
 
 ### i18n key namespaces
 
-- `budgets.wizard.steps.*` — step labels (extend with `categories`)
+- `budgets.wizard.steps.*` — step labels: `budget`, `distribution`, `preview`, `review` (no separate `categories` step key — planned expenses render inline within the `budget` step)
 - `budgets.categories.*` — all category management strings
   - `budgets.categories.addCategory`
   - `budgets.categories.copyFrom`
@@ -749,6 +791,7 @@ Metric, Value
 ## Accessibility notes
 
 ### Wizard step 2 (category table)
+
 - Table has `<caption>` with i18n text describing the table purpose (screen-reader only, `sr-only` class)
 - Column headers use `<th scope="col">`
 - Inline edit rows announce state change: `aria-live="polite"` on the table container region, so screen readers announce when a row enters/exits edit mode
@@ -757,23 +800,27 @@ Metric, Value
 - Progress bars: `aria-valuenow`, `aria-valuemin="0"`, `aria-valuemax="100"`, `aria-label="[Category name] execution: X%"` on each `Progress` element
 
 ### Expense form budget category field
+
 - Label is associated via `htmlFor` / `id`
 - When field appears/disappears due to date change, the change is announced via `aria-live="polite"` on a wrapper
 - The amber notice when category is cleared uses `role="alert"`
 
 ### Execution monitoring (budget detail)
+
 - Group header rows: `role="rowgroup"` is handled by `<tbody>` natively; group header cells use `scope="row"` with `aria-label="Group: [name]"`
 - Progress bars: same `aria-valuenow` pattern as above
 - Status badges include text content, not color alone
 - Monetary values use `aria-label` with full formatted amount for screen readers where the visual formatting (`€ 1.200,00`) might be read inconsistently
 
 ### Reports page
+
 - "Budget Execution" option in Report Type select has a clear text label, no icon-only
 - When report type changes to Budget Execution, the Fiscal Year selector appears — announce the change via `aria-live="polite"` on the controls region
 - PDF export button: `aria-label="Export budget execution report as PDF"`
 - CSV export button: `aria-label="Export budget execution report as CSV"`
 
 ### Keyboard navigation
+
 - Inline edit rows: Tab moves through Name → Group → Amount → Confirm → Cancel
 - Confirm (✓) is reachable via Enter key when focus is within the inline edit row
 - Cancel (✗) is reachable via Escape key
