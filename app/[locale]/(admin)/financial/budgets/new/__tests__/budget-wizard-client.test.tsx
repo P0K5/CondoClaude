@@ -17,8 +17,15 @@
  * Run with: npm run test
  */
 
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from "@testing-library/react";
 import { BudgetWizardClient } from "../budget-wizard-client";
+import { getPreviousBudgetsWithCategoriesAction } from "../../category-actions";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -344,5 +351,106 @@ describe("BudgetWizardClient", () => {
     render(<BudgetWizardClient {...defaultProps} />);
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
     expect(mockPush).toHaveBeenCalledWith("/financial/budgets");
+  });
+
+  it("fetches previous budgets once after mount, not during render, and doesn't refetch on re-render", async () => {
+    const mockedAction = getPreviousBudgetsWithCategoriesAction as jest.Mock;
+
+    // `toHaveBeenCalledTimes(1)` after `render()` can't by itself prove the
+    // call happened post-mount: in this React 19 + RTL setup, `render()`'s
+    // `act()` wrapper flushes passive effects synchronously too, so a
+    // `useEffect`-based fetch and a `useState`-lazy-initializer call both
+    // already show up by the time `render()` returns — asserting call count
+    // alone doesn't fail against the pre-fix code (confirmed by temporarily
+    // restoring it locally; see the PR). What *does* distinguish them is
+    // DOM presence: a lazy initializer runs before React commits the tree,
+    // so none of the component's elements exist yet; an effect runs after
+    // commit, so they do. Capture that at the moment of the call.
+    let fiscalYearInputExistedWhenCalled: boolean | null = null;
+    mockedAction.mockImplementationOnce(() => {
+      fiscalYearInputExistedWhenCalled =
+        screen.queryByLabelText(/fiscalYear/i) !== null;
+      return Promise.resolve({ success: true, data: { budgets: [] } });
+    });
+
+    render(<BudgetWizardClient {...defaultProps} />);
+
+    expect(fiscalYearInputExistedWhenCalled).toBe(true);
+
+    // Once mounted (effects flushed), it must have fired exactly once —
+    // proving it ran as a post-render effect, not during render.
+    await waitFor(() => {
+      expect(mockedAction).toHaveBeenCalledTimes(1);
+    });
+    expect(mockedAction).toHaveBeenCalledWith(
+      "condo-1",
+      new Date().getFullYear() + 1,
+    );
+
+    // Re-rendering the step (e.g. editing an unrelated field) must not
+    // trigger a second fetch: condominiumId and fiscalYear (the effect's
+    // deps) haven't changed. Flush any pending microtask/macrotask first —
+    // a regression that re-fires the fetch would do so asynchronously, so
+    // asserting immediately after the event wouldn't reliably catch it.
+    fireEvent.change(screen.getByLabelText(/ordinaryAnnualAmount/i), {
+      target: { value: "5000" },
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(mockedAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("discards a stale previous-budgets response that resolves after a newer request was issued", async () => {
+    const mockedAction = getPreviousBudgetsWithCategoriesAction as jest.Mock;
+    mockedAction.mockReset();
+
+    let resolveStale!: (value: {
+      success: true;
+      data: { budgets: Array<{ id: string; fiscalYear: number }> };
+    }) => void;
+    const stalePromise = new Promise<{
+      success: true;
+      data: { budgets: Array<{ id: string; fiscalYear: number }> };
+    }>((resolve) => {
+      resolveStale = resolve;
+    });
+
+    mockedAction.mockImplementationOnce(() => stalePromise);
+    mockedAction.mockResolvedValueOnce({
+      success: true,
+      data: { budgets: [{ id: "budget-fresh", fiscalYear: 2028 }] },
+    });
+
+    render(<BudgetWizardClient {...defaultProps} />);
+
+    // Mount issues the first (slow) request.
+    await waitFor(() => expect(mockedAction).toHaveBeenCalledTimes(1));
+
+    // Changing fiscalYear re-runs the effect (it's a dep) before the first
+    // request resolves — cleanup marks that first request's `ignore` flag,
+    // and a second, fresher request is issued.
+    fireEvent.change(screen.getByLabelText(/fiscalYear/i), {
+      target: { value: "2028" },
+    });
+    await waitFor(() => expect(mockedAction).toHaveBeenCalledTimes(2));
+
+    await waitFor(() => {
+      expect(screen.getByText('copyFrom({"year":2028})')).toBeInTheDocument();
+    });
+
+    // Now resolve the stale first request — its (older) data must not
+    // overwrite the fresh one already applied.
+    await act(async () => {
+      resolveStale({
+        success: true,
+        data: { budgets: [{ id: "budget-stale", fiscalYear: 2026 }] },
+      });
+    });
+
+    expect(screen.getByText('copyFrom({"year":2028})')).toBeInTheDocument();
+    expect(
+      screen.queryByText('copyFrom({"year":2026})'),
+    ).not.toBeInTheDocument();
   });
 });
