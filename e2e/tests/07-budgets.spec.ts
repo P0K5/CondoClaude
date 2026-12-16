@@ -164,7 +164,12 @@ test.describe("Budget lifecycle — create draft → activate", () => {
   }) => {
     await goToBudgetReviewStep(page);
     await expect(page.getByText(TEST_FISCAL_YEAR)).toBeVisible();
-    await expect(page.getByText(/12.000/)).toBeVisible();
+    // Scoped to the summary's <dd> — the distribution table below also
+    // shows a "12 000,00 €" total, so a bare getByText would strict-mode
+    // violate on the two equal, separately-rendered totals.
+    await expect(
+      page.getByRole("definition").filter({ hasText: /12.000/ }),
+    ).toBeVisible();
   });
 
   test("step 4: save draft creates budget and redirects to detail", async ({
@@ -186,8 +191,10 @@ test.describe("Budget lifecycle — create draft → activate", () => {
       createdBudgetId = match[1];
     }
 
-    // Detail page should show DRAFT status
-    await expect(page.getByText("Rascunho")).toBeVisible();
+    // Detail page should show DRAFT status. Exact text: "Editar rascunho",
+    // "Eliminar rascunho" and the version-history link ("v1 Rascunho
+    // (atual)") all contain the substring too.
+    await expect(page.getByText("Rascunho", { exact: true })).toBeVisible();
   });
 
   test("draft detail page shows budget metadata", async ({ page }) => {
@@ -196,8 +203,12 @@ test.describe("Budget lifecycle — create draft → activate", () => {
       return;
     }
     await page.goto(`/pt/financial/budgets/${createdBudgetId}`);
-    await expect(page.getByText(TEST_FISCAL_YEAR)).toBeVisible();
-    await expect(page.getByText("Rascunho")).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: new RegExp(`Ano Fiscal ${TEST_FISCAL_YEAR}`),
+      }),
+    ).toBeVisible();
+    await expect(page.getByText("Rascunho", { exact: true })).toBeVisible();
   });
 
   test("draft can be activated via confirm dialog", async ({ page }) => {
@@ -218,8 +229,12 @@ test.describe("Budget lifecycle — create draft → activate", () => {
     // Confirm
     await page.getByRole("button", { name: "Aprovar e Ativar" }).last().click();
 
-    // Wait for activation — page should refresh showing ACTIVE status
-    await expect(page.getByText("Ativo")).toBeVisible({ timeout: 30_000 });
+    // Wait for activation — page should refresh showing ACTIVE status.
+    // Exact text: the version-history link ("v1 Ativo (atual)") also
+    // contains the substring once there's an activated version to list.
+    await expect(page.getByText("Ativo", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
   });
 
   test("activated budget shows ACTIVE status and has quotas", async ({
@@ -230,7 +245,7 @@ test.describe("Budget lifecycle — create draft → activate", () => {
       return;
     }
     await page.goto(`/pt/financial/budgets/${createdBudgetId}`);
-    await expect(page.getByText("Ativo")).toBeVisible();
+    await expect(page.getByText("Ativo", { exact: true })).toBeVisible();
     // Quotas section should exist
     await expect(page.getByText(/Quotas/)).toBeVisible();
   });
