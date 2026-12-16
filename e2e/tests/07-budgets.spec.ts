@@ -243,8 +243,9 @@ test.describe("Budget lifecycle — create draft → activate", () => {
     }
     await page.goto(`/pt/financial/budgets/${createdBudgetId}`);
     await expect(mainStatusBadge(page, "Ativo")).toBeVisible();
-    // Quotas section should exist
-    await expect(page.getByText(/Quotas/)).toBeVisible();
+    // Quotas section should exist. Scoped to the heading — "Quotas" is
+    // also the sidebar nav link's text and its sr-only duplicate.
+    await expect(page.getByRole("heading", { name: "Quotas" })).toBeVisible();
   });
 });
 
