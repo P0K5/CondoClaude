@@ -191,10 +191,9 @@ test.describe("Budget lifecycle — create draft → activate", () => {
       createdBudgetId = match[1];
     }
 
-    // Detail page should show DRAFT status. Exact text: "Editar rascunho",
-    // "Eliminar rascunho" and the version-history link ("v1 Rascunho
-    // (atual)") all contain the substring too.
-    await expect(page.getByText("Rascunho", { exact: true })).toBeVisible();
+    // Detail page should show DRAFT status, scoped via mainStatusBadge —
+    // see its comment for why a bare exact-text match is ambiguous here.
+    await expect(mainStatusBadge(page, "Rascunho")).toBeVisible();
   });
 
   test("draft detail page shows budget metadata", async ({ page }) => {
@@ -208,7 +207,7 @@ test.describe("Budget lifecycle — create draft → activate", () => {
         name: new RegExp(`Ano Fiscal ${TEST_FISCAL_YEAR}`),
       }),
     ).toBeVisible();
-    await expect(page.getByText("Rascunho", { exact: true })).toBeVisible();
+    await expect(mainStatusBadge(page, "Rascunho")).toBeVisible();
   });
 
   test("draft can be activated via confirm dialog", async ({ page }) => {
@@ -230,9 +229,7 @@ test.describe("Budget lifecycle — create draft → activate", () => {
     await page.getByRole("button", { name: "Aprovar e Ativar" }).last().click();
 
     // Wait for activation — page should refresh showing ACTIVE status.
-    // Exact text: the version-history link ("v1 Ativo (atual)") also
-    // contains the substring once there's an activated version to list.
-    await expect(page.getByText("Ativo", { exact: true })).toBeVisible({
+    await expect(mainStatusBadge(page, "Ativo")).toBeVisible({
       timeout: 30_000,
     });
   });
@@ -245,7 +242,7 @@ test.describe("Budget lifecycle — create draft → activate", () => {
       return;
     }
     await page.goto(`/pt/financial/budgets/${createdBudgetId}`);
-    await expect(page.getByText("Ativo", { exact: true })).toBeVisible();
+    await expect(mainStatusBadge(page, "Ativo")).toBeVisible();
     // Quotas section should exist
     await expect(page.getByText(/Quotas/)).toBeVisible();
   });
@@ -330,6 +327,19 @@ test.describe("Extraordinary Fee with 3 installments", () => {
 });
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+// The budget detail page always renders a "Version History" card, which
+// shows its own copy of the same status badge next to each version (e.g.
+// "v1 Rascunho (atual)") — so an exact-text match on the status alone is
+// ambiguous. The main status row renders first, directly below the page
+// header, so `.first()` picks it deterministically regardless of how many
+// versions exist.
+function mainStatusBadge(
+  page: import("@playwright/test").Page,
+  status: string,
+) {
+  return page.getByText(status, { exact: true }).first();
+}
 
 interface BudgetStep1Data {
   fiscalYear: string;
