@@ -356,12 +356,29 @@ describe("BudgetWizardClient", () => {
   it("fetches previous budgets once after mount, not during render, and doesn't refetch on re-render", async () => {
     const mockedAction = getPreviousBudgetsWithCategoriesAction as jest.Mock;
 
+    // `toHaveBeenCalledTimes(1)` after `render()` can't by itself prove the
+    // call happened post-mount: in this React 19 + RTL setup, `render()`'s
+    // `act()` wrapper flushes passive effects synchronously too, so a
+    // `useEffect`-based fetch and a `useState`-lazy-initializer call both
+    // already show up by the time `render()` returns — asserting call count
+    // alone doesn't fail against the pre-fix code (confirmed by temporarily
+    // restoring it locally; see the PR). What *does* distinguish them is
+    // DOM presence: a lazy initializer runs before React commits the tree,
+    // so none of the component's elements exist yet; an effect runs after
+    // commit, so they do. Capture that at the moment of the call.
+    let fiscalYearInputExistedWhenCalled: boolean | null = null;
+    mockedAction.mockImplementationOnce(() => {
+      fiscalYearInputExistedWhenCalled =
+        screen.queryByLabelText(/fiscalYear/i) !== null;
+      return Promise.resolve({ success: true, data: { budgets: [] } });
+    });
+
     render(<BudgetWizardClient {...defaultProps} />);
 
-    // A server action called from a `useState` lazy initializer runs during
-    // the synchronous render phase, before React commits the tree. Once
-    // mounted (effects flushed), it must have fired exactly once — proving
-    // it ran as a post-render effect, not during render.
+    expect(fiscalYearInputExistedWhenCalled).toBe(true);
+
+    // Once mounted (effects flushed), it must have fired exactly once —
+    // proving it ran as a post-render effect, not during render.
     await waitFor(() => {
       expect(mockedAction).toHaveBeenCalledTimes(1);
     });
