@@ -120,8 +120,12 @@ test.describe("Budget Revision Wizard", () => {
 
   test("revision step 1 shows required fields", async ({ page }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    test.skip(!reviseUrl, "No active budget available to revise");
-    await page.goto(reviseUrl!);
+    if (!reviseUrl) {
+      test.skip(true, "No active budget available to revise");
+      return;
+    }
+
+    await page.goto(reviseUrl);
 
     await expect(page.locator("#newOrdinaryAnnualAmount")).toBeVisible();
     await expect(page.locator("#effectiveFromMonth")).toBeVisible();
@@ -132,9 +136,12 @@ test.describe("Budget Revision Wizard", () => {
     page,
   }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    test.skip(!reviseUrl, "No active budget available to revise");
+    if (!reviseUrl) {
+      test.skip(true, "No active budget available to revise");
+      return;
+    }
 
-    await page.goto(reviseUrl!);
+    await page.goto(reviseUrl);
     await page.locator("#newOrdinaryAnnualAmount").fill("15000");
     // Leave reason blank
     await page.getByRole("button", { name: "Seguinte" }).click();
@@ -147,9 +154,12 @@ test.describe("Budget Revision Wizard", () => {
     page,
   }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    test.skip(!reviseUrl, "No active budget available to revise");
+    if (!reviseUrl) {
+      test.skip(true, "No active budget available to revise");
+      return;
+    }
 
-    await page.goto(reviseUrl!);
+    await page.goto(reviseUrl);
 
     // Fill with higher amount than original 12000
     await page.locator("#newOrdinaryAnnualAmount").fill("15600");
@@ -174,9 +184,12 @@ test.describe("Budget Revision Wizard", () => {
     page,
   }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    test.skip(!reviseUrl, "No active budget available to revise");
+    if (!reviseUrl) {
+      test.skip(true, "No active budget available to revise");
+      return;
+    }
 
-    await page.goto(reviseUrl!);
+    await page.goto(reviseUrl);
 
     // Fill with lower amount than original 12000 — creates credit entries
     await page.locator("#newOrdinaryAnnualAmount").fill("9600");
@@ -199,9 +212,12 @@ test.describe("Budget Revision Wizard", () => {
     page,
   }) => {
     const reviseUrl = await getActiveReviseUrl(page);
-    test.skip(!reviseUrl, "No active budget available to revise");
+    if (!reviseUrl) {
+      test.skip(true, "No active budget available to revise");
+      return;
+    }
 
-    await page.goto(reviseUrl!);
+    await page.goto(reviseUrl);
     await fillRevisionStep1(page, {
       newAmount: "14400",
       effectiveFromMonth: "6",
