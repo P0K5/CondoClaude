@@ -836,15 +836,15 @@ test.describe.serial("Payment Lifecycle — Register & Verify", () => {
     // 7. Submit
     await page.getByRole("button", { name: "Register Payment" }).click();
 
-    // 8. Success confirmation message appears. Scoped by its own text:
+    // 8. Success confirmation message appears, scoped to its own text:
     // getByRole("status") alone is ambiguous — each outstanding-charge
-    // checkbox label also carries role="status" (its "Pendente" badge).
+    // checkbox label also carries role="status" (its "Pendente" badge). This
+    // one assertion already verifies both the text and that it is announced
+    // via the live-region role, so a separate unscoped getByText check would
+    // be redundant (and weaker: it wouldn't catch the role being lost).
     await expect(
       page.getByRole("status").filter({ hasText: "Payment registered" }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/Payment registered/)).toBeVisible({
-      timeout: 15_000,
-    });
 
     // 9. Redirect to the payments list after a brief delay
     await expect(page).toHaveURL(/\/pt\/financial\/payments$/, {
@@ -857,9 +857,13 @@ test.describe.serial("Payment Lifecycle — Register & Verify", () => {
   }) => {
     await page.goto(PAYMENTS_URL);
 
-    // The newly registered payment for E2E-Garage-1 should appear
+    // The newly registered payment for E2E-Garage-1 should appear. E2E-Garage-1
+    // has two outstanding charges (ordinary + extraordinary, per the comment
+    // above), and registerPayment creates one Payment row per charge, so two
+    // rows legitimately match here — same reason steps 4 and 5 below use
+    // .first() on the row locator.
     await expect(
-      page.getByRole("cell", { name: "E2E-Garage-1" }),
+      page.getByRole("cell", { name: "E2E-Garage-1" }).first(),
     ).toBeVisible();
   });
 
