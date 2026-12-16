@@ -586,8 +586,11 @@ test.describe("Payment Form — Receipt Preview & Actions", () => {
     // E2E-201 has outstanding charges but no current owner
     await page.locator("#unit-select").selectOption({ label: "E2E-201" });
     await expect(page.getByText("Will be sent to:")).toBeVisible();
-    // Owner email cell shows '—' when owner is absent
-    await expect(page.getByText("—").first()).toBeVisible();
+    // Owner email <dd> shows '—' when owner is absent. Must be exact: other
+    // units render as "<identifier> — <ownerName>" in the (hidden) native
+    // <option> elements of #unit-select, and a non-exact match picks one of
+    // those up instead of the visible receipt-preview value.
+    await expect(page.getByText("—", { exact: true })).toBeVisible();
   });
 
   test("Register Payment button is disabled when no unit is selected", async ({
@@ -833,8 +836,12 @@ test.describe.serial("Payment Lifecycle — Register & Verify", () => {
     // 7. Submit
     await page.getByRole("button", { name: "Register Payment" }).click();
 
-    // 8. Success confirmation message appears
-    await expect(page.getByRole("status")).toBeVisible({ timeout: 15_000 });
+    // 8. Success confirmation message appears. Scoped by its own text:
+    // getByRole("status") alone is ambiguous — each outstanding-charge
+    // checkbox label also carries role="status" (its "Pendente" badge).
+    await expect(
+      page.getByRole("status").filter({ hasText: "Payment registered" }),
+    ).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Payment registered/)).toBeVisible({
       timeout: 15_000,
     });
