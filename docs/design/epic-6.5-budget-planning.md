@@ -799,7 +799,7 @@ Metric, Value
 
 ## Accessibility notes
 
-### Wizard step 2 (category table)
+### Wizard step 1 (category table)
 
 - Table has `<caption>` with i18n text describing the table purpose (screen-reader only, `sr-only` class)
 - Column headers use `<th scope="col">`
