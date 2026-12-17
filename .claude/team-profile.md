@@ -79,12 +79,13 @@ All must be green on the PR's **head SHA** before the PM approves:
 - `PR body (Closes # + How to test)`: every closing keyword's issue number
   must appear in the branch, title or a commit, and `## How to test` must be
   filled in.
-- `E2E (Playwright) — shard N/4` (`e2e.yml`): **advisory for now**. Known
-  failures are tracked in #298–#301; the PM checks that a PR adds no _new_
-  failing specs. It becomes required once those are fixed.
+- `E2E (Playwright) — shard N/4` (`e2e.yml`): **required** since #315. The
+  full suite (316 tests) is green, so any failing spec blocks approval: fix
+  it or file a bug, never skip or loosen it.
 
-Branch protection isn't available (private repo, free plan), so GitHub won't
-block a red merge. The PM enforces all of the above before approving.
+Branch protection is not configured yet (pending the owner's decision), so
+GitHub won't block a red merge. The PM enforces all of the above before
+approving.
 
 - **AI reviewer: `AI / DeepSeek review`**, prompt
   `.github/ai-review/reviewer-prompt.md` (CI-owned; agents don't edit it). It
@@ -100,8 +101,11 @@ block a red merge. The PM enforces all of the above before approving.
 
 ## Branch protection
 
-- Not available (private repo on a free plan). "No direct pushes to `main`" is
-  enforced only by the team rules — never push to `main`.
+- The repo is **public** since 2026-12-17 (Actions minutes are free). Branch
+  protection is available but not configured yet, so "No direct pushes to
+  `main`" is enforced only by the team rules: never push to `main`.
+- Public means issues, PRs and comments are visible to anyone. Never put
+  secrets, customer data or private notes in them.
 
 ## PR body — mandatory sections
 
