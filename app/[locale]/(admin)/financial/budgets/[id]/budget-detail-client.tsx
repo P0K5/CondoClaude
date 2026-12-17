@@ -367,7 +367,10 @@ export function BudgetDetailClient({
 
       <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
         {/* Status Badge + Header row */}
-        <div className="flex items-center gap-3">
+        <div
+          className="flex items-center gap-3"
+          data-testid="budget-status-main"
+        >
           <span className="text-lg font-semibold">
             {tDetail("header.version", { version: budget.version })}
           </span>

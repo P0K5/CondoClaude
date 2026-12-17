@@ -85,7 +85,10 @@ function StepIndicator({
   ];
 
   return (
-    <div className="flex items-center justify-center py-6">
+    <div
+      className="flex items-center justify-center py-6"
+      data-testid="step-indicator"
+    >
       {stepLabels.map((label, index) => {
         const stepNumber = index + 1;
         const isActive = index === currentStep;
