@@ -14,14 +14,26 @@ function getResend(): Resend {
   return _resend;
 }
 
-interface SendMagicLinkEmailParams { to: string; url: string; from: string; }
+interface SendMagicLinkEmailParams {
+  to: string;
+  url: string;
+  from: string;
+}
 
-export async function sendMagicLinkEmail({ to, url, from }: SendMagicLinkEmailParams): Promise<void> {
+export async function sendMagicLinkEmail({
+  to,
+  url,
+  from,
+}: SendMagicLinkEmailParams): Promise<void> {
   if (process.env.NODE_ENV === "development") {
     console.log("\n\n========== MAGIC LINK ==========");
     console.log(`To: ${to}`);
     console.log(`URL: ${url}`);
     console.log("================================\n\n");
+  }
+
+  if (process.env.E2E_TESTING === "true") {
+    return;
   }
 
   const { error } = await getResend().emails.send({
