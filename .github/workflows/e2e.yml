@@ -10,8 +10,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect docs-only changes
+    runs-on: ubuntu-latest
+    # Always runs (no job-level `if:`) — see the identical job in ci.yml for
+    # why: a job-level `if:` that evaluates false is reported as "skipped"
+    # and that status can cascade to jobs that `needs:` it, where what we
+    # actually want is for the `e2e` shards below to always run and report a
+    # real `success` (#322).
+    outputs:
+      docs_only: ${{ steps.check.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check whether every changed file is docs-only
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # No --diff-filter: a deletion (e.g. removing a code file) must
+          # still count as a non-docs change, not be dropped from the diff.
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          echo "Changed files:"
+          cat changed.txt
+          # "Docs-only" = every changed file is one of this repo's known doc
+          # locations (docs/**, README.md, CLAUDE.md, .claude/team-profile.md,
+          # .github/ai-review/reviewer-prompt.md) — see ci.yml's identical
+          # job for the full rationale on why this is an allowlist, not a
+          # denylist of code/config areas.
+          docs_only=true
+          if [ ! -s changed.txt ]; then
+            docs_only=false
+          else
+            while IFS= read -r f; do
+              case "$f" in
+                docs/* | README.md | CLAUDE.md | .claude/team-profile.md | .github/ai-review/reviewer-prompt.md) ;;
+                *)
+                  docs_only=false
+                  ;;
+              esac
+            done <changed.txt
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
   e2e:
     name: E2E (Playwright) — shard ${{ matrix.shard }}/4
+    needs: changes
     # Pinned, not ubuntu-latest: Playwright 1.59.1 doesn't support
     # ubuntu-latest's current target (ubuntu26.04-x64) yet — `playwright
     # install --with-deps` fails outright ("Playwright does not support
@@ -78,8 +125,10 @@ jobs:
           cache: npm
 
       - run: npm ci
+        if: needs.changes.outputs.docs_only != 'true'
 
       - name: Generate per-run auth secret
+        if: needs.changes.outputs.docs_only != 'true'
         run: |
           SECRET=$(openssl rand -base64 32)
           echo "::add-mask::$SECRET"
@@ -87,6 +136,7 @@ jobs:
           echo "AUTH_SECRET=$SECRET" >> "$GITHUB_ENV"
 
       - name: Cache Playwright browsers
+        if: needs.changes.outputs.docs_only != 'true'
         id: playwright-cache
         uses: actions/cache@v4
         with:
@@ -96,9 +146,11 @@ jobs:
             ${{ runner.os }}-playwright-
 
       - name: Install Playwright Chromium (+ OS deps)
+        if: needs.changes.outputs.docs_only != 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Run Playwright E2E suite (shard ${{ matrix.shard }}/4)
+        if: needs.changes.outputs.docs_only != 'true'
         # --reporter=list,html overrides playwright.config.ts's CI default
         # (`github` + `html`): `github` only emits PR annotations, no
         # per-test pass/fail lines, which is why the previous run's log was
@@ -115,3 +167,7 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+      - name: Docs-only change — skip E2E
+        if: needs.changes.outputs.docs_only == 'true'
+        run: echo "Docs-only PR (per the 'changes' job) — skipping Playwright shard ${{ matrix.shard }}/4."
