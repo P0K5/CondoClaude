@@ -719,6 +719,15 @@ async function runTests() {
 
       assert(!result.success, "first attempt should fail");
 
+      // The first attempt's outcome must be persisted immediately — not
+      // left at PENDING until the whole (possibly frozen/killed) background
+      // chain settles.
+      const afterFirstAttempt = prisma._emailLogs();
+      assert(
+        afterFirstAttempt[0]!.status === "FAILED",
+        `expected FAILED immediately after the first attempt, got ${afterFirstAttempt[0]!.status}`,
+      );
+
       await flushMicrotasks();
 
       const emailLogs = prisma._emailLogs();
@@ -931,6 +940,45 @@ async function runTests() {
 
     const result = await resendEmail(prisma, "log-no-payload");
     assert(!result.success, "should fail without stored payload/locale");
+  });
+
+  await test("resendEmail: returns the new EmailLog id, original row untouched", async () => {
+    // REMINDER has no implemented template yet (see renderTemplate's
+    // default case — that's #56's explicit scope, not a bug here), so
+    // resendEmail still fails — but it should still create a new log row
+    // for the attempt and return its id, leaving the original untouched.
+    const prisma = buildPrismaMock();
+    prisma._emailLogs().push({
+      id: "log-original-failed",
+      type: "REMINDER",
+      recipientEmail: "owner@example.com",
+      recipientId: null,
+      subject: "Reminder",
+      status: "FAILED",
+      sentAt: null,
+      error: "boom",
+      condominiumId: "condo-1",
+      createdAt: new Date(),
+      locale: "pt",
+      payload: { foo: "bar" },
+    });
+
+    const result = await resendEmail(prisma, "log-original-failed");
+
+    assert(!result.success, "REMINDER has no template yet, so this fails");
+    assert(
+      typeof result.emailLogId === "string" &&
+        result.emailLogId !== "log-original-failed",
+      "resendEmail should still return the id of the new EmailLog row it created for this attempt",
+    );
+
+    const logs = prisma._emailLogs();
+    assert(logs.length === 2, `expected 2 EmailLog rows, got ${logs.length}`);
+    const original = logs.find((l) => l.id === "log-original-failed")!;
+    assert(
+      original.status === "FAILED" && original.error === "boom",
+      "the original row should be left as-is, not mutated in place",
+    );
   });
 
   // ---------------------------------------------------------------------

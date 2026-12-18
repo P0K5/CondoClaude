@@ -7,7 +7,16 @@ import { Resend } from "resend";
 let _resend: Resend | undefined;
 function getResendClient(): Resend {
   if (!_resend) {
-    _resend = new Resend(process.env.RESEND_API_KEY || "re_dummy_build_time");
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey && process.env.NODE_ENV === "production") {
+      // Don't throw — a thrown error here would surface as an unhandled
+      // "FAILED" EmailLog with a generic auth error at send time anyway,
+      // just later and less visibly. Fail loud now instead.
+      console.error(
+        "[lib/resend] RESEND_API_KEY is not set in production — all emails will fail to send.",
+      );
+    }
+    _resend = new Resend(apiKey || "re_dummy_build_time");
   }
   return _resend;
 }

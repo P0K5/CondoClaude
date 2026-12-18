@@ -77,8 +77,10 @@ export interface RunRetryAttemptsOptions {
   /** Overridable for tests, so backoff logic can be verified without
    * waiting real wall-clock seconds. */
   sleepFn?: (ms: number) => Promise<void>;
-  /** Called after every attempt (1-indexed), before any delay. */
-  onAttempt?: (attempt: number, result: AttemptResult) => void;
+  /** Called after every attempt (1-indexed), before any delay. May return a
+   * promise (e.g. to persist the attempt's outcome) — awaited before the
+   * next delay/attempt, so writes happen in order. */
+  onAttempt?: (attempt: number, result: AttemptResult) => void | Promise<void>;
 }
 
 export interface RunRetryAttemptsResult extends AttemptResult {
@@ -102,7 +104,7 @@ export async function runRetryAttempts(
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const result = await attemptFn();
-    options.onAttempt?.(attempt, result);
+    await options.onAttempt?.(attempt, result);
 
     if (result.success) {
       return { success: true, attempts: attempt };
@@ -251,6 +253,37 @@ async function attemptSend(
  * Run the full retry chain (up to 4 attempts, exponential backoff) and
  * persist the final outcome to EmailLog once it settles. Never throws.
  */
+async function persistAttemptOutcome(
+  prisma: PrismaClient,
+  emailLogId: string,
+  result: AttemptResult,
+): Promise<void> {
+  await prisma.emailLog
+    .update({
+      where: { id: emailLogId },
+      data: result.success
+        ? { status: "SENT", sentAt: new Date(), error: null }
+        : { status: "FAILED", error: result.error ?? "Unknown error" },
+    })
+    .catch((err: unknown) => {
+      // Best-effort — the log row may have been removed/changed; the email
+      // send outcome above is unaffected either way. Still surface it:
+      // a persistently failing update here would otherwise be invisible.
+      console.error(
+        `[email.service] Failed to persist status for EmailLog ${emailLogId}:`,
+        err,
+      );
+    });
+}
+
+/**
+ * Run the full retry chain (up to 4 attempts, exponential backoff),
+ * persisting EACH attempt's outcome to EmailLog as it happens — not just
+ * the final one. If the background chain gets frozen/killed before a later
+ * retry runs (see sendEmail's docstring), the row is left at `FAILED` with
+ * a real error from the attempt that did complete, never stuck at
+ * `PENDING` with no explanation.
+ */
 async function runAndPersist(
   prisma: PrismaClient,
   emailLogId: string,
@@ -262,34 +295,18 @@ async function runAndPersist(
 ): Promise<void> {
   let firstAttemptSeen = false;
 
-  const final = await runRetryAttempts(
-    () => attemptSend(to, subject, react, attachments),
-    {
-      onAttempt: (attempt, result) => {
-        if (attempt === 1 && !firstAttemptSeen) {
-          firstAttemptSeen = true;
-          onFirstAttempt(result);
-        }
-      },
+  await runRetryAttempts(() => attemptSend(to, subject, react, attachments), {
+    onAttempt: async (attempt, result) => {
+      // Persist BEFORE resolving the first-attempt deferred below: sendEmail
+      // only awaits that deferred, so if it resolved first, the caller
+      // could observe EmailLog still at PENDING for an instant.
+      await persistAttemptOutcome(prisma, emailLogId, result);
+      if (attempt === 1 && !firstAttemptSeen) {
+        firstAttemptSeen = true;
+        onFirstAttempt(result);
+      }
     },
-  );
-
-  await prisma.emailLog
-    .update({
-      where: { id: emailLogId },
-      data: final.success
-        ? { status: "SENT", sentAt: new Date(), error: null }
-        : { status: "FAILED", error: final.error ?? "Unknown error" },
-    })
-    .catch((err: unknown) => {
-      // Best-effort — the log row may have been removed/changed; the email
-      // send outcome above is unaffected either way. Still surface it:
-      // a persistently failing update here would otherwise be invisible.
-      console.error(
-        `[email.service] Failed to persist final status for EmailLog ${emailLogId}:`,
-        err,
-      );
-    });
+  });
 }
 
 /**
@@ -308,8 +325,11 @@ async function runAndPersist(
 export async function sendEmail(
   prisma: PrismaClient,
   params: SendEmailParams,
+  options: { skipRateLimitCheck?: boolean } = {},
 ): Promise<SendEmailResult> {
-  await warnIfApproachingDailyLimit(prisma);
+  if (!options.skipRateLimitCheck) {
+    await warnIfApproachingDailyLimit(prisma);
+  }
 
   let rendered: RenderedTemplate;
   try {
@@ -390,9 +410,16 @@ export async function sendEmailBatch(
   items: SendEmailParams[],
   delayMs = 200,
 ): Promise<SendEmailResult[]> {
+  // Check once per batch, not once per item — a 200-recipient announcement
+  // would otherwise run 200 extra EmailLog.count queries for a number that
+  // barely changes between consecutive sends a few hundred ms apart.
+  await warnIfApproachingDailyLimit(prisma);
+
   const results: SendEmailResult[] = [];
   for (let i = 0; i < items.length; i++) {
-    results.push(await sendEmail(prisma, items[i]!));
+    results.push(
+      await sendEmail(prisma, items[i]!, { skipRateLimitCheck: true }),
+    );
     if (i < items.length - 1) {
       await sleep(delayMs);
     }
@@ -474,6 +501,10 @@ export async function getEmailLog(
 export interface ResendEmailResult {
   success: boolean;
   error?: string;
+  /** The id of the new EmailLog row created for the retry attempt, when one
+   * was created (i.e. once validation of the original log passed) — lets
+   * callers correlate the original FAILED row with its retry. */
+  emailLogId?: string;
 }
 
 /**
@@ -526,7 +557,11 @@ export async function resendEmail(
     recipientId: log.recipientId,
   });
 
-  return { success: result.success, error: result.error };
+  return {
+    success: result.success,
+    error: result.error,
+    emailLogId: result.emailLogId,
+  };
 }
 
 // ---------------------------------------------------------------------------
