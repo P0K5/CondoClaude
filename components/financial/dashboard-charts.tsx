@@ -443,10 +443,7 @@ export function TopDebtorsList({ debtors, locale }: TopDebtorsListProps) {
         </ol>
       )}
 
-      <Link
-        href="/units"
-        className="text-body-sm text-primary hover:underline"
-      >
+      <Link href="/units" className="text-body-sm text-primary hover:underline">
         {t("viewAll")} &rarr;
       </Link>
     </div>

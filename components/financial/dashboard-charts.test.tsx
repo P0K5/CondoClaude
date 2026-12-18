@@ -121,7 +121,9 @@ describe("TopDebtorsList", () => {
 
   it("links the 'view all' button to /units", () => {
     render(<TopDebtorsList debtors={[baseDebtor]} locale="en" />);
-    const viewAllLink = screen.getByRole("link", { name: /View all outstanding/ });
+    const viewAllLink = screen.getByRole("link", {
+      name: /View all outstanding/,
+    });
     expect(viewAllLink).toHaveAttribute("href", "/units");
   });
 });

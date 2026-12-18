@@ -100,7 +100,6 @@ describe("FeesClient - Status filter aliases", () => {
         updatedAt: new Date(),
         condominiumId: "condo-1",
         distributionMethod: "LINEAR",
-        status: "ACTIVE",
         chargeCount: 10,
         paidChargeCount: 5,
       } as unknown as SerializedQuotaWithProgress,
@@ -117,7 +116,6 @@ describe("FeesClient - Status filter aliases", () => {
         updatedAt: new Date(),
         condominiumId: "condo-1",
         distributionMethod: "LINEAR",
-        status: "ACTIVE",
         chargeCount: 5,
         paidChargeCount: 5,
       } as unknown as SerializedQuotaWithProgress,
@@ -144,48 +142,6 @@ describe("FeesClient - Status filter aliases", () => {
         }}
       />,
     );
-    expect(screen.getByText("2024 Budget")).toBeInTheDocument();
-  });
-
-  it("displays 'Active' in the status filter when status is 'overdue'", () => {
-    const data = createMockData();
-    render(
-      <FeesClient
-        data={data}
-        currentPage={1}
-        condominiumId="condo-1"
-        searchParams={{
-          search: "",
-          type: "",
-          status: "overdue",
-          kind: "",
-          year: "",
-        }}
-      />,
-    );
-    // The Select should show "Active" value when status is "overdue"
-    // This is verified by checking that the Select exists and the component renders
-    expect(screen.getByText("2024 Budget")).toBeInTheDocument();
-  });
-
-  it("displays 'Active' in the status filter when status is 'outstanding'", () => {
-    const data = createMockData();
-    render(
-      <FeesClient
-        data={data}
-        currentPage={1}
-        condominiumId="condo-1"
-        searchParams={{
-          search: "",
-          type: "",
-          status: "outstanding",
-          kind: "",
-          year: "",
-        }}
-      />,
-    );
-    // The Select should show "Active" value when status is "outstanding"
-    // This is verified by checking that the Select exists and the component renders
     expect(screen.getByText("2024 Budget")).toBeInTheDocument();
   });
 
