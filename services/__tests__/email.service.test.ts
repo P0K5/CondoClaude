@@ -581,6 +581,54 @@ async function runTests() {
     }
   });
 
+  await test("sendReceiptEmail: first attempt fails, a retry succeeds — AuditLog/receiptSentAt match the eventual EmailLog outcome", async () => {
+    // Regression test for the inconsistency the AI reviewer caught: if
+    // sendReceiptEmail only awaited the first attempt, a background retry
+    // succeeding later would leave EmailLog saying SENT while AuditLog said
+    // RECEIPT_EMAIL_FAILED and receiptSentAt stayed null. sendReceiptEmail
+    // passes { awaitRetries: true } to sendEmail specifically to prevent
+    // this — this test fails without that option.
+    const restoreResend = resendFailsThenSucceeds(1);
+    const restoreTimers = patchSetTimeoutToBeInstant();
+    try {
+      const prisma = buildPrismaMock();
+      const payment = makePayment({
+        id: "payment-1",
+        condominiumId: "condo-1",
+      });
+      prisma._payments().push(payment);
+
+      const result = await sendReceiptEmail(prisma, "payment-1", "pt");
+
+      assert(
+        result.success,
+        `expected eventual success once the retry lands, got error: ${result.error}`,
+      );
+
+      const updatedPayment = prisma._payments()[0]!;
+      assert(
+        updatedPayment.receiptSentAt !== null,
+        "receiptSentAt should be set once the retry succeeds",
+      );
+
+      const emailLogs = prisma._emailLogs();
+      assert(
+        emailLogs[0]!.status === "SENT",
+        `expected EmailLog SENT, got ${emailLogs[0]!.status}`,
+      );
+
+      const auditLogs = prisma._auditLogs();
+      assert(
+        auditLogs.some((l) => l.action === "RECEIPT_EMAILED") &&
+          !auditLogs.some((l) => l.action === "RECEIPT_EMAIL_FAILED"),
+        "AuditLog should record RECEIPT_EMAILED, matching EmailLog's eventual SENT status — not RECEIPT_EMAIL_FAILED",
+      );
+    } finally {
+      restoreTimers();
+      restoreResend();
+    }
+  });
+
   // ---------------------------------------------------------------------
   // runRetryAttempts — exponential backoff logic
   // ---------------------------------------------------------------------
@@ -918,6 +966,31 @@ async function runTests() {
     assert(
       result.error?.includes("resendReceiptEmail") ?? false,
       `expected a pointer to resendReceiptEmail, got: ${result.error}`,
+    );
+  });
+
+  await test("resendEmail: non-FAILED log — rejects (nothing to resend)", async () => {
+    const prisma = buildPrismaMock();
+    prisma._emailLogs().push({
+      id: "log-already-sent",
+      type: "REMINDER",
+      recipientEmail: "owner@example.com",
+      recipientId: null,
+      subject: "Reminder",
+      status: "SENT",
+      sentAt: new Date(),
+      error: null,
+      condominiumId: "condo-1",
+      createdAt: new Date(),
+      locale: "pt",
+      payload: { foo: "bar" },
+    });
+
+    const result = await resendEmail(prisma, "log-already-sent");
+    assert(!result.success, "should refuse to resend a SENT log");
+    assert(
+      result.error?.includes("not FAILED") ?? false,
+      `expected a reason mentioning the status, got: ${result.error}`,
     );
   });
 

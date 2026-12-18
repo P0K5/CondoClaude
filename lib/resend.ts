@@ -27,6 +27,13 @@ function getResendClient(): Resend {
 // client, not the proxy itself — otherwise a method relying on `this`
 // (e.g. `resend.emails.send`) would see the proxy as `this` and re-enter
 // this trap on every property access.
+//
+// No `set` trap is defined on purpose. `resend.emails.send = impl` in a
+// test does NOT write to this Proxy's own `{}` target — `resend.emails`
+// evaluates `get(target, "emails")` first, which returns the real client's
+// actual `emails` object (a plain, non-proxied object), and `.send = impl`
+// then assigns directly onto *that* object. The real client is a singleton
+// (`_resend` above), so the mutation sticks for every subsequent call.
 export const resend = new Proxy({} as Resend, {
   get(_target, prop) {
     const client = getResendClient();

@@ -141,7 +141,7 @@ function createDeferred<T>(): {
  * standalone test scripts, or any future non-request caller) — fall back to
  * a plain unawaited promise there, since there's nothing else to hook into.
  */
-function scheduleBackground(work: Promise<void>): void {
+function scheduleBackground(work: Promise<unknown>): void {
   try {
     after(work);
   } catch {
@@ -159,8 +159,13 @@ const DAILY_RATE_LIMIT_WARNING_THRESHOLD = 90;
 async function warnIfApproachingDailyLimit(
   prisma: PrismaClient,
 ): Promise<void> {
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  // Resend's quota resets at UTC midnight, not server-local midnight — use
+  // the UTC day boundary so the count doesn't drift by a few hours around
+  // local midnight.
+  const now = new Date();
+  const startOfDay = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
 
   // Resend's 100/day limit is per account, not per condominium, so this is
   // intentionally NOT scoped to a condominiumId. Only count emails that
@@ -292,40 +297,59 @@ async function runAndPersist(
   react: React.ReactElement,
   attachments: EmailAttachment[] | undefined,
   onFirstAttempt: (result: AttemptResult) => void,
-): Promise<void> {
+): Promise<AttemptResult> {
   let firstAttemptSeen = false;
 
-  await runRetryAttempts(() => attemptSend(to, subject, react, attachments), {
-    onAttempt: async (attempt, result) => {
-      // Persist BEFORE resolving the first-attempt deferred below: sendEmail
-      // only awaits that deferred, so if it resolved first, the caller
-      // could observe EmailLog still at PENDING for an instant.
-      await persistAttemptOutcome(prisma, emailLogId, result);
-      if (attempt === 1 && !firstAttemptSeen) {
-        firstAttemptSeen = true;
-        onFirstAttempt(result);
-      }
+  const final = await runRetryAttempts(
+    () => attemptSend(to, subject, react, attachments),
+    {
+      onAttempt: async (attempt, result) => {
+        // Persist BEFORE resolving the first-attempt deferred below:
+        // sendEmail only awaits that deferred, so if it resolved first, the
+        // caller could observe EmailLog still at PENDING for an instant.
+        await persistAttemptOutcome(prisma, emailLogId, result);
+        if (attempt === 1 && !firstAttemptSeen) {
+          firstAttemptSeen = true;
+          onFirstAttempt(result);
+        }
+      },
     },
-  });
+  );
+
+  return { success: final.success, error: final.error };
 }
 
 /**
  * Send an email using one of the generic templates, logging every attempt to
  * EmailLog (the single source of truth for delivery status).
  *
- * Non-blocking in the sense the acceptance criteria care about: this awaits
- * only the *first* send attempt (so callers that need an immediate
- * success/failure result — e.g. the receipt-email flow — keep working
- * exactly as before). If that attempt fails, the remaining retries
- * (exponential backoff: 1s, 4s, 16s) run in the background and are not
- * awaited, so a transient Resend outage never makes an API response hang
- * for up to ~21s. EmailLog is updated when the background retries finish,
- * independently of whatever this call already returned.
+ * Non-blocking in the sense the acceptance criteria care about: by default,
+ * this awaits only the *first* send attempt. If that attempt fails, the
+ * remaining retries (exponential backoff: 1s, 4s, 16s) run in the
+ * background via `after()` and are not awaited, so a transient Resend
+ * outage never makes an API response hang for up to ~21s. EmailLog is
+ * updated as each background retry settles, independently of whatever this
+ * call already returned — so a caller that got `{success: false}` has no
+ * way to find out a later retry succeeded; only `EmailLog` reflects that.
+ *
+ * Pass `{ awaitRetries: true }` to await the *entire* chain instead (see
+ * `sendReceiptEmail`, which needs its `AuditLog`/`receiptSentAt` outcome to
+ * always match what `EmailLog` ends up recording).
  */
 export async function sendEmail(
   prisma: PrismaClient,
   params: SendEmailParams,
-  options: { skipRateLimitCheck?: boolean } = {},
+  options: {
+    skipRateLimitCheck?: boolean;
+    /** Await the *entire* retry chain (all 4 attempts) instead of just the
+     * first, and reflect its final outcome in the returned result. Used by
+     * sendReceiptEmail: receiptSentAt/AuditLog must match what EmailLog
+     * ends up recording, which a backgrounded retry can't guarantee (a
+     * later background success would otherwise leave AuditLog/receiptSentAt
+     * saying "failed" while EmailLog says "SENT"). Trades the usual
+     * non-blocking contract for correctness on this high-risk path. */
+    awaitRetries?: boolean;
+  } = {},
 ): Promise<SendEmailResult> {
   if (!options.skipRateLimitCheck) {
     await warnIfApproachingDailyLimit(prisma);
@@ -369,6 +393,26 @@ export async function sendEmail(
       payload: params.data as unknown as Prisma.InputJsonValue,
     },
   });
+
+  if (options.awaitRetries) {
+    const final = await runAndPersist(
+      prisma,
+      emailLog.id,
+      params.to,
+      rendered.subject,
+      rendered.react,
+      params.attachments,
+      () => {
+        // No-op: nothing needs the first-attempt result separately here —
+        // the caller is awaiting the final one below.
+      },
+    );
+    return {
+      success: final.success,
+      emailLogId: emailLog.id,
+      error: final.error,
+    };
+  }
 
   const firstAttemptDeferred = createDeferred<AttemptResult>();
 
@@ -531,6 +575,13 @@ export async function resendEmail(
     };
   }
 
+  if (log.status !== "FAILED") {
+    return {
+      success: false,
+      error: `EmailLog is ${log.status}, not FAILED — nothing to resend.`,
+    };
+  }
+
   if (!log.payload || !log.locale) {
     return {
       success: false,
@@ -582,7 +633,11 @@ export interface SendReceiptEmailResult {
  * trail) already depends on these AuditLog actions.
  * Updates receiptSentAt on success.
  *
- * Non-blocking: if email fails, the payment remains saved with a log entry.
+ * Non-blocking with respect to the *payment*: if email fails, the payment
+ * remains saved with a log entry. Awaits the full sendEmail() retry chain
+ * (up to ~21s worst case) rather than just the first attempt, so the
+ * AuditLog entry and receiptSentAt this function sets always match what
+ * EmailLog ends up recording — see sendEmail()'s `awaitRetries` option.
  */
 export async function sendReceiptEmail(
   prisma: PrismaClient,
@@ -691,25 +746,29 @@ export async function sendReceiptEmail(
     });
 
     // 5. Send via the generic email service (Resend + EmailLog)
-    const emailResult = await sendEmail(prisma, {
-      to: ownerEmail,
-      template: "RECEIPT" as EmailType,
-      locale,
-      condominiumId: payment.condominiumId,
-      recipientId: payment.unit.currentOwner?.id ?? null,
-      data: {
-        condominiumName,
-        amount: payment.amount.toFixed(2),
-        paymentDate: formatDateShort(payment.paymentDate),
-        receiptNumber: payment.receiptNumber,
-      },
-      attachments: [
-        {
-          filename: `${payment.receiptNumber}.pdf`,
-          content: pdfBuffer,
+    const emailResult = await sendEmail(
+      prisma,
+      {
+        to: ownerEmail,
+        template: "RECEIPT" as EmailType,
+        locale,
+        condominiumId: payment.condominiumId,
+        recipientId: payment.unit.currentOwner?.id ?? null,
+        data: {
+          condominiumName,
+          amount: payment.amount.toFixed(2),
+          paymentDate: formatDateShort(payment.paymentDate),
+          receiptNumber: payment.receiptNumber,
         },
-      ],
-    });
+        attachments: [
+          {
+            filename: `${payment.receiptNumber}.pdf`,
+            content: pdfBuffer,
+          },
+        ],
+      },
+      { awaitRetries: true },
+    );
 
     if (!emailResult.success) {
       throw new Error(emailResult.error ?? "Failed to send receipt email");
