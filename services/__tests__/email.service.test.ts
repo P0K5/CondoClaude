@@ -16,6 +16,7 @@ import {
   resendEmail,
   runRetryAttempts,
   RETRY_DELAYS_MS,
+  TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER,
 } from "../email.service";
 import { resend } from "../../lib/resend";
 import { translate } from "../../lib/translate";
@@ -1050,6 +1051,8 @@ async function runTests() {
       },
     );
 
+    await flushMicrotasks();
+
     assert(
       settledCalls.length === 1,
       `expected onSettled to fire once for a render failure, got ${settledCalls.length}`,
@@ -1059,6 +1062,67 @@ async function runTests() {
       settled.status === "FAILED" && settled.attempts === 0,
       `expected {status: FAILED, attempts: 0}, got ${JSON.stringify(settled)}`,
     );
+  });
+
+  await test("sendEmail: render-failure branch does not block its own return on onSettled (blocker fix)", async () => {
+    // Regression test for the onSettled-contract blocker: the render-failure
+    // branch used to `await options.onSettled?.(...)` inline, which fully
+    // runs (and completes) onSettled's own promise BEFORE sendEmail()
+    // returns — guaranteed ordering, not "asynchronous relative to this
+    // function's own return" like every other path. Prove the fix by giving
+    // onSettled a promise that only resolves once *we* release it after
+    // observing sendEmail() has already returned: if sendEmail() still
+    // awaited onSettled directly, this would deadlock and the race below
+    // would resolve via the timeout branch, not the sendEmail branch.
+    const prisma = buildPrismaMock();
+    let releaseOnSettled!: () => void;
+    const onSettledGate = new Promise<void>((resolve) => {
+      releaseOnSettled = resolve;
+    });
+    let onSettledCalled = false;
+
+    const resultPromise = sendEmail(
+      prisma,
+      {
+        to: "owner@example.com",
+        template: "REMINDER",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data: {
+          condominiumName: "x",
+          amount: "x",
+          paymentDate: "x",
+          receiptNumber: "x",
+        },
+      },
+      {
+        onSettled: async () => {
+          onSettledCalled = true;
+          await onSettledGate;
+        },
+      },
+    );
+
+    const outcome = await Promise.race([
+      resultPromise.then((r) => ({ returned: true as const, r })),
+      flushMicrotasks(10).then(() => ({ returned: false as const })),
+    ]);
+
+    assert(
+      outcome.returned,
+      "sendEmail() must resolve on its own without waiting for onSettled to finish " +
+        "(it would deadlock forever here since onSettledGate is never released before the race)",
+    );
+    assert(
+      outcome.returned && !outcome.r.success,
+      "should still report the render failure",
+    );
+
+    // Release the gate so onSettled's own background promise chain doesn't
+    // leak a dangling unresolved promise past this test.
+    releaseOnSettled();
+    await flushMicrotasks();
+    assert(onSettledCalled, "onSettled should still have been invoked");
   });
 
   // ---------------------------------------------------------------------
@@ -1268,10 +1332,16 @@ async function runTests() {
   });
 
   await test("resendEmail: returns the new EmailLog id, original row untouched", async () => {
-    // REMINDER has no implemented template yet (see renderTemplate's
-    // default case — that's #56's explicit scope, not a bug here), so
-    // resendEmail still fails — but it should still create a new log row
-    // for the attempt and return its id, leaving the original untouched.
+    // This seeded row's failure reason ("boom") is an arbitrary, unrelated
+    // prior failure — NOT one tagged with TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER
+    // — so the new render-failure guard below doesn't apply to it. REMINDER
+    // still has no implemented template (see renderTemplate's default case
+    // — that's #56's explicit scope, not a bug here), so the resend attempt
+    // itself fails too, but resendEmail should still create a new log row
+    // for that attempt and return its id, leaving the original untouched.
+    // (The unbounded-duplicate-rows scenario this guards against is covered
+    // by the next test, where the *original* row already carries the
+    // marker.)
     const prisma = buildPrismaMock();
     prisma._emailLogs().push({
       id: "log-original-failed",
@@ -1303,6 +1373,61 @@ async function runTests() {
     assert(
       original.status === "FAILED" && original.error === "boom",
       "the original row should be left as-is, not mutated in place",
+    );
+  });
+
+  await test("resendEmail: rejects a template-not-implemented FAILED log instead of duplicating it (blocker fix)", async () => {
+    // Blocker fix: before, resendEmail had no way to tell "this FAILED log
+    // is from a template that isn't implemented yet" apart from any other
+    // FAILED log, so calling it on one would retry, fail identically, and
+    // create a brand new FAILED row — forever, with no cap. Seed the
+    // *original* row the same way sendEmail()'s render-failure branch
+    // actually produces one (tagged with the marker), via a real sendEmail()
+    // call rather than hand-rolling the row, so this test tracks the real
+    // production code path.
+    const prisma = buildPrismaMock();
+    const original = await sendEmail(prisma, {
+      to: "owner@example.com",
+      template: "REMINDER",
+      locale: "pt",
+      condominiumId: "condo-1",
+      data: {
+        condominiumName: "x",
+        amount: "x",
+        paymentDate: "x",
+        receiptNumber: "x",
+      },
+    });
+    assert(!original.success, "REMINDER has no template yet");
+
+    const originalLog = prisma
+      ._emailLogs()
+      .find((l) => l.id === original.emailLogId)!;
+    assert(
+      originalLog.error?.startsWith(TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER) ??
+        false,
+      `expected the render-failure branch to tag the error, got: ${originalLog.error}`,
+    );
+
+    const result = await resendEmail(prisma, original.emailLogId);
+
+    assert(
+      !result.success,
+      "resendEmail should reject a template-not-implemented FAILED log",
+    );
+    assert(
+      result.emailLogId === undefined,
+      "no new EmailLog row should have been created for the rejected attempt",
+    );
+    assert(
+      result.error?.includes("not implemented") ?? false,
+      `expected a clear reason in the error, got: ${result.error}`,
+    );
+
+    const logs = prisma._emailLogs();
+    assert(
+      logs.length === 1,
+      `expected the original FAILED row to be the only one — no duplicate created, got ${logs.length}`,
     );
   });
 

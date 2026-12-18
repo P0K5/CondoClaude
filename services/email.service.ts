@@ -203,6 +203,32 @@ interface RenderedTemplate {
   react: React.ReactElement;
 }
 
+/**
+ * Thrown by renderTemplate() when a template isn't implemented yet. Kept as
+ * a distinct error type — rather than a generic `Error` whose message
+ * `resendEmail()` would otherwise have to pattern-match later — so the
+ * render-failure branch below can tag the persisted EmailLog row with
+ * `TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER` reliably, and `resendEmail()` can
+ * recognize that marker without fragile substring-matching on free-form
+ * error text.
+ */
+class TemplateNotImplementedError extends Error {
+  constructor(template: EmailType) {
+    super(`Email template not implemented yet: ${template}`);
+    this.name = "TemplateNotImplementedError";
+  }
+}
+
+/**
+ * Prefix persisted on `EmailLog.error` whenever the failure was a
+ * `TemplateNotImplementedError` (see renderTemplate()'s default case) — the
+ * exception object itself doesn't survive past the request that created the
+ * log row, so `resendEmail()` needs something durable in the stored string
+ * to recognize "retrying this would just fail identically forever" later.
+ */
+export const TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER =
+  "[template-not-implemented]";
+
 function renderTemplate(
   template: EmailType,
   locale: Locale,
@@ -230,7 +256,7 @@ function renderTemplate(
     // already support them so those issues don't each need their own
     // Prisma migration.
     default:
-      throw new Error(`Email template not implemented yet: ${template}`);
+      throw new TemplateNotImplementedError(template);
   }
 }
 
@@ -363,6 +389,7 @@ export async function sendEmail(
     rendered = renderTemplate(params.template, params.locale, params.data);
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : "Unknown error";
+    const isTemplateNotImplemented = err instanceof TemplateNotImplementedError;
     const failedLog = await prisma.emailLog.create({
       data: {
         type: params.template,
@@ -370,7 +397,12 @@ export async function sendEmail(
         recipientId: params.recipientId ?? null,
         subject: `(template not implemented: ${params.template})`,
         status: "FAILED",
-        error: errorMessage,
+        // Tag the stored error so resendEmail() can later recognize "this
+        // will fail identically forever" without re-rendering the template
+        // — see TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER's docstring.
+        error: isTemplateNotImplemented
+          ? `${TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER} ${errorMessage}`
+          : errorMessage,
         condominiumId: params.condominiumId,
         locale: params.locale,
         // `as unknown as` is required here: EmailTemplateData is a plain
@@ -380,12 +412,32 @@ export async function sendEmail(
         payload: params.data as unknown as Prisma.InputJsonValue,
       },
     });
-    await options.onSettled?.({
-      status: "FAILED",
-      emailLogId: failedLog.id,
-      attempts: 0,
-      error: errorMessage,
-    });
+
+    // Defer onSettled the same way the success/retry path below does (a
+    // `.then()` on a backgrounded promise), never call it inline before
+    // returning — otherwise it's guaranteed to have already fired by the
+    // time `await sendEmail(...)` resolves, which breaks the "always
+    // asynchronous relative to this function's own return" contract
+    // documented on sendEmail() for every code path, not just this one.
+    scheduleBackground(
+      Promise.resolve()
+        .then(() =>
+          options.onSettled?.({
+            status: "FAILED",
+            emailLogId: failedLog.id,
+            attempts: 0,
+            error: errorMessage,
+          }),
+        )
+        .catch((err: unknown) => {
+          // onSettled is caller-supplied and could throw; a bug here must
+          // never produce an unhandled rejection in the background.
+          console.error(
+            `[email.service] Error finalizing EmailLog ${failedLog.id}:`,
+            err,
+          );
+        }),
+    );
     return { success: false, emailLogId: failedLog.id, error: errorMessage };
   }
 
@@ -586,6 +638,21 @@ export async function resendEmail(
     return {
       success: false,
       error: `EmailLog is ${log.status}, not FAILED — nothing to resend.`,
+    };
+  }
+
+  // The original failure was renderTemplate() throwing because this
+  // template isn't implemented yet (see sendEmail()'s render-failure
+  // branch) — retrying would re-render the same unimplemented template,
+  // fail identically, and (since resendEmail creates a new row per attempt
+  // rather than mutating this one) leave behind an unbounded chain of
+  // duplicate FAILED rows every time someone calls resendEmail on it. Every
+  // non-RECEIPT template is in this state today (#56's explicit scope), so
+  // reject up front with a clear reason instead of duplicating the row.
+  if (log.error?.startsWith(TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER)) {
+    return {
+      success: false,
+      error: `Cannot resend: the ${log.type} email template is not implemented yet, so retrying would fail identically. Resend once the template is built.`,
     };
   }
 
