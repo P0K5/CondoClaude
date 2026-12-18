@@ -1,0 +1,113 @@
+{
+  "run_date": "2026-12-18",
+  "mode": "project",
+  "projects": ["CondoClaude"],
+  "transcripts_analyzed": [
+    "1697c699-3db6-459c-b906-8f6527994b24.jsonl",
+    "541f587e-0225-494a-932d-a77989480e6d.jsonl",
+    "9034d947-b103-4b52-9d41-9e34223df465.jsonl",
+    "c9047fea-31d6-42c4-a9d2-25aa77d9c65e.jsonl",
+    "cd7a1639-264e-4bc6-a0cd-4dd20b291faf.jsonl",
+    "d5408d92-9109-4453-ac5d-e5b067cc71a8.jsonl",
+    "e3026177-e31f-47b4-b2cd-be5563ea746c.jsonl"
+  ],
+  "cost_guard": "DeepSeek triage pass ran (DEEPSEEK_API_KEY set); 11 raw findings, narrowed to 4 after manual verification against the source transcript.",
+  "baseline": {
+    "CondoClaude": {
+      "tokens_per_completed_issue": 667470,
+      "delta_vs_previous": null,
+      "note": "First recorded baseline for this project — no prior entry to diff against."
+    }
+  },
+  "proposals": [
+    {
+      "id": "P1",
+      "kind": "fix",
+      "category": "poor-query",
+      "placement": {
+        "current": "profile",
+        "proposed": "profile",
+        "reason": "A real, project-specific failure mode (removing a guard block in lib/auth/email.ts) that recurred within one session; the fix is a new 'Known pitfalls' bullet in team-profile.md, the same place the four existing pitfalls already live."
+      },
+      "target_files": ["CondoClaude:.claude/team-profile.md"],
+      "evidence": [
+        {
+          "project": "CondoClaude",
+          "transcript": "9034d947-b103-4b52-9d41-9e34223df465.jsonl",
+          "turns": [4289, 4296, 4298, 4302, 4305, 4308, 4312, 4321],
+          "quote": "sed -i '/Stub email sending during E2E tests/,+2d' lib/auth/email.ts"
+        }
+      ],
+      "diff_summary": "Added a 'Known pitfalls' bullet to team-profile.md: sed -i with a line range corrupted lib/auth/email.ts during #302 because each deletion shifted the line numbers the next command assumed (6 retries); use the Edit tool for multi-line removals instead. Applied directly in this PR.",
+      "expected_impact": "~6 fewer Bash round-trips (inspect/restore/retry) next time the same guard-removal pattern comes up — roughly 2000-4000 tokens saved per incident.",
+      "confidence": "high"
+    },
+    {
+      "id": "P2",
+      "kind": "promote",
+      "category": "redundant-context",
+      "placement": {
+        "current": "none (gap in global skill)",
+        "proposed": "global",
+        "reason": "dev-workflow step 7 tells developers to run the team profile's lint/test/typecheck commands before pushing, but never tells them to check the profile's 'Known pitfalls' section first. Because of that gap, the PM manually re-pasted the exact same already-documented Prettier pitfall to four different dev spawns in one session instead of the step catching it. The gap itself is generic (no CondoClaude-specific nouns) — any project using this team profile format has the same gap — so this is flagged as a promotion candidate rather than diffed directly, per project-mode rules.",
+        "project_mode_note": "Flagged only (JSON, no diff) — project mode may not edit the global surface (agents/agent-team source repo). Needs confirmation from a second project in cross-project mode before a diff is written to skills/dev-workflow/SKILL.md step 7."
+      },
+      "target_files": ["agent-team:skills/dev-workflow/SKILL.md (step 7, candidate — no diff written)"],
+      "evidence": [
+        {
+          "project": "CondoClaude",
+          "transcript": "9034d947-b103-4b52-9d41-9e34223df465.jsonl",
+          "turns": [198, 199, 200, 201],
+          "quote": "CI checks Prettier on whole changed files, and many files are already unformatted on main. #258 went red on exactly this. Before pushing, run: git diff --name-only origin/main | xargs npx prettier --check."
+        }
+      ],
+      "diff_summary": "Candidate wording for dev-workflow step 7: add 'Before testing, skim the team profile's Known pitfalls section for CI gotchas specific to this repo.' No diff applied in this project-mode run.",
+      "expected_impact": "Removes ~4 duplicate SendMessage calls (~60-100 tokens each) per multi-dev spawn round, plus the PM time spent re-explaining a pitfall the profile already documents — compounds across every PM session that spawns multiple devs.",
+      "confidence": "medium"
+    },
+    {
+      "id": "P3",
+      "kind": "user",
+      "category": "poor-query",
+      "placement": {
+        "current": "none",
+        "proposed": "user",
+        "reason": "MSYS path conversion mangling git show <ref>:<path> is a Windows/Git-Bash environment quirk on this machine, not a CondoClaude-specific fact — it would recur on any project. Applied directly to ~/.claude/CLAUDE.md (not a git repo, so no PR applies; this is a direct local edit the user can review/revert in this conversation)."
+      },
+      "target_files": ["user:~/.claude/CLAUDE.md"],
+      "evidence": [
+        {
+          "project": "CondoClaude",
+          "transcript": "9034d947-b103-4b52-9d41-9e34223df465.jsonl",
+          "turns": [2344, 2345, 2349],
+          "quote": "fatal: ambiguous argument 'origin\\mid\\291-ai-review-deepseek;.github\\workflows\\ai-review.yml': unknown revision or path not in the working tree."
+        }
+      ],
+      "diff_summary": "Added a 'Git Bash on this machine' section to ~/.claude/CLAUDE.md: prefix git commands using colon-separated revision:path syntax (e.g. git show ref:path) with MSYS_NO_PATHCONV=1. Applied directly (local file, not a repo).",
+      "expected_impact": "Avoids one failed command + retry (~200-400 tokens) every time a `git show ref:path` style command is needed on this machine; the same session already used the MSYS_NO_PATHCONV=1 workaround 38 times after discovering it once, suggesting this recurs often within a session and would otherwise be re-discovered fresh every new session.",
+      "confidence": "high"
+    },
+    {
+      "id": "P4",
+      "kind": "promote",
+      "category": "missed-skill",
+      "placement": {
+        "current": "none (gap in global skill)",
+        "proposed": "global",
+        "reason": "A SendMessage go-ahead to a subagent raced the subagent's own completion (the subagent finished and exited before the message was delivered), forcing the PM to resend the full instruction block to restart it. This is a generic multi-agent coordination hazard, not CondoClaude-specific. Single occurrence in this run, so recorded as a low-confidence candidate only — no diff."
+      },
+      "target_files": ["agent-team:skills/dev-workflow/SKILL.md or agents/* (candidate — no diff written)"],
+      "evidence": [
+        {
+          "project": "CondoClaude",
+          "transcript": "9034d947-b103-4b52-9d41-9e34223df465.jsonl",
+          "turns": [2309, 2321, 2323, 2324],
+          "quote": "That stop came before my go-ahead reached the developer; the message was still queued when it finished. Sending it again, which restarts it with its context intact."
+        }
+      ],
+      "diff_summary": "No diff. Candidate note: when a subagent's completion notification arrives shortly after sending it a follow-up, check whether the message landed before assuming it needs no resend.",
+      "expected_impact": "Unclear from a single incident — flagged for cross-project confirmation only, per 'flag intentional-looking low-frequency findings as low confidence.'",
+      "confidence": "low"
+    }
+  ]
+}

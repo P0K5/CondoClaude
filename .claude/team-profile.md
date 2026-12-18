@@ -168,3 +168,8 @@ approving.
   `@react-pdf/renderer` were once used without being declared.
 - Past PRs show the PM account (`P0K5`) as author — dev PRs must use the
   operational token chained with `gh pr create`.
+- `sed -i` with a line range for a multi-line deletion is unreliable here:
+  removing the E2E-test email guard in `lib/auth/email.ts` (#302) took six
+  retries because each deletion shifted the line numbers the next command
+  assumed. Use the Edit tool for multi-line removals — it matches on text,
+  not line numbers.
