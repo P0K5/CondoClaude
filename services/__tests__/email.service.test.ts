@@ -1015,6 +1015,31 @@ async function runTests() {
     assert(!result.success, "should fail without stored payload/locale");
   });
 
+  await test("resendEmail: malformed payload (array, not an object) — returns a distinct error", async () => {
+    const prisma = buildPrismaMock();
+    prisma._emailLogs().push({
+      id: "log-bad-payload",
+      type: "REMINDER",
+      recipientEmail: "owner@example.com",
+      recipientId: null,
+      subject: "Reminder",
+      status: "FAILED",
+      sentAt: null,
+      error: "boom",
+      condominiumId: "condo-1",
+      createdAt: new Date(),
+      locale: "pt",
+      payload: ["not", "an", "object"],
+    });
+
+    const result = await resendEmail(prisma, "log-bad-payload");
+    assert(!result.success, "should fail on a malformed payload");
+    assert(
+      result.error?.includes("not a valid template data object") ?? false,
+      `expected a distinct malformed-payload error, got: ${result.error}`,
+    );
+  });
+
   await test("resendEmail: returns the new EmailLog id, original row untouched", async () => {
     // REMINDER has no implemented template yet (see renderTemplate's
     // default case — that's #56's explicit scope, not a bug here), so

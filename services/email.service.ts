@@ -589,6 +589,19 @@ export async function resendEmail(
     };
   }
 
+  // Generic shape guard: `payload` must be a plain JSON object (not an
+  // array, string, number, boolean) for any template's data to make sense.
+  // This can't validate against a specific template's fields — none of the
+  // non-RECEIPT templates exist yet (#56's explicit scope) — but it turns
+  // a clearly-malformed/legacy payload into a distinct, honest error
+  // instead of silently feeding it into renderTemplate().
+  if (typeof log.payload !== "object" || Array.isArray(log.payload)) {
+    return {
+      success: false,
+      error: "EmailLog payload is not a valid template data object.",
+    };
+  }
+
   if (log.locale !== "pt" && log.locale !== "en") {
     return {
       success: false,
