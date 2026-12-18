@@ -14,11 +14,7 @@ import type {
   SerializedPaginatedQuotas,
   SerializedQuotaWithProgress,
 } from "@/services/quota.service";
-import {
-  QuotaType,
-  DistributionMethod,
-  QuotaStatus,
-} from "@prisma/client";
+import { QuotaType, DistributionMethod, QuotaStatus } from "@prisma/client";
 
 // Mock the navigation hook
 jest.mock("@/src/navigation", () => ({
