@@ -100,9 +100,12 @@ describe("FeesClient - Status filter aliases", () => {
         updatedAt: new Date(),
         condominiumId: "condo-1",
         distributionMethod: "LINEAR",
+        status: "ACTIVE",
+        budgetId: null,
+        parentQuotaId: null,
+        penaltyEnabled: false,
         chargeCount: 10,
-        paidChargeCount: 5,
-      } as unknown as SerializedQuotaWithProgress,
+      } as SerializedQuotaWithProgress,
       {
         id: "quota-2",
         description: "2024 Reserve Fund",
@@ -116,9 +119,12 @@ describe("FeesClient - Status filter aliases", () => {
         updatedAt: new Date(),
         condominiumId: "condo-1",
         distributionMethod: "LINEAR",
+        status: "ACTIVE",
+        budgetId: null,
+        parentQuotaId: null,
+        penaltyEnabled: false,
         chargeCount: 5,
-        paidChargeCount: 5,
-      } as unknown as SerializedQuotaWithProgress,
+      } as SerializedQuotaWithProgress,
     ],
     total: 2,
     page: 1,
@@ -209,5 +215,55 @@ describe("FeesClient - Status filter aliases", () => {
     expect(screen.getByText("2024 Budget")).toBeInTheDocument();
     // Should NOT show the completed quota (quota-2 with 100% collection)
     expect(screen.queryByText("2024 Reserve Fund")).not.toBeInTheDocument();
+  });
+
+  it("displays 'Active' in the Select when status query param is 'overdue' (aliased)", () => {
+    // Verifies acceptance criterion 3: the Select shows the aliased value correctly
+    const data = createMockData();
+    render(
+      <FeesClient
+        data={data}
+        currentPage={1}
+        condominiumId="condo-1"
+        searchParams={{
+          search: "",
+          type: "",
+          status: "overdue",
+          kind: "",
+          year: "",
+        }}
+      />,
+    );
+    // Find the status filter Select trigger by aria-label (Radix UI uses combobox role)
+    const statusSelect = screen.getByRole("combobox", {
+      name: /filter by status/i,
+    });
+    // Verify the Select displays "Active" (the mapped label for the "overdue" alias)
+    expect(statusSelect).toHaveTextContent("Active");
+  });
+
+  it("displays 'Active' in the Select when status query param is 'outstanding' (aliased)", () => {
+    // Verifies acceptance criterion 3: the Select shows the aliased value correctly
+    const data = createMockData();
+    render(
+      <FeesClient
+        data={data}
+        currentPage={1}
+        condominiumId="condo-1"
+        searchParams={{
+          search: "",
+          type: "",
+          status: "outstanding",
+          kind: "",
+          year: "",
+        }}
+      />,
+    );
+    // Find the status filter Select trigger by aria-label (Radix UI uses combobox role)
+    const statusSelect = screen.getByRole("combobox", {
+      name: /filter by status/i,
+    });
+    // Verify the Select displays "Active" (the mapped label for the "outstanding" alias)
+    expect(statusSelect).toHaveTextContent("Active");
   });
 });
