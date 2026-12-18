@@ -14,10 +14,14 @@ function getResendClient(): Resend {
 
 // Proxied so `resend.emails.send(...)` keeps working as a plain import
 // (and so tests can monkeypatch `resend.emails.send` directly), while the
-// real client is only constructed on first use.
+// real client is only constructed on first use. `receiver` is the real
+// client, not the proxy itself — otherwise a method relying on `this`
+// (e.g. `resend.emails.send`) would see the proxy as `this` and re-enter
+// this trap on every property access.
 export const resend = new Proxy({} as Resend, {
-  get(_target, prop, receiver) {
-    return Reflect.get(getResendClient(), prop, receiver);
+  get(_target, prop) {
+    const client = getResendClient();
+    return Reflect.get(client, prop, client);
   },
 });
 

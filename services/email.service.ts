@@ -1,5 +1,5 @@
 import React from "react";
-import { getTranslations } from "next-intl/server";
+import { after } from "next/server";
 import type {
   PrismaClient,
   AuditAction,
@@ -9,6 +9,7 @@ import type {
   Prisma,
 } from "@prisma/client";
 import { resend, EMAIL_FROM } from "@/lib/resend";
+import { translate } from "@/lib/translate";
 import { renderReceiptToBuffer } from "@/components/pdf/receipt-template";
 import { ReceiptEmail } from "@/components/emails/receipt-email";
 import { describeCharge } from "@/lib/charge-description";
@@ -127,6 +128,25 @@ function createDeferred<T>(): {
   return { promise, resolve };
 }
 
+/**
+ * Keep `work` running after this request's response is sent, using Next's
+ * `after()` (backed by `waitUntil` on Vercel) — without it, a serverless
+ * function is frozen/terminated as soon as the response goes out, and the
+ * background retry chain below would never actually get to run its
+ * setTimeout-delayed attempts.
+ *
+ * `after()` throws when called outside a request scope (e.g. these
+ * standalone test scripts, or any future non-request caller) — fall back to
+ * a plain unawaited promise there, since there's nothing else to hook into.
+ */
+function scheduleBackground(work: Promise<void>): void {
+  try {
+    after(work);
+  } catch {
+    void work;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Rate limiting awareness (Resend free tier: 100 emails/day)
 // ---------------------------------------------------------------------------
@@ -140,13 +160,18 @@ async function warnIfApproachingDailyLimit(
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
+  // Resend's 100/day limit is per account, not per condominium, so this is
+  // intentionally NOT scoped to a condominiumId. Only count emails that
+  // actually went out (SENT) — PENDING/FAILED rows never reached Resend
+  // (or didn't count against the quota), so including them would
+  // over-count and trigger the warning too early.
   const sentToday = await prisma.emailLog.count({
-    where: { createdAt: { gte: startOfDay } },
+    where: { createdAt: { gte: startOfDay }, status: "SENT" },
   });
 
   if (sentToday >= DAILY_RATE_LIMIT_WARNING_THRESHOLD) {
     console.warn(
-      `[email.service] Approaching Resend daily rate limit: ${sentToday}/${DAILY_RATE_LIMIT} emails sent today.`,
+      `[email.service] Approaching Resend daily rate limit: ${sentToday}/${DAILY_RATE_LIMIT} emails sent today (account-wide).`,
     );
   }
 }
@@ -256,9 +281,14 @@ async function runAndPersist(
         ? { status: "SENT", sentAt: new Date(), error: null }
         : { status: "FAILED", error: final.error ?? "Unknown error" },
     })
-    .catch(() => {
+    .catch((err: unknown) => {
       // Best-effort — the log row may have been removed/changed; the email
-      // send outcome above is unaffected either way.
+      // send outcome above is unaffected either way. Still surface it:
+      // a persistently failing update here would otherwise be invisible.
+      console.error(
+        `[email.service] Failed to persist final status for EmailLog ${emailLogId}:`,
+        err,
+      );
     });
 }
 
@@ -291,11 +321,15 @@ export async function sendEmail(
         type: params.template,
         recipientEmail: params.to,
         recipientId: params.recipientId ?? null,
-        subject: params.template,
+        subject: `(template not implemented: ${params.template})`,
         status: "FAILED",
         error: errorMessage,
         condominiumId: params.condominiumId,
         locale: params.locale,
+        // `as unknown as` is required here: EmailTemplateData is a plain
+        // interface (no index signature), and Prisma.InputJsonObject needs
+        // one for direct structural assignability — this isn't optional
+        // type-silencing, tsc rejects a single-step cast.
         payload: params.data as unknown as Prisma.InputJsonValue,
       },
     });
@@ -311,6 +345,7 @@ export async function sendEmail(
       status: "PENDING",
       condominiumId: params.condominiumId,
       locale: params.locale,
+      // See the comment on the same cast above (render-failure branch).
       payload: params.data as unknown as Prisma.InputJsonValue,
     },
   });
@@ -331,7 +366,7 @@ export async function sendEmail(
     // runAndPersist already swallows its own errors; this is a last resort
     // so a bug there can never produce an unhandled rejection.
   });
-  void chain;
+  scheduleBackground(chain);
 
   const firstAttempt = await firstAttemptDeferred.promise;
 
@@ -472,11 +507,21 @@ export async function resendEmail(
     };
   }
 
+  if (log.locale !== "pt" && log.locale !== "en") {
+    return {
+      success: false,
+      error: `EmailLog has an unsupported locale: ${log.locale}`,
+    };
+  }
+
   const result = await sendEmail(prisma, {
     to: log.recipientEmail,
     template: log.type,
+    // `as unknown as` is required here too: Prisma's JsonValue is a wide
+    // union (string | number | boolean | JsonObject | JsonArray | null)
+    // tsc won't narrow directly to the specific EmailTemplateData shape.
     data: log.payload as unknown as EmailTemplateData,
-    locale: log.locale as Locale,
+    locale: log.locale,
     condominiumId: log.condominiumId,
     recipientId: log.recipientId,
   });
@@ -580,7 +625,7 @@ export async function sendReceiptEmail(
     const condominiumAddress = payment.unit.condominium?.address || "";
     const condominiumNif = payment.unit.condominium?.nif || undefined;
 
-    const tCharge = await getTranslations({
+    const tCharge = await translate.getTranslations({
       locale,
       namespace: "payments.charge",
     });

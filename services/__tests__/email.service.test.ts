@@ -18,6 +18,7 @@ import {
   RETRY_DELAYS_MS,
 } from "../email.service";
 import { resend } from "../../lib/resend";
+import { translate } from "../../lib/translate";
 import type { PrismaClient } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
@@ -344,6 +345,15 @@ async function flushMicrotasks(times = 30): Promise<void> {
   }
 }
 
+// `translate.getTranslations` (lib/translate.ts) wraps next-intl/server's
+// getTranslations, which only works inside a React Server Components
+// bundler — this standalone tsx script isn't one. Stub it for this whole
+// test file so sendReceiptEmail's charge-description step doesn't throw on
+// an unrelated environment gap; a plain key echo is enough since no test
+// asserts on the translated text itself.
+translate.getTranslations = (async () => (key: string) =>
+  key) as typeof translate.getTranslations;
+
 // ---------------------------------------------------------------------------
 // Helper to create a mock payment
 // ---------------------------------------------------------------------------
@@ -416,31 +426,29 @@ async function runTests() {
 
       const result = await sendReceiptEmail(prisma, "payment-1", "pt");
 
-      // NOTE: sendReceiptEmail renders the charge description via
-      // getTranslations() (next-intl/server) before it ever calls
-      // sendEmail(). Outside a React Server Components bundler (i.e. this
-      // standalone tsx script — Next.js sets the `react-server` export
-      // condition, `npm run test:unit` doesn't), next-intl/server resolves
-      // to a stub that throws. That's a pre-existing environment gap
-      // (unrelated to this issue's EmailLog/retry work) that the original
-      // version of this test already worked around by not asserting
-      // `result.success` — see the dedicated `sendEmail: ...` tests below
-      // for coverage of the actual RECEIPT template + EmailLog + retry path.
-      assert(typeof result === "object", "should return result object");
-      if (result.success) {
-        const updatedPayment = prisma._payments()[0]!;
-        assert(
-          updatedPayment.receiptSentAt !== null,
-          "receiptSentAt should be set after a successful send",
-        );
-        const emailLogs = prisma._emailLogs();
-        assert(
-          emailLogs.length === 1 &&
-            emailLogs[0]!.type === "RECEIPT" &&
-            emailLogs[0]!.status === "SENT",
-          "expected a RECEIPT/SENT EmailLog entry",
-        );
-      }
+      assert(result.success, `expected success, got error: ${result.error}`);
+
+      const updatedPayment = prisma._payments()[0]!;
+      assert(
+        updatedPayment.receiptSentAt !== null,
+        "receiptSentAt should be set after a successful send",
+      );
+
+      const emailLogs = prisma._emailLogs();
+      assert(
+        emailLogs.length === 1,
+        `expected 1 EmailLog entry, got ${emailLogs.length}`,
+      );
+      assert(
+        emailLogs[0]!.type === "RECEIPT" && emailLogs[0]!.status === "SENT",
+        `expected RECEIPT/SENT EmailLog, got ${emailLogs[0]!.type}/${emailLogs[0]!.status}`,
+      );
+
+      const auditLogs = prisma._auditLogs();
+      assert(
+        auditLogs.some((l) => l.action === "RECEIPT_EMAILED"),
+        "expected a RECEIPT_EMAILED audit log entry",
+      );
     } finally {
       restore();
     }
@@ -532,18 +540,13 @@ async function runTests() {
 
       const result = await resendReceiptEmail(prisma, "payment-1", "pt");
 
-      // See the long comment on the "happy path" test above — resendReceiptEmail
-      // delegates to sendReceiptEmail, which hits the same pre-existing
-      // getTranslations()-outside-RSC environment gap in this standalone script.
-      assert(typeof result === "object", "should return result object");
-      if (result.success) {
-        const updatedPayment = prisma._payments()[0]!;
-        assert(
-          updatedPayment.receiptSentAt !== null &&
-            updatedPayment.receiptSentAt.getTime() !== originalSentAt.getTime(),
-          "receiptSentAt should be refreshed on resend",
-        );
-      }
+      assert(result.success, `expected success, got error: ${result.error}`);
+      const updatedPayment = prisma._payments()[0]!;
+      assert(
+        updatedPayment.receiptSentAt !== null &&
+          updatedPayment.receiptSentAt.getTime() !== originalSentAt.getTime(),
+        "receiptSentAt should be refreshed on resend",
+      );
     } finally {
       restore();
     }
@@ -561,13 +564,18 @@ async function runTests() {
       });
       prisma._payments().push(payment);
 
-      // Should accept both locales (see the "happy path" test's comment re:
-      // the pre-existing getTranslations()-outside-RSC environment gap).
+      // Should accept both locales
       const resultPt = await sendReceiptEmail(prisma, "payment-1", "pt");
       const resultEn = await sendReceiptEmail(prisma, "payment-1", "en");
 
-      assert(typeof resultPt === "object", "should accept pt locale");
-      assert(typeof resultEn === "object", "should accept en locale");
+      assert(
+        resultPt.success,
+        `should succeed with pt locale: ${resultPt.error}`,
+      );
+      assert(
+        resultEn.success,
+        `should succeed with en locale: ${resultEn.error}`,
+      );
     } finally {
       restore();
     }
@@ -684,6 +692,10 @@ async function runTests() {
     assert(
       emailLogs[0]!.status === "FAILED",
       `expected FAILED, got ${emailLogs[0]!.status}`,
+    );
+    assert(
+      emailLogs[0]!.subject === "(template not implemented: REMINDER)",
+      `expected a readable placeholder subject, got: ${emailLogs[0]!.subject}`,
     );
   });
 
@@ -919,6 +931,86 @@ async function runTests() {
 
     const result = await resendEmail(prisma, "log-no-payload");
     assert(!result.success, "should fail without stored payload/locale");
+  });
+
+  // ---------------------------------------------------------------------
+  // warnIfApproachingDailyLimit — only counts SENT, account-wide
+  // ---------------------------------------------------------------------
+
+  await test("sendEmail: daily-limit warning ignores FAILED logs", async () => {
+    const restore = resendAlwaysSucceeds();
+    const originalWarn = console.warn;
+    const warnings: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map(String).join(" "));
+    };
+    try {
+      const prisma = buildPrismaMock();
+      seedEmailLogs(prisma, 95, {
+        condominiumId: "condo-1",
+        status: "FAILED",
+        createdAt: new Date(),
+      });
+
+      await sendEmail(prisma, {
+        to: "owner@example.com",
+        template: "RECEIPT",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data: {
+          condominiumName: "Test Condo",
+          amount: "10.00",
+          paymentDate: "01/01/2026",
+          receiptNumber: "REC-3",
+        },
+      });
+
+      assert(
+        warnings.length === 0,
+        "95 FAILED logs should not trigger the daily-limit warning",
+      );
+    } finally {
+      console.warn = originalWarn;
+      restore();
+    }
+  });
+
+  await test("sendEmail: daily-limit warning fires once SENT logs cross the threshold", async () => {
+    const restore = resendAlwaysSucceeds();
+    const originalWarn = console.warn;
+    const warnings: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map(String).join(" "));
+    };
+    try {
+      const prisma = buildPrismaMock();
+      seedEmailLogs(prisma, 95, {
+        condominiumId: "condo-1",
+        status: "SENT",
+        createdAt: new Date(),
+      });
+
+      await sendEmail(prisma, {
+        to: "owner@example.com",
+        template: "RECEIPT",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data: {
+          condominiumName: "Test Condo",
+          amount: "10.00",
+          paymentDate: "01/01/2026",
+          receiptNumber: "REC-4",
+        },
+      });
+
+      assert(
+        warnings.length === 1,
+        `expected the daily-limit warning to fire, got ${warnings.length} warnings`,
+      );
+    } finally {
+      console.warn = originalWarn;
+      restore();
+    }
   });
 
   console.log(`\n${passed} passed, ${failed} failed\n`);
