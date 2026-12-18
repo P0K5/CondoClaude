@@ -14,6 +14,10 @@ function getResend(): Resend {
   return _resend;
 }
 
+function isE2ETesting(): boolean {
+  return process.env.E2E_TESTING === "true";
+}
+
 interface SendMagicLinkEmailParams {
   to: string;
   url: string;
@@ -33,7 +37,7 @@ export async function sendMagicLinkEmail({
   }
 
   // Stub email sending during E2E tests to avoid log noise from invalid Resend API key
-  if (process.env.E2E_TESTING === "true") {
+  if (isE2ETesting()) {
     return;
   }
 

@@ -2,25 +2,17 @@
  * Unit tests for lib/auth/email.ts
  *
  * Tests the sendMagicLinkEmail function with both E2E_TESTING=true and normal modes.
+ * Uses jest.resetModules() to ensure fresh module instances and prevent singleton cache leaks.
  * Run Jest on Windows with: npx jest --runInBand --testMatch [pattern]
  */
 
-import { Resend } from "resend";
-
-import { sendMagicLinkEmail } from "../email";
-
-// Mock the Resend module
 jest.mock("resend");
-
-const mockResend = Resend as jest.MockedClass<typeof Resend>;
 
 describe("lib/auth/email.ts", () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetModules();
     delete process.env.E2E_TESTING;
     delete process.env.RESEND_API_KEY;
-    // Reset Resend mock
-    mockResend.mockClear();
   });
 
   describe("sendMagicLinkEmail", () => {
@@ -31,6 +23,11 @@ describe("lib/auth/email.ts", () => {
     it("should return early without calling Resend when E2E_TESTING is 'true'", async () => {
       process.env.E2E_TESTING = "true";
       process.env.RESEND_API_KEY = "test-key";
+
+      // Fresh import with clean module state
+      const { sendMagicLinkEmail } = await import("../email");
+      const { Resend } = await import("resend");
+      const mockResend = Resend as jest.MockedClass<typeof Resend>;
 
       await sendMagicLinkEmail({
         to: "test@example.com",
@@ -50,15 +47,21 @@ describe("lib/auth/email.ts", () => {
       process.env.RESEND_API_KEY = "test-key";
       // E2E_TESTING is undefined/not set
 
+      // Fresh import with clean module state
+      const { sendMagicLinkEmail } = await import("../email");
+      const { Resend } = await import("resend");
+      const mockResend = Resend as jest.MockedClass<typeof Resend>;
+
       // Mock Resend instance with emails.send method
       const mockEmailsSend = jest.fn().mockResolvedValue({ error: null });
+      mockResend.mockReset();
       mockResend.mockImplementation(
         () =>
           ({
             emails: {
               send: mockEmailsSend,
             },
-          } as unknown as InstanceType<typeof Resend>),
+          }) as unknown as InstanceType<typeof Resend>,
       );
 
       await sendMagicLinkEmail({
@@ -72,6 +75,5 @@ describe("lib/auth/email.ts", () => {
       // And send should have been called
       expect(mockEmailsSend).toHaveBeenCalled();
     });
-
   });
 });
