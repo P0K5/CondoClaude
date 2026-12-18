@@ -14,6 +14,11 @@ import type {
   SerializedPaginatedQuotas,
   SerializedQuotaWithProgress,
 } from "@/services/quota.service";
+import {
+  QuotaType,
+  DistributionMethod,
+  QuotaStatus,
+} from "@prisma/client";
 
 // Mock the navigation hook
 jest.mock("@/src/navigation", () => ({
@@ -90,7 +95,7 @@ describe("FeesClient - Status filter aliases", () => {
       {
         id: "quota-1",
         description: "2024 Budget",
-        type: "ORDINARY",
+        type: QuotaType.ORDINARY,
         periodStart: new Date("2024-01-01"),
         periodEnd: new Date("2024-12-31"),
         dueDate: new Date("2024-02-01"),
@@ -99,17 +104,17 @@ describe("FeesClient - Status filter aliases", () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         condominiumId: "condo-1",
-        distributionMethod: "LINEAR",
-        status: "ACTIVE",
+        distributionMethod: DistributionMethod.BY_PERMILAGE,
+        status: QuotaStatus.ACTIVE,
         budgetId: null,
         parentQuotaId: null,
         penaltyEnabled: false,
         chargeCount: 10,
-      } as SerializedQuotaWithProgress,
+      },
       {
         id: "quota-2",
         description: "2024 Reserve Fund",
-        type: "RESERVE_FUND",
+        type: QuotaType.RESERVE_FUND,
         periodStart: new Date("2024-01-01"),
         periodEnd: new Date("2024-12-31"),
         dueDate: new Date("2024-02-01"),
@@ -118,13 +123,13 @@ describe("FeesClient - Status filter aliases", () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         condominiumId: "condo-1",
-        distributionMethod: "LINEAR",
-        status: "ACTIVE",
+        distributionMethod: DistributionMethod.BY_PERMILAGE,
+        status: QuotaStatus.ACTIVE,
         budgetId: null,
         parentQuotaId: null,
         penaltyEnabled: false,
         chargeCount: 5,
-      } as SerializedQuotaWithProgress,
+      },
     ],
     total: 2,
     page: 1,
