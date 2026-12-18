@@ -52,7 +52,9 @@
         "reason": "dev-workflow step 7 tells developers to run the team profile's lint/test/typecheck commands before pushing, but never tells them to check the profile's 'Known pitfalls' section first. Because of that gap, the PM manually re-pasted the exact same already-documented Prettier pitfall to four different dev spawns in one session instead of the step catching it. The gap itself is generic (no CondoClaude-specific nouns) — any project using this team profile format has the same gap — so this is flagged as a promotion candidate rather than diffed directly, per project-mode rules.",
         "project_mode_note": "Flagged only (JSON, no diff) — project mode may not edit the global surface (agents/agent-team source repo). Needs confirmation from a second project in cross-project mode before a diff is written to skills/dev-workflow/SKILL.md step 7."
       },
-      "target_files": ["agent-team:skills/dev-workflow/SKILL.md (step 7, candidate — no diff written)"],
+      "target_files": [
+        "agent-team:skills/dev-workflow/SKILL.md (step 7, candidate — no diff written)"
+      ],
       "evidence": [
         {
           "project": "CondoClaude",
@@ -96,7 +98,9 @@
         "proposed": "global",
         "reason": "A SendMessage go-ahead to a subagent raced the subagent's own completion (the subagent finished and exited before the message was delivered), forcing the PM to resend the full instruction block to restart it. This is a generic multi-agent coordination hazard, not CondoClaude-specific. Single occurrence in this run, so recorded as a low-confidence candidate only — no diff."
       },
-      "target_files": ["agent-team:skills/dev-workflow/SKILL.md or agents/* (candidate — no diff written)"],
+      "target_files": [
+        "agent-team:skills/dev-workflow/SKILL.md or agents/* (candidate — no diff written)"
+      ],
       "evidence": [
         {
           "project": "CondoClaude",
