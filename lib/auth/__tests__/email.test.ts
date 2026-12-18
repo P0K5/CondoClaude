@@ -3,7 +3,7 @@
  *
  * Tests the sendMagicLinkEmail function with both E2E_TESTING=true and normal modes.
  * Uses jest.resetModules() to ensure fresh module instances and prevent singleton cache leaks.
- * Run Jest on Windows with: npx jest --runInBand --testMatch [pattern]
+ * On Windows: npx jest --runInBand --testMatch "pattern"
  */
 
 jest.mock("resend");
@@ -29,14 +29,28 @@ describe("lib/auth/email.ts", () => {
       const { Resend } = await import("resend");
       const mockResend = Resend as jest.MockedClass<typeof Resend>;
 
+      // Mock Resend instance with emails.send method to prove it's never called
+      const mockEmailsSend = jest.fn().mockResolvedValue({ error: null });
+      mockResend.mockReset();
+      mockResend.mockImplementation(
+        () =>
+          ({
+            emails: {
+              send: mockEmailsSend,
+            },
+          }) as unknown as InstanceType<typeof Resend>,
+      );
+
       await sendMagicLinkEmail({
         to: "test@example.com",
         url: "http://localhost:3000/auth/callback",
         from: "noreply@test.com",
       });
 
-      // Resend should not have been instantiated
+      // Resend should not have been instantiated during E2E
       expect(mockResend).not.toHaveBeenCalled();
+      // And crucially, emails.send should not have been called
+      expect(mockEmailsSend).not.toHaveBeenCalled();
     });
 
     // ────────────────────────────────────────────────────────────────
