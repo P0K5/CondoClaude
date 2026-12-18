@@ -44,7 +44,20 @@ jobs:
           # .claude/team-profile.md and .github/ai-review/reviewer-prompt.md.
           # An empty diff shouldn't happen on a real PR; treat it as "not
           # docs-only" and run the real jobs rather than assume it's safe.
-          if [ -s changed.txt ] && ! grep -qvE '(^docs/|\.md$)' changed.txt; then
+          #
+          # That positive match alone can't tell "documentation" from "any
+          # file that merely ends in .md, wherever it lives" (e.g. a future
+          # MDX content file under app/), so it's paired with a negative
+          # check: any path matching a known app/infra prefix forces
+          # docs_only=false even if it also happens to end in .md. This is a
+          # denylist of the repo's stable top-level code/config areas rather
+          # than an allowlist of doc locations, because new doc files show
+          # up more often than whole new top-level directories — keeping it
+          # correct means adding a line only when the repo grows a genuinely
+          # new app/infra area, not every time a new doc file is added.
+          if [ -s changed.txt ] &&
+             ! grep -qvE '(^docs/|\.md$)' changed.txt &&
+             ! grep -qE '^(prisma/|\.github/workflows/|app/|components/|lib/|services/|e2e/|messages/|package(-lock)?\.json$|next\.config\.|tsconfig)' changed.txt; then
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
           else
             echo "docs_only=false" >> "$GITHUB_OUTPUT"

@@ -35,8 +35,12 @@ jobs:
           echo "Changed files:"
           cat changed.txt
           # "Docs-only" = every changed file is Markdown (*.md, anywhere) or
-          # under docs/ — see ci.yml's identical job for the full rationale.
-          if [ -s changed.txt ] && ! grep -qvE '(^docs/|\.md$)' changed.txt; then
+          # under docs/, AND none of them match a known app/infra prefix —
+          # see ci.yml's identical job for the full rationale on why the
+          # negative check exists and why it's a denylist, not an allowlist.
+          if [ -s changed.txt ] &&
+             ! grep -qvE '(^docs/|\.md$)' changed.txt &&
+             ! grep -qE '^(prisma/|\.github/workflows/|app/|components/|lib/|services/|e2e/|messages/|package(-lock)?\.json$|next\.config\.|tsconfig)' changed.txt; then
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
           else
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
