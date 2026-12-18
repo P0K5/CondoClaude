@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "@/src/navigation";
 import { useTranslations } from "next-intl";
 import type { DistributionMethod } from "@prisma/client";
@@ -296,8 +296,37 @@ function StepPlannedExpenses({
     fiscalYear: number;
   }> | null>(null);
   const [isFetchingPrevious, setIsFetchingPrevious] = useState(false);
+  const [previousBudgetsError, setPreviousBudgetsError] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isInitialMountRef = useRef(true);
+  const [debouncedFiscalYear, setDebouncedFiscalYear] = useState(fiscalYear);
+
+  // Debounce the fiscal year input (~300-500ms after last keystroke or on blur).
+  // Prevents fetching on every digit typed. Skip debouncing on initial mount.
+  useEffect(() => {
+    // On initial mount, don't debounce — just set the fiscal year directly so
+    // the fetch effect can run with the correct initial value.
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      return;
+    }
+
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+    }
+
+    debounceTimeoutRef.current = setTimeout(() => {
+      setDebouncedFiscalYear(fiscalYear);
+    }, 400); // Debounce at 400ms, within the 300-500ms requirement
+
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+    };
+  }, [fiscalYear]);
 
   // Load previous budgets after mount, not during render — calling a server
   // action from a `useState` lazy initializer runs it during the initial
@@ -310,15 +339,18 @@ function StepPlannedExpenses({
   useEffect(() => {
     let ignore = false;
     setIsFetchingPrevious(true);
+    setPreviousBudgetsError(false);
 
     (async () => {
       try {
         const result = await getPreviousBudgetsWithCategoriesAction(
           condominiumId,
-          fiscalYear,
+          debouncedFiscalYear,
         );
         if (!ignore && result.success) {
           setPreviousBudgets(result.data.budgets);
+        } else if (!ignore) {
+          setPreviousBudgetsError(true);
         }
       } catch (err) {
         // The "copy from previous budget" buttons are optional UX sugar, not
@@ -327,6 +359,7 @@ function StepPlannedExpenses({
         // noise this effect exists to avoid.
         if (!ignore) {
           console.error("Failed to load previous budgets for wizard", err);
+          setPreviousBudgetsError(true);
         }
       } finally {
         if (!ignore) setIsFetchingPrevious(false);
@@ -336,7 +369,7 @@ function StepPlannedExpenses({
     return () => {
       ignore = true;
     };
-  }, [condominiumId, fiscalYear]);
+  }, [condominiumId, debouncedFiscalYear]);
 
   const categoryTotal = categories.reduce(
     (sum, c) => sum + (parseFloat(c.plannedAmount) || 0),
@@ -434,6 +467,9 @@ function StepPlannedExpenses({
           <Button type="button" size="sm" onClick={startAdd}>
             {tCat("addCategory")}
           </Button>
+          {isFetchingPrevious && (
+            <div className="animate-spin rounded-full border-b-2 border-primary w-5 h-5" />
+          )}
           {!isFetchingPrevious &&
             previousBudgets &&
             previousBudgets.length > 0 &&
@@ -450,6 +486,12 @@ function StepPlannedExpenses({
               </Button>
             ))}
         </div>
+
+        {previousBudgetsError && (
+          <p className="text-xs text-muted-foreground">
+            {tCat("errors.previousBudgetsUnavailable")}
+          </p>
+        )}
 
         {copyError && <p className="text-sm text-status-danger">{copyError}</p>}
 

@@ -1414,7 +1414,8 @@
         "saveFailed": "Falha ao guardar categoria. Tente novamente.",
         "deleteFailed": "Falha ao eliminar categoria. Tente novamente.",
         "reorderFailed": "Falha ao reordenar categorias. Tente novamente.",
-        "copyFailed": "Falha ao copiar categorias. Tente novamente."
+        "copyFailed": "Falha ao copiar categorias. Tente novamente.",
+        "previousBudgetsUnavailable": "Não foi possível carregar sugestões de orçamentos anteriores."
       },
       "validation": {
         "nameRequired": "O nome da categoria é obrigatório",

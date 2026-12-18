@@ -453,4 +453,125 @@ describe("BudgetWizardClient", () => {
       screen.queryByText('copyFrom({"year":2026})'),
     ).not.toBeInTheDocument();
   });
+
+  it("debounces fiscal year input so fetching only happens once after rapid typing", async () => {
+    const mockedAction = getPreviousBudgetsWithCategoriesAction as jest.Mock;
+    mockedAction.mockResolvedValue({
+      success: true,
+      data: { budgets: [{ id: "budget-2026", fiscalYear: 2026 }] },
+    });
+
+    render(<BudgetWizardClient {...defaultProps} />);
+
+    // Initial fetch on mount for the prefilled fiscal year
+    await waitFor(() => {
+      expect(mockedAction).toHaveBeenCalledTimes(1);
+    });
+
+    const fiscalYearInput = screen.getByLabelText(/fiscalYear/i);
+
+    // Rapidly type distinct keystrokes: simulate typing "2028" character by character
+    // Each change is distinct, so each resets the debounce timer
+    fireEvent.change(fiscalYearInput, { target: { value: "2" } });
+    fireEvent.change(fiscalYearInput, { target: { value: "20" } });
+    fireEvent.change(fiscalYearInput, { target: { value: "202" } });
+    fireEvent.change(fiscalYearInput, { target: { value: "2028" } });
+
+    // Should still be just 1 call (initial mount) while debouncing
+    expect(mockedAction).toHaveBeenCalledTimes(1);
+
+    // Wait for debounce to settle (~400ms) — only then should the second fetch occur
+    await waitFor(
+      () => {
+        expect(mockedAction).toHaveBeenCalledTimes(2);
+      },
+      { timeout: 1000 },
+    );
+
+    // Verify the second call was with the final debounced fiscal year value
+    expect(mockedAction).toHaveBeenLastCalledWith("condo-1", 2028);
+  });
+
+  it("shows and hides loading spinner while fetching previous budgets", async () => {
+    const mockedAction = getPreviousBudgetsWithCategoriesAction as jest.Mock;
+
+    // Start with a pending promise to control when it resolves
+    let resolveFetch!: (value: {
+      success: true;
+      data: { budgets: Array<{ id: string; fiscalYear: number }> };
+    }) => void;
+    const fetchPromise = new Promise<{
+      success: true;
+      data: { budgets: Array<{ id: string; fiscalYear: number }> };
+    }>((resolve) => {
+      resolveFetch = resolve;
+    });
+
+    mockedAction.mockReturnValueOnce(fetchPromise);
+
+    render(<BudgetWizardClient {...defaultProps} />);
+
+    // While fetch is pending, spinner should be visible
+    const addButton = screen.getByRole("button", { name: /addCategory/i });
+    let spinnerDiv = addButton.parentElement?.querySelector(
+      ".animate-spin.rounded-full",
+    );
+    expect(spinnerDiv).toBeInTheDocument();
+
+    // Resolve the fetch
+    await act(async () => {
+      resolveFetch({
+        success: true,
+        data: { budgets: [{ id: "budget-2026", fiscalYear: 2026 }] },
+      });
+    });
+
+    // After fetch completes, previous budget buttons should be visible
+    await waitFor(() => {
+      expect(screen.getByText('copyFrom({"year":2026})')).toBeInTheDocument();
+    });
+
+    // Spinner should not be visible after fetch completes (isFetchingPrevious = false)
+    spinnerDiv = addButton.parentElement?.querySelector(
+      ".animate-spin.rounded-full",
+    );
+    expect(spinnerDiv).not.toBeInTheDocument();
+  });
+
+  it("shows error message when previous budgets fetch fails", async () => {
+    const mockedAction = getPreviousBudgetsWithCategoriesAction as jest.Mock;
+    mockedAction.mockRejectedValueOnce(new Error("Network error"));
+
+    render(<BudgetWizardClient {...defaultProps} />);
+
+    // Wait for the error message to appear
+    await waitFor(() => {
+      expect(
+        screen.getByText(/errors\.previousBudgetsUnavailable/i),
+      ).toBeInTheDocument();
+    });
+
+    // Verify error is shown with the correct styling
+    const errorMessage = screen.getByText(
+      /errors\.previousBudgetsUnavailable/i,
+    );
+    expect(errorMessage).toHaveClass("text-xs text-muted-foreground");
+  });
+
+  it("shows error message when previous budgets fetch returns failure result", async () => {
+    const mockedAction = getPreviousBudgetsWithCategoriesAction as jest.Mock;
+    mockedAction.mockResolvedValueOnce({
+      success: false,
+      error: "Database error",
+    });
+
+    render(<BudgetWizardClient {...defaultProps} />);
+
+    // Wait for the error message to appear
+    await waitFor(() => {
+      expect(
+        screen.getByText(/errors\.previousBudgetsUnavailable/i),
+      ).toBeInTheDocument();
+    });
+  });
 });
