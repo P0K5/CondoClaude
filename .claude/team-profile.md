@@ -86,9 +86,17 @@ All must be green on the PR's **head SHA** before the PM approves:
 **Path-gated jobs (since #322):** `Build`, `Smoke (next start)`, `Prisma
 schema drift` (`ci.yml`) and every `E2E (Playwright) — shard N/4` shard
 (`e2e.yml`) skip their real work — fast no-op success instead — when a PR's
-changed files are _entirely_ `**/*.md` and/or under `docs/**` (a `changes`
-job in each workflow computes this via `git diff` against the base branch,
-exposed as a `docs_only` output). `Unit tests`, `Typecheck`, `Lint + format`,
+changed files are _all_ one of this repo's known doc locations (`docs/**`,
+`README.md`, `CLAUDE.md`, `.claude/team-profile.md`,
+`.github/ai-review/reviewer-prompt.md`; a `changes` job in each workflow
+computes this via `git diff` against the base branch, exposed as a
+`docs_only` output). This is an allowlist of doc locations, not a denylist of
+code/config areas: a denylist would have to name every top-level app/infra
+path and root config file in the repo and silently reopens the gap for
+anything it misses, while an allowlist only has to name where docs live and
+defaults to "run the real jobs" for everything else — add a line here (and
+in both workflow files) only if a genuinely new doc location is introduced.
+`Unit tests`, `Typecheck`, `Lint + format`,
 `i18n parity`, `PR body check` and `gitleaks` always run in full regardless
 of path — they're cheap and a docs-only PR can still typo a message key or
 leak a secret. Deliberately **not** a trigger-level `paths-ignore`: that makes

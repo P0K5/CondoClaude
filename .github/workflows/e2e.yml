@@ -31,20 +31,30 @@ jobs:
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          # No --diff-filter: a deletion (e.g. removing a code file) must
+          # still count as a non-docs change, not be dropped from the diff.
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt
           echo "Changed files:"
           cat changed.txt
-          # "Docs-only" = every changed file is Markdown (*.md, anywhere) or
-          # under docs/, AND none of them match a known app/infra prefix —
-          # see ci.yml's identical job for the full rationale on why the
-          # negative check exists and why it's a denylist, not an allowlist.
-          if [ -s changed.txt ] &&
-             ! grep -qvE '(^docs/|\.md$)' changed.txt &&
-             ! grep -qE '^(prisma/|\.github/workflows/|app/|components/|lib/|services/|e2e/|messages/|package(-lock)?\.json$|next\.config\.|tsconfig)' changed.txt; then
-            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          # "Docs-only" = every changed file is one of this repo's known doc
+          # locations (docs/**, README.md, CLAUDE.md, .claude/team-profile.md,
+          # .github/ai-review/reviewer-prompt.md) — see ci.yml's identical
+          # job for the full rationale on why this is an allowlist, not a
+          # denylist of code/config areas.
+          docs_only=true
+          if [ ! -s changed.txt ]; then
+            docs_only=false
           else
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            while IFS= read -r f; do
+              case "$f" in
+                docs/* | README.md | CLAUDE.md | .claude/team-profile.md | .github/ai-review/reviewer-prompt.md) ;;
+                *)
+                  docs_only=false
+                  ;;
+              esac
+            done <changed.txt
           fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
   e2e:
     name: E2E (Playwright) — shard ${{ matrix.shard }}/4
