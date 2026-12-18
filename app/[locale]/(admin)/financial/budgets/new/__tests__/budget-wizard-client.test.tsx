@@ -470,9 +470,11 @@ describe("BudgetWizardClient", () => {
 
     const fiscalYearInput = screen.getByLabelText(/fiscalYear/i);
 
-    // Rapidly type a new fiscal year (simulate typing "2028")
-    fireEvent.change(fiscalYearInput, { target: { value: "2027" } });
-    fireEvent.change(fiscalYearInput, { target: { value: "2027" } });
+    // Rapidly type distinct keystrokes: simulate typing "2028" character by character
+    // Each change is distinct, so each resets the debounce timer
+    fireEvent.change(fiscalYearInput, { target: { value: "2" } });
+    fireEvent.change(fiscalYearInput, { target: { value: "20" } });
+    fireEvent.change(fiscalYearInput, { target: { value: "202" } });
     fireEvent.change(fiscalYearInput, { target: { value: "2028" } });
 
     // Should still be just 1 call (initial mount) while debouncing
@@ -487,10 +489,7 @@ describe("BudgetWizardClient", () => {
     );
 
     // Verify the second call was with the final debounced fiscal year value
-    expect(mockedAction).toHaveBeenLastCalledWith(
-      "condo-1",
-      2028,
-    );
+    expect(mockedAction).toHaveBeenLastCalledWith("condo-1", 2028);
   });
 
   it("shows and hides loading spinner while fetching previous budgets", async () => {
@@ -512,10 +511,12 @@ describe("BudgetWizardClient", () => {
 
     render(<BudgetWizardClient {...defaultProps} />);
 
-    // The spinner should be visible while fetching is in progress
-    // Since render() already flushes effects in tests, we need to get the button parent
-    // and check if spinner exists. Actually, let's just verify it shows up after a slight delay.
-    // But since this is React 19 with act(), it's fast. Let me just verify the final state.
+    // While fetch is pending, spinner should be visible
+    const addButton = screen.getByRole("button", { name: /addCategory/i });
+    let spinnerDiv = addButton.parentElement?.querySelector(
+      ".animate-spin.rounded-full",
+    );
+    expect(spinnerDiv).toBeInTheDocument();
 
     // Resolve the fetch
     await act(async () => {
@@ -531,8 +532,7 @@ describe("BudgetWizardClient", () => {
     });
 
     // Spinner should not be visible after fetch completes (isFetchingPrevious = false)
-    const addButton = screen.getByRole("button", { name: /addCategory/i });
-    const spinnerDiv = addButton.parentElement?.querySelector(
+    spinnerDiv = addButton.parentElement?.querySelector(
       ".animate-spin.rounded-full",
     );
     expect(spinnerDiv).not.toBeInTheDocument();
@@ -552,7 +552,9 @@ describe("BudgetWizardClient", () => {
     });
 
     // Verify error is shown with the correct styling
-    const errorMessage = screen.getByText(/errors\.previousBudgetsUnavailable/i);
+    const errorMessage = screen.getByText(
+      /errors\.previousBudgetsUnavailable/i,
+    );
     expect(errorMessage).toHaveClass("text-xs text-muted-foreground");
   });
 
