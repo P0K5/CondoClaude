@@ -186,9 +186,15 @@ export function FeesClient({
     }
 
     // Status filter
-    if (searchParams.status === "active") {
+    // Treat 'overdue' and 'outstanding' as aliases for 'active' (not fully collected)
+    const statusParam = searchParams.status;
+    if (
+      statusParam === "active" ||
+      statusParam === "overdue" ||
+      statusParam === "outstanding"
+    ) {
       result = result.filter((q) => getCollectionPercentage(q) < 100);
-    } else if (searchParams.status === "completed") {
+    } else if (statusParam === "completed") {
       result = result.filter((q) => getCollectionPercentage(q) === 100);
     }
 
@@ -273,7 +279,11 @@ export function FeesClient({
 
   const filterValues = {
     kind: searchParams.kind || "all",
-    status: searchParams.status || "all",
+    // Map 'overdue' and 'outstanding' to 'active' for display purposes
+    status:
+      searchParams.status === "overdue" || searchParams.status === "outstanding"
+        ? "active"
+        : searchParams.status || "all",
   };
 
   const isFiltered =

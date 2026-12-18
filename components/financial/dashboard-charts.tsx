@@ -410,38 +410,40 @@ export function TopDebtorsList({ debtors, locale }: TopDebtorsListProps) {
         <ol className="space-y-3" aria-label={t("title")}>
           {debtors.map((debtor, index) => (
             <li key={debtor.unitId} className="flex items-start gap-3">
-              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs font-bold flex items-center justify-center mt-0.5">
-                {index + 1}
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-body-sm font-medium text-foreground">
-                  {t("unit")} {debtor.unitName} — {debtor.ownerName}
-                </p>
-                <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                  <span className="text-body-sm tabular-nums text-muted-foreground">
-                    {formatEuroFull(debtor.totalOutstanding, locale)}
-                  </span>
-                  <span className="text-body-xs text-muted-foreground">
-                    ({tKpi("charges", { count: debtor.chargeCount })})
-                  </span>
-                  {debtor.allChargesArePenalty && (
-                    <StatusBadge
-                      status="PENALTY_ONLY"
-                      size="sm"
-                      data-testid="penalty-only-badge"
-                    />
-                  )}
+              <Link
+                href={`/units/${debtor.unitId}`}
+                className="flex items-start gap-3 flex-1 min-w-0"
+              >
+                <span className="flex-shrink-0 w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs font-bold flex items-center justify-center mt-0.5">
+                  {index + 1}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-body-sm font-medium text-foreground">
+                    {t("unit")} {debtor.unitName} — {debtor.ownerName}
+                  </p>
+                  <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                    <span className="text-body-sm tabular-nums text-muted-foreground">
+                      {formatEuroFull(debtor.totalOutstanding, locale)}
+                    </span>
+                    <span className="text-body-xs text-muted-foreground">
+                      ({tKpi("charges", { count: debtor.chargeCount })})
+                    </span>
+                    {debtor.allChargesArePenalty && (
+                      <StatusBadge
+                        status="PENALTY_ONLY"
+                        size="sm"
+                        data-testid="penalty-only-badge"
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
+              </Link>
             </li>
           ))}
         </ol>
       )}
 
-      <Link
-        href="/financial/fees?status=outstanding"
-        className="text-body-sm text-primary hover:underline"
-      >
+      <Link href="/units" className="text-body-sm text-primary hover:underline">
         {t("viewAll")} &rarr;
       </Link>
     </div>

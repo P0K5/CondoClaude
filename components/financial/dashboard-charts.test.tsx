@@ -111,6 +111,21 @@ describe("TopDebtorsList", () => {
     );
     expect(screen.queryByTestId("penalty-only-badge")).not.toBeInTheDocument();
   });
+
+  it("links each debtor row to /units/{unitId}", () => {
+    render(<TopDebtorsList debtors={[baseDebtor]} locale="en" />);
+    // The debtor row should contain a link to the unit detail page
+    const link = screen.getByRole("link", { name: /Unit 3A — Maria Silva/ });
+    expect(link).toHaveAttribute("href", "/units/unit-1");
+  });
+
+  it("links the 'view all' button to /units", () => {
+    render(<TopDebtorsList debtors={[baseDebtor]} locale="en" />);
+    const viewAllLink = screen.getByRole("link", {
+      name: /View all outstanding/,
+    });
+    expect(viewAllLink).toHaveAttribute("href", "/units");
+  });
 });
 
 describe("ExpensesByCategoryChart", () => {
