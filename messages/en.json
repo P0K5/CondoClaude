@@ -1414,7 +1414,8 @@
         "saveFailed": "Failed to save category. Please try again.",
         "deleteFailed": "Failed to delete category. Please try again.",
         "reorderFailed": "Failed to reorder categories. Please try again.",
-        "copyFailed": "Failed to copy categories. Please try again."
+        "copyFailed": "Failed to copy categories. Please try again.",
+        "previousBudgetsUnavailable": "Couldn't load suggestions from previous budgets."
       },
       "validation": {
         "nameRequired": "Category name is required",
