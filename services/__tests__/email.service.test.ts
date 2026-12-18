@@ -581,13 +581,10 @@ async function runTests() {
     }
   });
 
-  await test("sendReceiptEmail: first attempt fails, a retry succeeds — AuditLog/receiptSentAt match the eventual EmailLog outcome", async () => {
-    // Regression test for the inconsistency the AI reviewer caught: if
-    // sendReceiptEmail only awaited the first attempt, a background retry
-    // succeeding later would leave EmailLog saying SENT while AuditLog said
-    // RECEIPT_EMAIL_FAILED and receiptSentAt stayed null. sendReceiptEmail
-    // passes { awaitRetries: true } to sendEmail specifically to prevent
-    // this — this test fails without that option.
+  await test("sendReceiptEmail: non-blocking — returns on the first attempt's outcome, not the full retry chain", async () => {
+    // sendReceiptEmail must return as fast as a single Resend call, even on
+    // failure — the payment Server Action's latency must not depend on the
+    // 1s/4s/16s retry backoff (that's the whole point of "non-blocking").
     const restoreResend = resendFailsThenSucceeds(1);
     const restoreTimers = patchSetTimeoutToBeInstant();
     try {
@@ -600,15 +597,59 @@ async function runTests() {
 
       const result = await sendReceiptEmail(prisma, "payment-1", "pt");
 
+      // The first attempt fails in this scenario — sendReceiptEmail must
+      // reflect that immediately, not wait for the retry that eventually
+      // succeeds.
       assert(
-        result.success,
-        `expected eventual success once the retry lands, got error: ${result.error}`,
+        !result.success,
+        "should reflect the first attempt's failure immediately, not the eventual retry success",
       );
 
       const updatedPayment = prisma._payments()[0]!;
       assert(
+        updatedPayment.receiptSentAt === null,
+        "receiptSentAt should not be set yet — the retry hasn't run at this point",
+      );
+
+      const auditLogsSoFar = prisma._auditLogs();
+      assert(
+        auditLogsSoFar.length === 1 &&
+          auditLogsSoFar[0]!.action === "RECEIPT_EMAIL_FAILED",
+        `expected a single RECEIPT_EMAIL_FAILED audit entry immediately, got ${JSON.stringify(auditLogsSoFar.map((l) => l.action))}`,
+      );
+    } finally {
+      restoreTimers();
+      restoreResend();
+    }
+  });
+
+  await test("sendReceiptEmail: a background retry that later succeeds catches the audit trail up", async () => {
+    // Regression test for the inconsistency the AI reviewer caught: a
+    // background retry succeeding after the first attempt failed must not
+    // leave AuditLog/receiptSentAt permanently disagreeing with EmailLog.
+    // sendEmail()'s onSettled hook is how sendReceiptEmail catches this up
+    // without blocking the original call on the retry chain.
+    const restoreResend = resendFailsThenSucceeds(1);
+    const restoreTimers = patchSetTimeoutToBeInstant();
+    try {
+      const prisma = buildPrismaMock();
+      const payment = makePayment({
+        id: "payment-1",
+        condominiumId: "condo-1",
+      });
+      prisma._payments().push(payment);
+
+      const result = await sendReceiptEmail(prisma, "payment-1", "pt");
+      assert(!result.success, "first attempt should fail in this scenario");
+
+      // Let the backgrounded retry (now instant, thanks to
+      // patchSetTimeoutToBeInstant) settle and onSettled's catch-up run.
+      await flushMicrotasks();
+
+      const updatedPayment = prisma._payments()[0]!;
+      assert(
         updatedPayment.receiptSentAt !== null,
-        "receiptSentAt should be set once the retry succeeds",
+        "receiptSentAt should be set once the background retry succeeds",
       );
 
       const emailLogs = prisma._emailLogs();
@@ -619,9 +660,46 @@ async function runTests() {
 
       const auditLogs = prisma._auditLogs();
       assert(
-        auditLogs.some((l) => l.action === "RECEIPT_EMAILED") &&
-          !auditLogs.some((l) => l.action === "RECEIPT_EMAIL_FAILED"),
-        "AuditLog should record RECEIPT_EMAILED, matching EmailLog's eventual SENT status — not RECEIPT_EMAIL_FAILED",
+        auditLogs.length === 2,
+        `expected the original RECEIPT_EMAIL_FAILED plus a follow-up RECEIPT_EMAILED, got ${auditLogs.length} entries`,
+      );
+      assert(
+        auditLogs[0]!.action === "RECEIPT_EMAIL_FAILED" &&
+          auditLogs[1]!.action === "RECEIPT_EMAILED",
+        `expected [RECEIPT_EMAIL_FAILED, RECEIPT_EMAILED], got ${JSON.stringify(auditLogs.map((l) => l.action))}`,
+      );
+    } finally {
+      restoreTimers();
+      restoreResend();
+    }
+  });
+
+  await test("sendReceiptEmail: a background retry that still fails does NOT write a redundant audit entry", async () => {
+    const restoreResend = resendAlwaysFails("still down");
+    const restoreTimers = patchSetTimeoutToBeInstant();
+    try {
+      const prisma = buildPrismaMock();
+      const payment = makePayment({
+        id: "payment-1",
+        condominiumId: "condo-1",
+      });
+      prisma._payments().push(payment);
+
+      const result = await sendReceiptEmail(prisma, "payment-1", "pt");
+      assert(!result.success, "first attempt should fail");
+
+      await flushMicrotasks();
+
+      const updatedPayment = prisma._payments()[0]!;
+      assert(
+        updatedPayment.receiptSentAt === null,
+        "receiptSentAt should stay null — no retry ever succeeded",
+      );
+
+      const auditLogs = prisma._auditLogs();
+      assert(
+        auditLogs.length === 1,
+        `expected only the original RECEIPT_EMAIL_FAILED entry (no flip happened), got ${auditLogs.length}`,
       );
     } finally {
       restoreTimers();
@@ -832,6 +910,155 @@ async function runTests() {
       restoreTimers();
       restoreResend();
     }
+  });
+
+  // ---------------------------------------------------------------------
+  // sendEmail — onSettled hook
+  // ---------------------------------------------------------------------
+
+  await test("sendEmail: onSettled fires once the chain settles, even with no retry (attempts: 1)", async () => {
+    // onSettled is a `.then()` continuation on the same backgrounded chain
+    // used for retries — it's always asynchronous relative to sendEmail()'s
+    // own return (which only awaits the first attempt directly), even when
+    // no retry was actually needed. Callers must not assume it has already
+    // fired by the time `await sendEmail(...)` resolves.
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+      const settledCalls: unknown[] = [];
+
+      const result = await sendEmail(
+        prisma,
+        {
+          to: "owner@example.com",
+          template: "RECEIPT",
+          locale: "pt",
+          condominiumId: "condo-1",
+          data: {
+            condominiumName: "Test Condo",
+            amount: "10.00",
+            paymentDate: "01/01/2026",
+            receiptNumber: "REC-5",
+          },
+        },
+        {
+          onSettled: (settled) => {
+            settledCalls.push(settled);
+          },
+        },
+      );
+
+      assert(result.success, "first attempt should succeed");
+
+      await flushMicrotasks();
+
+      assert(
+        settledCalls.length === 1,
+        `expected onSettled to fire exactly once, got ${settledCalls.length}`,
+      );
+      const settled = settledCalls[0] as {
+        status: string;
+        attempts: number;
+        emailLogId: string;
+      };
+      assert(
+        settled.status === "SENT" && settled.attempts === 1,
+        `expected {status: SENT, attempts: 1}, got ${JSON.stringify(settled)}`,
+      );
+      assert(
+        settled.emailLogId === result.emailLogId,
+        "onSettled's emailLogId should match the one sendEmail returned",
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  await test("sendEmail: onSettled fires once the background retry settles (attempts > 1)", async () => {
+    const restoreResend = resendFailsThenSucceeds(2);
+    const restoreTimers = patchSetTimeoutToBeInstant();
+    try {
+      const prisma = buildPrismaMock();
+      const settledCalls: unknown[] = [];
+
+      const result = await sendEmail(
+        prisma,
+        {
+          to: "owner@example.com",
+          template: "RECEIPT",
+          locale: "pt",
+          condominiumId: "condo-1",
+          data: {
+            condominiumName: "Test Condo",
+            amount: "10.00",
+            paymentDate: "01/01/2026",
+            receiptNumber: "REC-6",
+          },
+        },
+        {
+          onSettled: (settled) => {
+            settledCalls.push(settled);
+          },
+        },
+      );
+
+      assert(!result.success, "first attempt should fail in this scenario");
+      assert(
+        settledCalls.length < 1,
+        "onSettled should not have fired yet — the retry hasn't run",
+      );
+
+      await flushMicrotasks();
+
+      assert(
+        settledCalls.length === 1,
+        `expected onSettled to fire exactly once after the retries resolve, got ${settledCalls.length}`,
+      );
+      const settled = settledCalls[0] as { status: string; attempts: number };
+      assert(
+        settled.status === "SENT" && settled.attempts === 3,
+        `expected {status: SENT, attempts: 3}, got ${JSON.stringify(settled)}`,
+      );
+    } finally {
+      restoreTimers();
+      restoreResend();
+    }
+  });
+
+  await test("sendEmail: onSettled fires for a render failure too (attempts: 0)", async () => {
+    const prisma = buildPrismaMock();
+    const settledCalls: unknown[] = [];
+
+    await sendEmail(
+      prisma,
+      {
+        to: "owner@example.com",
+        template: "REMINDER",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data: {
+          condominiumName: "x",
+          amount: "x",
+          paymentDate: "x",
+          receiptNumber: "x",
+        },
+      },
+      {
+        onSettled: (settled) => {
+          settledCalls.push(settled);
+        },
+      },
+    );
+
+    assert(
+      settledCalls.length === 1,
+      `expected onSettled to fire once for a render failure, got ${settledCalls.length}`,
+    );
+    const settled = settledCalls[0] as { status: string; attempts: number };
+    assert(
+      settled.status === "FAILED" && settled.attempts === 0,
+      `expected {status: FAILED, attempts: 0}, got ${JSON.stringify(settled)}`,
+    );
   });
 
   // ---------------------------------------------------------------------

@@ -87,6 +87,17 @@ export interface RunRetryAttemptsResult extends AttemptResult {
   attempts: number;
 }
 
+/** The final, settled outcome of sendEmail()'s retry chain — passed to its
+ * optional `onSettled` hook. `attempts === 1` means it settled on the very
+ * first try (success or failure, no retries happened); `attempts > 1` means
+ * at least one retry ran before the chain settled. */
+export interface SendEmailSettledResult {
+  status: "SENT" | "FAILED";
+  emailLogId: string;
+  attempts: number;
+  error?: string;
+}
+
 /**
  * Run `attemptFn` up to `delaysMs.length + 1` times, sleeping `delaysMs[i]`
  * between attempt `i+1` and `i+2`, stopping as soon as one succeeds. Pure
@@ -297,58 +308,50 @@ async function runAndPersist(
   react: React.ReactElement,
   attachments: EmailAttachment[] | undefined,
   onFirstAttempt: (result: AttemptResult) => void,
-): Promise<AttemptResult> {
+): Promise<RunRetryAttemptsResult> {
   let firstAttemptSeen = false;
 
-  const final = await runRetryAttempts(
-    () => attemptSend(to, subject, react, attachments),
-    {
-      onAttempt: async (attempt, result) => {
-        // Persist BEFORE resolving the first-attempt deferred below:
-        // sendEmail only awaits that deferred, so if it resolved first, the
-        // caller could observe EmailLog still at PENDING for an instant.
-        await persistAttemptOutcome(prisma, emailLogId, result);
-        if (attempt === 1 && !firstAttemptSeen) {
-          firstAttemptSeen = true;
-          onFirstAttempt(result);
-        }
-      },
+  return runRetryAttempts(() => attemptSend(to, subject, react, attachments), {
+    onAttempt: async (attempt, result) => {
+      // Persist BEFORE resolving the first-attempt deferred below:
+      // sendEmail only awaits that deferred, so if it resolved first, the
+      // caller could observe EmailLog still at PENDING for an instant.
+      await persistAttemptOutcome(prisma, emailLogId, result);
+      if (attempt === 1 && !firstAttemptSeen) {
+        firstAttemptSeen = true;
+        onFirstAttempt(result);
+      }
     },
-  );
-
-  return { success: final.success, error: final.error };
+  });
 }
 
 /**
  * Send an email using one of the generic templates, logging every attempt to
  * EmailLog (the single source of truth for delivery status).
  *
- * Non-blocking in the sense the acceptance criteria care about: by default,
- * this awaits only the *first* send attempt. If that attempt fails, the
- * remaining retries (exponential backoff: 1s, 4s, 16s) run in the
- * background via `after()` and are not awaited, so a transient Resend
- * outage never makes an API response hang for up to ~21s. EmailLog is
- * updated as each background retry settles, independently of whatever this
- * call already returned — so a caller that got `{success: false}` has no
- * way to find out a later retry succeeded; only `EmailLog` reflects that.
+ * Non-blocking in the sense the acceptance criteria care about: this always
+ * awaits only the *first* send attempt — a Resend outage never makes an API
+ * response hang. If that attempt fails, the remaining retries (exponential
+ * backoff: 1s, 4s, 16s) run in the background via `after()` and are not
+ * awaited. EmailLog is updated as each background retry settles,
+ * independently of whatever this call already returned — so the immediate
+ * return value only ever reflects the first attempt.
  *
- * Pass `{ awaitRetries: true }` to await the *entire* chain instead (see
- * `sendReceiptEmail`, which needs its `AuditLog`/`receiptSentAt` outcome to
- * always match what `EmailLog` ends up recording).
+ * Pass `onSettled` to find out what the retry chain's FINAL outcome was —
+ * not just the first attempt's. It fires exactly once, always
+ * asynchronously relative to this function's own return (it's a `.then()`
+ * on the same backgrounded chain used for retries) — even when no retry was
+ * needed, don't assume it has already fired by the time `await sendEmail()`
+ * resolves. Use it to keep something else (e.g. an audit trail) eventually
+ * consistent with EmailLog without blocking the caller on it — see
+ * `sendReceiptEmail`.
  */
 export async function sendEmail(
   prisma: PrismaClient,
   params: SendEmailParams,
   options: {
     skipRateLimitCheck?: boolean;
-    /** Await the *entire* retry chain (all 4 attempts) instead of just the
-     * first, and reflect its final outcome in the returned result. Used by
-     * sendReceiptEmail: receiptSentAt/AuditLog must match what EmailLog
-     * ends up recording, which a backgrounded retry can't guarantee (a
-     * later background success would otherwise leave AuditLog/receiptSentAt
-     * saying "failed" while EmailLog says "SENT"). Trades the usual
-     * non-blocking contract for correctness on this high-risk path. */
-    awaitRetries?: boolean;
+    onSettled?: (result: SendEmailSettledResult) => void | Promise<void>;
   } = {},
 ): Promise<SendEmailResult> {
   if (!options.skipRateLimitCheck) {
@@ -377,6 +380,12 @@ export async function sendEmail(
         payload: params.data as unknown as Prisma.InputJsonValue,
       },
     });
+    await options.onSettled?.({
+      status: "FAILED",
+      emailLogId: failedLog.id,
+      attempts: 0,
+      error: errorMessage,
+    });
     return { success: false, emailLogId: failedLog.id, error: errorMessage };
   }
 
@@ -394,30 +403,14 @@ export async function sendEmail(
     },
   });
 
-  if (options.awaitRetries) {
-    const final = await runAndPersist(
-      prisma,
-      emailLog.id,
-      params.to,
-      rendered.subject,
-      rendered.react,
-      params.attachments,
-      () => {
-        // No-op: nothing needs the first-attempt result separately here —
-        // the caller is awaiting the final one below.
-      },
-    );
-    return {
-      success: final.success,
-      emailLogId: emailLog.id,
-      error: final.error,
-    };
-  }
-
   const firstAttemptDeferred = createDeferred<AttemptResult>();
 
   // Fire the full retry chain, but only await the first attempt below —
   // retries 2-4 (if needed) keep running after this function returns.
+  // `onSettled` fires once, whenever the chain actually settles — on the
+  // first attempt if it succeeds or there's no onSettled-worthy retry yet
+  // possible to observe synchronously, or later from the background
+  // continuation once retries 2-4 run.
   const chain = runAndPersist(
     prisma,
     emailLog.id,
@@ -426,10 +419,24 @@ export async function sendEmail(
     rendered.react,
     params.attachments,
     (result) => firstAttemptDeferred.resolve(result),
-  ).catch(() => {
-    // runAndPersist already swallows its own errors; this is a last resort
-    // so a bug there can never produce an unhandled rejection.
-  });
+  )
+    .then((final) =>
+      options.onSettled?.({
+        status: final.success ? "SENT" : "FAILED",
+        emailLogId: emailLog.id,
+        attempts: final.attempts,
+        error: final.error,
+      }),
+    )
+    .catch((err: unknown) => {
+      // runAndPersist already swallows its own errors; onSettled is
+      // caller-supplied and could throw too. Either way, a bug here must
+      // never produce an unhandled rejection in the background.
+      console.error(
+        `[email.service] Error finalizing EmailLog ${emailLog.id}:`,
+        err,
+      );
+    });
   scheduleBackground(chain);
 
   const firstAttempt = await firstAttemptDeferred.promise;
@@ -646,11 +653,15 @@ export interface SendReceiptEmailResult {
  * trail) already depends on these AuditLog actions.
  * Updates receiptSentAt on success.
  *
- * Non-blocking with respect to the *payment*: if email fails, the payment
- * remains saved with a log entry. Awaits the full sendEmail() retry chain
- * (up to ~21s worst case) rather than just the first attempt, so the
- * AuditLog entry and receiptSentAt this function sets always match what
- * EmailLog ends up recording — see sendEmail()'s `awaitRetries` option.
+ * Non-blocking: like sendEmail(), this only awaits the *first* send
+ * attempt — the caller (a payment Server Action) gets its response at the
+ * same speed as before #56, even during a Resend outage. If that first
+ * attempt fails, the AuditLog/receiptSentAt this function sets reflect
+ * that immediately — but a background retry (sendEmail()'s `onSettled`
+ * hook below) can still flip the outcome to SENT later. When that happens,
+ * a follow-up AuditLog entry is written and receiptSentAt is updated, so
+ * the audit trail eventually catches up with EmailLog's real outcome
+ * instead of staying wrong forever on a transient failure a retry fixed.
  */
 export async function sendReceiptEmail(
   prisma: PrismaClient,
@@ -758,7 +769,10 @@ export async function sendReceiptEmail(
       emissionDate: formatDateShort(new Date()),
     });
 
-    // 5. Send via the generic email service (Resend + EmailLog)
+    // 5. Send via the generic email service (Resend + EmailLog). Only the
+    // first attempt is awaited (see sendEmail()'s docstring) — onSettled
+    // catches the audit trail up if a later background retry flips a
+    // first-attempt failure to an eventual success (step 7b below).
     const emailResult = await sendEmail(
       prisma,
       {
@@ -780,7 +794,53 @@ export async function sendReceiptEmail(
           },
         ],
       },
-      { awaitRetries: true },
+      {
+        onSettled: async (settled) => {
+          if (settled.attempts <= 1 || settled.status !== "SENT") {
+            // Either no retry was needed (the code below already records the
+            // first attempt's own outcome) or it's still failing after
+            // exhausting retries (no flip from what was already recorded) —
+            // nothing to catch up either way.
+            return;
+          }
+          try {
+            // `receiptSentAt: null` makes this idempotent and race-safe: it
+            // only touches rows the synchronous path below hasn't already
+            // updated (e.g. if a manual resend raced with this background
+            // retry).
+            const updated = await prisma.payment.updateMany({
+              where: {
+                receiptNumber: payment.receiptNumber,
+                condominiumId: payment.condominiumId,
+                receiptSentAt: null,
+              },
+              data: { receiptSentAt: new Date() },
+            });
+            if (updated.count > 0) {
+              await prisma.auditLog.create({
+                data: {
+                  action: "RECEIPT_EMAILED" as AuditAction,
+                  entityType: "Payment",
+                  entityId: payment.receiptNumber,
+                  userId: payment.registeredById,
+                  condominiumId: payment.condominiumId,
+                  details: {
+                    recipientEmail: ownerEmail,
+                    paymentId: payment.id,
+                    receiptNumber: payment.receiptNumber,
+                    note: "A background retry succeeded after the initial send attempt failed; receiptSentAt updated retroactively.",
+                  },
+                },
+              });
+            }
+          } catch (err) {
+            console.error(
+              `[email.service] Failed to catch up AuditLog/receiptSentAt for receipt ${payment.receiptNumber}:`,
+              err,
+            );
+          }
+        },
+      },
     );
 
     if (!emailResult.success) {
