@@ -88,6 +88,31 @@ enum AuditAction {
   PENALTY_CHARGED
 }
 
+/// Email templates sendable via the generic email service (services/email.service.ts).
+/// ANNUAL_BUDGET_ACTIVATION / MID_YEAR_REVISION / PENALTY_APPLIED / CREDIT_APPLIED
+/// are reserved for the Epic 4.1/4.2 fee-model restructure — their templates
+/// and triggers are separate issues; this issue only needs the enum value to
+/// exist so EmailLog can already reference them.
+enum EmailType {
+  RECEIPT
+  REMINDER
+  ANNOUNCEMENT
+  TICKET_NEW
+  TICKET_UPDATE
+  WELCOME
+  MONTHLY_SUMMARY
+  ANNUAL_BUDGET_ACTIVATION
+  MID_YEAR_REVISION
+  PENALTY_APPLIED
+  CREDIT_APPLIED
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 enum TicketCategory {
   PLUMBING
   ELECTRICAL
@@ -186,6 +211,7 @@ model Condominium {
   receiptSequences ReceiptSequence[]
   annualBudgets    AnnualBudget[]
   creditEntries    UnitCreditEntry[]
+  emailLogs        EmailLog[]
 }
 
 model Unit {
@@ -266,6 +292,7 @@ model User {
   ownerHistoryAsNew        UnitOwnerHistory[] @relation("UnitOwnerHistoryNew")
   accounts                 Account[]
   auditLogs                AuditLog[]
+  emailLogs                EmailLog[]
 
   @@index([condominiumId])
   @@index([email])
@@ -622,6 +649,38 @@ model AuditLog {
   @@index([condominiumId])
   @@index([entityType, entityId])
   @@index([userId])
+}
+
+model EmailLog {
+  id             String      @id @default(cuid())
+  type           EmailType
+  recipientEmail String
+  recipientId    String?
+  subject        String
+  status         EmailStatus @default(PENDING)
+  sentAt         DateTime?
+  error          String?
+  condominiumId  String
+  createdAt      DateTime    @default(now())
+
+  /// Locale used to render the template, so `resendEmail()` can re-render it.
+  locale  String?
+  /// Template data used to render the email, so a FAILED entry can be
+  /// retried later via `resendEmail()` without the original caller's
+  /// in-memory state. Not used for templates that need freshly-generated
+  /// attachments (e.g. RECEIPT) — those keep their own dedicated resend path
+  /// (`resendReceiptEmail`), which regenerates the PDF from the source
+  /// Payment rather than from this log.
+  payload Json?
+
+  recipient   User?       @relation(fields: [recipientId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+
+  @@index([condominiumId])
+  @@index([recipientId])
+  @@index([type])
+  @@index([status])
+  @@index([createdAt])
 }
 
 model ReceiptSequence {

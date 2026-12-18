@@ -1,13 +1,491 @@
 import React from "react";
-import { Resend } from "resend";
 import { getTranslations } from "next-intl/server";
-import type { PrismaClient, AuditAction } from "@prisma/client";
+import type {
+  PrismaClient,
+  AuditAction,
+  EmailType,
+  EmailStatus,
+  EmailLog,
+  Prisma,
+} from "@prisma/client";
+import { resend, EMAIL_FROM } from "@/lib/resend";
 import { renderReceiptToBuffer } from "@/components/pdf/receipt-template";
 import { ReceiptEmail } from "@/components/emails/receipt-email";
 import { describeCharge } from "@/lib/charge-description";
 
 // ---------------------------------------------------------------------------
-// Types
+// Shared types
+// ---------------------------------------------------------------------------
+
+export type Locale = "pt" | "en";
+
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+}
+
+/** Per-template typed data. Extend this union as new templates are built
+ * (each in its own issue, per #56's "Update (2026-12-18)" scope note). */
+export interface ReceiptEmailData {
+  condominiumName: string;
+  amount: string; // formatted, e.g. "450.00"
+  paymentDate: string; // formatted, e.g. "22/03/2026"
+  receiptNumber: string;
+}
+
+export type EmailTemplateData = ReceiptEmailData;
+
+export interface SendEmailParams {
+  to: string;
+  template: EmailType;
+  data: EmailTemplateData;
+  locale: Locale;
+  attachments?: EmailAttachment[];
+  /** Condominium the email belongs to — required so EmailLog can scope it. */
+  condominiumId: string;
+  /** User this email is addressed to, when known (for the EmailLog relation). */
+  recipientId?: string | null;
+}
+
+export interface SendEmailResult {
+  success: boolean;
+  emailLogId: string;
+  error?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Retry configuration
+// ---------------------------------------------------------------------------
+
+// 3 retries after the first attempt (4 attempts total), exponential backoff
+// 1s / 4s / 16s between attempts, per the issue's acceptance criteria.
+export const RETRY_DELAYS_MS = [1000, 4000, 16000];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export interface AttemptResult {
+  success: boolean;
+  error?: string;
+}
+
+export interface RunRetryAttemptsOptions {
+  /** Delays (ms) between attempts. Defaults to RETRY_DELAYS_MS. */
+  delaysMs?: number[];
+  /** Overridable for tests, so backoff logic can be verified without
+   * waiting real wall-clock seconds. */
+  sleepFn?: (ms: number) => Promise<void>;
+  /** Called after every attempt (1-indexed), before any delay. */
+  onAttempt?: (attempt: number, result: AttemptResult) => void;
+}
+
+export interface RunRetryAttemptsResult extends AttemptResult {
+  attempts: number;
+}
+
+/**
+ * Run `attemptFn` up to `delaysMs.length + 1` times, sleeping `delaysMs[i]`
+ * between attempt `i+1` and `i+2`, stopping as soon as one succeeds. Pure
+ * retry/backoff logic, decoupled from EmailLog/Resend so it can be unit
+ * tested directly (see services/__tests__/email.service.test.ts).
+ */
+export async function runRetryAttempts(
+  attemptFn: () => Promise<AttemptResult>,
+  options: RunRetryAttemptsOptions = {},
+): Promise<RunRetryAttemptsResult> {
+  const delays = options.delaysMs ?? RETRY_DELAYS_MS;
+  const sleepFn = options.sleepFn ?? sleep;
+  const maxAttempts = delays.length + 1;
+  let lastError: string | undefined;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const result = await attemptFn();
+    options.onAttempt?.(attempt, result);
+
+    if (result.success) {
+      return { success: true, attempts: attempt };
+    }
+    lastError = result.error;
+
+    if (attempt < maxAttempts) {
+      await sleepFn(delays[attempt - 1]!);
+    }
+  }
+
+  return { success: false, attempts: maxAttempts, error: lastError };
+}
+
+function createDeferred<T>(): {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+} {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+// ---------------------------------------------------------------------------
+// Rate limiting awareness (Resend free tier: 100 emails/day)
+// ---------------------------------------------------------------------------
+
+const DAILY_RATE_LIMIT = 100;
+const DAILY_RATE_LIMIT_WARNING_THRESHOLD = 90;
+
+async function warnIfApproachingDailyLimit(
+  prisma: PrismaClient,
+): Promise<void> {
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const sentToday = await prisma.emailLog.count({
+    where: { createdAt: { gte: startOfDay } },
+  });
+
+  if (sentToday >= DAILY_RATE_LIMIT_WARNING_THRESHOLD) {
+    console.warn(
+      `[email.service] Approaching Resend daily rate limit: ${sentToday}/${DAILY_RATE_LIMIT} emails sent today.`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Template rendering
+// ---------------------------------------------------------------------------
+
+interface RenderedTemplate {
+  subject: string;
+  react: React.ReactElement;
+}
+
+function renderTemplate(
+  template: EmailType,
+  locale: Locale,
+  data: EmailTemplateData,
+): RenderedTemplate {
+  switch (template) {
+    case "RECEIPT": {
+      const receiptData = data as ReceiptEmailData;
+      const subject =
+        locale === "pt"
+          ? `[${receiptData.condominiumName}] Recibo ${receiptData.receiptNumber}`
+          : `[${receiptData.condominiumName}] Receipt ${receiptData.receiptNumber}`;
+      return {
+        subject,
+        react: React.createElement(ReceiptEmail, {
+          locale,
+          ...receiptData,
+        }),
+      };
+    }
+    // REMINDER, ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE, WELCOME,
+    // MONTHLY_SUMMARY, ANNUAL_BUDGET_ACTIVATION, MID_YEAR_REVISION,
+    // PENALTY_APPLIED and CREDIT_APPLIED templates are built by their own
+    // issues (see #56 "Update (2026-12-18)") — the enum + EmailLog schema
+    // already support them so those issues don't each need their own
+    // Prisma migration.
+    default:
+      throw new Error(`Email template not implemented yet: ${template}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// sendEmail — generic, template-driven email send via the EmailLog table
+// ---------------------------------------------------------------------------
+
+async function attemptSend(
+  to: string,
+  subject: string,
+  react: React.ReactElement,
+  attachments?: EmailAttachment[],
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const result = await resend.emails.send({
+      from: EMAIL_FROM,
+      to: [to],
+      subject,
+      react,
+      ...(attachments && attachments.length > 0 ? { attachments } : {}),
+    });
+
+    if (result.error) {
+      throw new Error(result.error.message);
+    }
+    return { success: true };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unknown error",
+    };
+  }
+}
+
+/**
+ * Run the full retry chain (up to 4 attempts, exponential backoff) and
+ * persist the final outcome to EmailLog once it settles. Never throws.
+ */
+async function runAndPersist(
+  prisma: PrismaClient,
+  emailLogId: string,
+  to: string,
+  subject: string,
+  react: React.ReactElement,
+  attachments: EmailAttachment[] | undefined,
+  onFirstAttempt: (result: AttemptResult) => void,
+): Promise<void> {
+  let firstAttemptSeen = false;
+
+  const final = await runRetryAttempts(
+    () => attemptSend(to, subject, react, attachments),
+    {
+      onAttempt: (attempt, result) => {
+        if (attempt === 1 && !firstAttemptSeen) {
+          firstAttemptSeen = true;
+          onFirstAttempt(result);
+        }
+      },
+    },
+  );
+
+  await prisma.emailLog
+    .update({
+      where: { id: emailLogId },
+      data: final.success
+        ? { status: "SENT", sentAt: new Date(), error: null }
+        : { status: "FAILED", error: final.error ?? "Unknown error" },
+    })
+    .catch(() => {
+      // Best-effort — the log row may have been removed/changed; the email
+      // send outcome above is unaffected either way.
+    });
+}
+
+/**
+ * Send an email using one of the generic templates, logging every attempt to
+ * EmailLog (the single source of truth for delivery status).
+ *
+ * Non-blocking in the sense the acceptance criteria care about: this awaits
+ * only the *first* send attempt (so callers that need an immediate
+ * success/failure result — e.g. the receipt-email flow — keep working
+ * exactly as before). If that attempt fails, the remaining retries
+ * (exponential backoff: 1s, 4s, 16s) run in the background and are not
+ * awaited, so a transient Resend outage never makes an API response hang
+ * for up to ~21s. EmailLog is updated when the background retries finish,
+ * independently of whatever this call already returned.
+ */
+export async function sendEmail(
+  prisma: PrismaClient,
+  params: SendEmailParams,
+): Promise<SendEmailResult> {
+  await warnIfApproachingDailyLimit(prisma);
+
+  let rendered: RenderedTemplate;
+  try {
+    rendered = renderTemplate(params.template, params.locale, params.data);
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : "Unknown error";
+    const failedLog = await prisma.emailLog.create({
+      data: {
+        type: params.template,
+        recipientEmail: params.to,
+        recipientId: params.recipientId ?? null,
+        subject: params.template,
+        status: "FAILED",
+        error: errorMessage,
+        condominiumId: params.condominiumId,
+        locale: params.locale,
+        payload: params.data as unknown as Prisma.InputJsonValue,
+      },
+    });
+    return { success: false, emailLogId: failedLog.id, error: errorMessage };
+  }
+
+  const emailLog = await prisma.emailLog.create({
+    data: {
+      type: params.template,
+      recipientEmail: params.to,
+      recipientId: params.recipientId ?? null,
+      subject: rendered.subject,
+      status: "PENDING",
+      condominiumId: params.condominiumId,
+      locale: params.locale,
+      payload: params.data as unknown as Prisma.InputJsonValue,
+    },
+  });
+
+  const firstAttemptDeferred = createDeferred<AttemptResult>();
+
+  // Fire the full retry chain, but only await the first attempt below —
+  // retries 2-4 (if needed) keep running after this function returns.
+  const chain = runAndPersist(
+    prisma,
+    emailLog.id,
+    params.to,
+    rendered.subject,
+    rendered.react,
+    params.attachments,
+    (result) => firstAttemptDeferred.resolve(result),
+  ).catch(() => {
+    // runAndPersist already swallows its own errors; this is a last resort
+    // so a bug there can never produce an unhandled rejection.
+  });
+  void chain;
+
+  const firstAttempt = await firstAttemptDeferred.promise;
+
+  return {
+    success: firstAttempt.success,
+    emailLogId: emailLog.id,
+    error: firstAttempt.error,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// sendEmailBatch — sequential batch send with a small delay (rate limiting)
+// ---------------------------------------------------------------------------
+
+/**
+ * Send a batch of emails sequentially with a small delay between sends, to
+ * stay within Resend's rate limits (e.g. announcements to all owners).
+ */
+export async function sendEmailBatch(
+  prisma: PrismaClient,
+  items: SendEmailParams[],
+  delayMs = 200,
+): Promise<SendEmailResult[]> {
+  const results: SendEmailResult[] = [];
+  for (let i = 0; i < items.length; i++) {
+    results.push(await sendEmail(prisma, items[i]!));
+    if (i < items.length - 1) {
+      await sleep(delayMs);
+    }
+  }
+  return results;
+}
+
+// ---------------------------------------------------------------------------
+// getEmailLog — paginated, filterable query over EmailLog
+// ---------------------------------------------------------------------------
+
+export interface GetEmailLogFilters {
+  type?: EmailType;
+  status?: EmailStatus;
+  recipientEmail?: string;
+  from?: Date;
+  to?: Date;
+  page?: number; // 1-based, default 1
+  pageSize?: number; // default 20
+}
+
+export interface GetEmailLogResult {
+  logs: EmailLog[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export async function getEmailLog(
+  prisma: PrismaClient,
+  condominiumId: string,
+  filters: GetEmailLogFilters = {},
+): Promise<GetEmailLogResult> {
+  const page = filters.page && filters.page > 0 ? filters.page : 1;
+  const pageSize =
+    filters.pageSize && filters.pageSize > 0 ? filters.pageSize : 20;
+
+  const where: Prisma.EmailLogWhereInput = {
+    condominiumId,
+    ...(filters.type ? { type: filters.type } : {}),
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.recipientEmail
+      ? { recipientEmail: filters.recipientEmail }
+      : {}),
+    ...(filters.from || filters.to
+      ? {
+          createdAt: {
+            ...(filters.from ? { gte: filters.from } : {}),
+            ...(filters.to ? { lte: filters.to } : {}),
+          },
+        }
+      : {}),
+  };
+
+  const [logs, total] = await Promise.all([
+    prisma.emailLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.emailLog.count({ where }),
+  ]);
+
+  return {
+    logs,
+    total,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// resendEmail — retry a previously failed email from the log
+// ---------------------------------------------------------------------------
+
+export interface ResendEmailResult {
+  success: boolean;
+  error?: string;
+}
+
+/**
+ * Retry a previously FAILED email using the template data stored in its
+ * EmailLog row. Not supported for templates whose attachments must be
+ * freshly generated (currently only RECEIPT) — those keep their own
+ * dedicated resend path (`resendReceiptEmail`), which regenerates the PDF
+ * from the source Payment.
+ */
+export async function resendEmail(
+  prisma: PrismaClient,
+  emailLogId: string,
+): Promise<ResendEmailResult> {
+  const log = await prisma.emailLog.findUnique({ where: { id: emailLogId } });
+  if (!log) {
+    return { success: false, error: `EmailLog not found: ${emailLogId}` };
+  }
+
+  if (log.type === "RECEIPT") {
+    return {
+      success: false,
+      error:
+        "RECEIPT emails must be resent via resendReceiptEmail (regenerates the PDF attachment).",
+    };
+  }
+
+  if (!log.payload || !log.locale) {
+    return {
+      success: false,
+      error: "EmailLog is missing the template data needed to resend it.",
+    };
+  }
+
+  const result = await sendEmail(prisma, {
+    to: log.recipientEmail,
+    template: log.type,
+    data: log.payload as unknown as EmailTemplateData,
+    locale: log.locale as Locale,
+    condominiumId: log.condominiumId,
+    recipientId: log.recipientId,
+  });
+
+  return { success: result.success, error: result.error };
+}
+
+// ---------------------------------------------------------------------------
+// sendReceiptEmail — send receipt email for a payment
 // ---------------------------------------------------------------------------
 
 export interface SendReceiptEmailResult {
@@ -15,14 +493,13 @@ export interface SendReceiptEmailResult {
   error?: string;
 }
 
-// ---------------------------------------------------------------------------
-// sendReceiptEmail — send receipt email for a payment
-// ---------------------------------------------------------------------------
-
 /**
  * Send a receipt email for a payment to the unit owner.
- * Fetches payment details, generates PDF, and sends via Resend.
- * Writes AuditLog entry with status (RECEIPT_EMAILED or RECEIPT_EMAIL_FAILED).
+ * Fetches payment details, generates PDF, and sends via the generic
+ * sendEmail() (Resend + EmailLog).
+ * Writes AuditLog entry with status (RECEIPT_EMAILED or RECEIPT_EMAIL_FAILED) —
+ * kept alongside the new EmailLog entry since other code (and the audit
+ * trail) already depends on these AuditLog actions.
  * Updates receiptSentAt on success.
  *
  * Non-blocking: if email fails, the payment remains saved with a log entry.
@@ -30,7 +507,7 @@ export interface SendReceiptEmailResult {
 export async function sendReceiptEmail(
   prisma: PrismaClient,
   paymentId: string,
-  locale: "pt" | "en" = "pt",
+  locale: Locale = "pt",
 ): Promise<SendReceiptEmailResult> {
   try {
     // 1. Fetch payment with all required relations
@@ -133,25 +610,19 @@ export async function sendReceiptEmail(
       emissionDate: formatDateShort(new Date()),
     });
 
-    // 5. Prepare email
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    const subjectLine =
-      locale === "pt"
-        ? `[${condominiumName}] Recibo ${payment.receiptNumber}`
-        : `[${condominiumName}] Receipt ${payment.receiptNumber}`;
-
-    // 6. Send email via Resend
-    const emailResult = await resend.emails.send({
-      from: "receipts@condoclaude.com",
-      to: [ownerEmail],
-      subject: subjectLine,
-      react: React.createElement(ReceiptEmail, {
-        locale,
+    // 5. Send via the generic email service (Resend + EmailLog)
+    const emailResult = await sendEmail(prisma, {
+      to: ownerEmail,
+      template: "RECEIPT" as EmailType,
+      locale,
+      condominiumId: payment.condominiumId,
+      recipientId: payment.unit.currentOwner?.id ?? null,
+      data: {
         condominiumName,
         amount: payment.amount.toFixed(2),
         paymentDate: formatDateShort(payment.paymentDate),
         receiptNumber: payment.receiptNumber,
-      }),
+      },
       attachments: [
         {
           filename: `${payment.receiptNumber}.pdf`,
@@ -160,11 +631,11 @@ export async function sendReceiptEmail(
       ],
     });
 
-    if (emailResult.error) {
-      throw new Error(emailResult.error.message);
+    if (!emailResult.success) {
+      throw new Error(emailResult.error ?? "Failed to send receipt email");
     }
 
-    // 7. Update receiptSentAt on all payments with the same receipt number
+    // 6. Update receiptSentAt on all payments with the same receipt number
     await prisma.payment.updateMany({
       where: {
         receiptNumber: payment.receiptNumber,
@@ -175,7 +646,7 @@ export async function sendReceiptEmail(
       },
     });
 
-    // 8. Write success AuditLog entry
+    // 7. Write success AuditLog entry
     await prisma.auditLog.create({
       data: {
         action: "RECEIPT_EMAILED" as AuditAction,
@@ -242,7 +713,7 @@ export async function sendReceiptEmail(
 export async function resendReceiptEmail(
   prisma: PrismaClient,
   paymentId: string,
-  locale: "pt" | "en" = "pt",
+  locale: Locale = "pt",
 ): Promise<SendReceiptEmailResult> {
   // For resend, we use the same logic as sendReceiptEmail
   // The key difference is intentional: we ALWAYS update receiptSentAt on success

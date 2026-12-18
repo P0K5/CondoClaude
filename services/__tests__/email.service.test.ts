@@ -8,7 +8,16 @@
  * Each test function returns on pass, throws on failure.
  */
 
-import { sendReceiptEmail, resendReceiptEmail } from "../email.service";
+import {
+  sendReceiptEmail,
+  resendReceiptEmail,
+  sendEmail,
+  getEmailLog,
+  resendEmail,
+  runRetryAttempts,
+  RETRY_DELAYS_MS,
+} from "../email.service";
+import { resend } from "../../lib/resend";
 import type { PrismaClient } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
@@ -80,6 +89,42 @@ type MockAuditLog = {
   details: unknown;
 };
 
+type MockEmailLog = {
+  id: string;
+  type: string;
+  recipientEmail: string;
+  recipientId: string | null;
+  subject: string;
+  status: string;
+  sentAt: Date | null;
+  error: string | null;
+  condominiumId: string;
+  createdAt: Date;
+  locale: string | null;
+  payload: unknown;
+};
+
+// ---------------------------------------------------------------------------
+// Minimal `where` matcher for EmailLog, covering the shapes getEmailLog()
+// and warnIfApproachingDailyLimit() build.
+// ---------------------------------------------------------------------------
+
+function filterEmailLogs(logs: MockEmailLog[], where: unknown): MockEmailLog[] {
+  const w = (where as Record<string, unknown>) ?? {};
+  return logs.filter((log) => {
+    if (w["condominiumId"] && log.condominiumId !== w["condominiumId"])
+      return false;
+    if (w["type"] && log.type !== w["type"]) return false;
+    if (w["status"] && log.status !== w["status"]) return false;
+    if (w["recipientEmail"] && log.recipientEmail !== w["recipientEmail"])
+      return false;
+    const createdAt = w["createdAt"] as { gte?: Date; lte?: Date } | undefined;
+    if (createdAt?.gte && log.createdAt < createdAt.gte) return false;
+    if (createdAt?.lte && log.createdAt > createdAt.lte) return false;
+    return true;
+  });
+}
+
 // ---------------------------------------------------------------------------
 // In-memory Prisma mock for email service
 // ---------------------------------------------------------------------------
@@ -87,6 +132,7 @@ type MockAuditLog = {
 function buildPrismaMock() {
   const payments: MockPayment[] = [];
   const auditLogs: MockAuditLog[] = [];
+  const emailLogs: MockEmailLog[] = [];
   let idCounter = 0;
 
   function nextId(prefix: string) {
@@ -140,14 +186,61 @@ function buildPrismaMock() {
         return log;
       },
     },
+    emailLog: {
+      create: async ({ data }: Record<string, unknown>) => {
+        const d = data as Record<string, unknown>;
+        const log: MockEmailLog = {
+          id: nextId("email"),
+          type: d["type"] as string,
+          recipientEmail: d["recipientEmail"] as string,
+          recipientId: (d["recipientId"] as string | null) ?? null,
+          subject: d["subject"] as string,
+          status: (d["status"] as string) ?? "PENDING",
+          sentAt: (d["sentAt"] as Date | null) ?? null,
+          error: (d["error"] as string | null) ?? null,
+          condominiumId: d["condominiumId"] as string,
+          createdAt: new Date(),
+          locale: (d["locale"] as string | null) ?? null,
+          payload: d["payload"] ?? null,
+        };
+        emailLogs.push(log);
+        return log;
+      },
+      update: async ({ where, data }: Record<string, unknown>) => {
+        const w = where as Record<string, unknown>;
+        const d = data as Record<string, unknown>;
+        const log = emailLogs.find((l) => l.id === w["id"]);
+        if (!log) throw new Error(`EmailLog not found: ${w["id"]}`);
+        Object.assign(log, d);
+        return log;
+      },
+      findUnique: async ({ where }: Record<string, unknown>) => {
+        const w = where as Record<string, unknown>;
+        return emailLogs.find((l) => l.id === w["id"]) ?? null;
+      },
+      findMany: async ({ where, skip, take }: Record<string, unknown>) => {
+        const filtered = filterEmailLogs(emailLogs, where);
+        const sorted = [...filtered].sort(
+          (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+        );
+        const s = (skip as number) ?? 0;
+        const t = (take as number) ?? sorted.length;
+        return sorted.slice(s, s + t);
+      },
+      count: async ({ where }: Record<string, unknown>) => {
+        return filterEmailLogs(emailLogs, where).length;
+      },
+    },
     // Expose internals for assertions
     _payments: () => payments,
     _auditLogs: () => auditLogs,
+    _emailLogs: () => emailLogs,
   };
 
   return mock as unknown as PrismaClient & {
     _payments: () => MockPayment[];
     _auditLogs: () => MockAuditLog[];
+    _emailLogs: () => MockEmailLog[];
   };
 }
 
@@ -172,6 +265,83 @@ async function test(name: string, fn: () => Promise<void>) {
 
 function assert(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(`Assertion failed: ${message}`);
+}
+
+// ---------------------------------------------------------------------------
+// Resend mock — monkeypatches the shared client from lib/resend.ts so tests
+// never make a real network call, and can control success/failure.
+// ---------------------------------------------------------------------------
+
+type ResendSendFn = typeof resend.emails.send;
+
+function mockResendSend(impl: ResendSendFn): () => void {
+  const original = resend.emails.send;
+  resend.emails.send = impl;
+  return () => {
+    resend.emails.send = original;
+  };
+}
+
+function resendAlwaysSucceeds(): () => void {
+  return mockResendSend((async () => ({
+    data: { id: "mock-email-id" },
+    error: null,
+    headers: null,
+  })) as ResendSendFn);
+}
+
+function resendAlwaysFails(message = "Simulated Resend failure"): () => void {
+  return mockResendSend((async () => ({
+    data: null,
+    error: { message, name: "application_error", statusCode: 500 },
+    headers: null,
+  })) as ResendSendFn);
+}
+
+/** Fails the first `failCount` calls, then succeeds. */
+function resendFailsThenSucceeds(
+  failCount: number,
+  message = "Simulated Resend failure",
+): () => void {
+  let calls = 0;
+  return mockResendSend((async () => {
+    calls++;
+    if (calls <= failCount) {
+      return {
+        data: null,
+        error: { message, name: "application_error", statusCode: 500 },
+        headers: null,
+      };
+    }
+    return { data: { id: "mock-email-id" }, error: null, headers: null };
+  }) as ResendSendFn);
+}
+
+/**
+ * Makes `setTimeout` invoke its callback synchronously, so the background
+ * retry chain inside sendEmail() (which uses the real `sleep()`/`setTimeout`,
+ * not an injectable one — only `runRetryAttempts` takes that directly)
+ * settles in microtasks instead of real 1s/4s/16s delays.
+ */
+function patchSetTimeoutToBeInstant(): () => void {
+  const original = global.setTimeout;
+  global.setTimeout = ((
+    cb: (...args: unknown[]) => void,
+    _ms?: number,
+    ...args: unknown[]
+  ) => {
+    cb(...args);
+    return 0 as unknown as ReturnType<typeof setTimeout>;
+  }) as typeof global.setTimeout;
+  return () => {
+    global.setTimeout = original;
+  };
+}
+
+async function flushMicrotasks(times = 30): Promise<void> {
+  for (let i = 0; i < times; i++) {
+    await Promise.resolve();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -235,19 +405,45 @@ async function runTests() {
   // ── Happy path: email sent successfully, receiptSentAt updated ────────────
 
   await test("sendReceiptEmail: happy path — email sent, receiptSentAt updated", async () => {
-    const prisma = buildPrismaMock();
-    const payment = makePayment({
-      id: "payment-1",
-      condominiumId: "condo-1",
-    });
-    prisma._payments().push(payment);
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+      const payment = makePayment({
+        id: "payment-1",
+        condominiumId: "condo-1",
+      });
+      prisma._payments().push(payment);
 
-    const result = await sendReceiptEmail(prisma, "payment-1", "pt");
+      const result = await sendReceiptEmail(prisma, "payment-1", "pt");
 
-    // Email would be sent via Resend in real scenario, but we're testing the service logic
-    // In a real test, we'd mock Resend or use a testing library
-    // For now, we just verify the service handles the flow correctly
-    assert(typeof result === "object", "should return result object");
+      // NOTE: sendReceiptEmail renders the charge description via
+      // getTranslations() (next-intl/server) before it ever calls
+      // sendEmail(). Outside a React Server Components bundler (i.e. this
+      // standalone tsx script — Next.js sets the `react-server` export
+      // condition, `npm run test:unit` doesn't), next-intl/server resolves
+      // to a stub that throws. That's a pre-existing environment gap
+      // (unrelated to this issue's EmailLog/retry work) that the original
+      // version of this test already worked around by not asserting
+      // `result.success` — see the dedicated `sendEmail: ...` tests below
+      // for coverage of the actual RECEIPT template + EmailLog + retry path.
+      assert(typeof result === "object", "should return result object");
+      if (result.success) {
+        const updatedPayment = prisma._payments()[0]!;
+        assert(
+          updatedPayment.receiptSentAt !== null,
+          "receiptSentAt should be set after a successful send",
+        );
+        const emailLogs = prisma._emailLogs();
+        assert(
+          emailLogs.length === 1 &&
+            emailLogs[0]!.type === "RECEIPT" &&
+            emailLogs[0]!.status === "SENT",
+          "expected a RECEIPT/SENT EmailLog entry",
+        );
+      }
+    } finally {
+      restore();
+    }
   });
 
   // ── No owner email: skip sending, log warning ────────────────────────────
@@ -323,36 +519,406 @@ async function runTests() {
   // ── Resend function uses same logic as send ──────────────────────────────
 
   await test("resendReceiptEmail: delegates to sendReceiptEmail", async () => {
-    const prisma = buildPrismaMock();
-    const payment = makePayment({
-      id: "payment-1",
-      condominiumId: "condo-1",
-      receiptSentAt: new Date("2026-04-10"), // Already sent once
-    });
-    prisma._payments().push(payment);
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+      const originalSentAt = new Date("2026-04-10");
+      const payment = makePayment({
+        id: "payment-1",
+        condominiumId: "condo-1",
+        receiptSentAt: originalSentAt, // Already sent once
+      });
+      prisma._payments().push(payment);
 
-    const result = await resendReceiptEmail(prisma, "payment-1", "pt");
+      const result = await resendReceiptEmail(prisma, "payment-1", "pt");
 
-    // resendReceiptEmail should work the same way as sendReceiptEmail
-    assert(typeof result === "object", "should return result object");
+      // See the long comment on the "happy path" test above — resendReceiptEmail
+      // delegates to sendReceiptEmail, which hits the same pre-existing
+      // getTranslations()-outside-RSC environment gap in this standalone script.
+      assert(typeof result === "object", "should return result object");
+      if (result.success) {
+        const updatedPayment = prisma._payments()[0]!;
+        assert(
+          updatedPayment.receiptSentAt !== null &&
+            updatedPayment.receiptSentAt.getTime() !== originalSentAt.getTime(),
+          "receiptSentAt should be refreshed on resend",
+        );
+      }
+    } finally {
+      restore();
+    }
   });
 
   // ── Bilingual support ────────────────────────────────────────────────────
 
   await test("sendReceiptEmail: accepts locale parameter (pt/en)", async () => {
-    const prisma = buildPrismaMock();
-    const payment = makePayment({
-      id: "payment-1",
-      condominiumId: "condo-1",
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+      const payment = makePayment({
+        id: "payment-1",
+        condominiumId: "condo-1",
+      });
+      prisma._payments().push(payment);
+
+      // Should accept both locales (see the "happy path" test's comment re:
+      // the pre-existing getTranslations()-outside-RSC environment gap).
+      const resultPt = await sendReceiptEmail(prisma, "payment-1", "pt");
+      const resultEn = await sendReceiptEmail(prisma, "payment-1", "en");
+
+      assert(typeof resultPt === "object", "should accept pt locale");
+      assert(typeof resultEn === "object", "should accept en locale");
+    } finally {
+      restore();
+    }
+  });
+
+  // ---------------------------------------------------------------------
+  // runRetryAttempts — exponential backoff logic
+  // ---------------------------------------------------------------------
+
+  await test("runRetryAttempts: succeeds on first attempt — no delay", async () => {
+    const delays: number[] = [];
+    const result = await runRetryAttempts(async () => ({ success: true }), {
+      sleepFn: async (ms) => {
+        delays.push(ms);
+      },
     });
-    prisma._payments().push(payment);
 
-    // Should accept both locales
-    const resultPt = await sendReceiptEmail(prisma, "payment-1", "pt");
-    const resultEn = await sendReceiptEmail(prisma, "payment-1", "en");
+    assert(result.success, "should succeed");
+    assert(result.attempts === 1, `expected 1 attempt, got ${result.attempts}`);
+    assert(
+      delays.length === 0,
+      "should not sleep when the first attempt succeeds",
+    );
+  });
 
-    assert(typeof resultPt === "object", "should accept pt locale");
-    assert(typeof resultEn === "object", "should accept en locale");
+  await test("runRetryAttempts: retries with 1s/4s/16s backoff, then succeeds", async () => {
+    const delays: number[] = [];
+    let calls = 0;
+    const result = await runRetryAttempts(
+      async () => {
+        calls++;
+        return calls < 3
+          ? { success: false, error: "boom" }
+          : { success: true };
+      },
+      {
+        sleepFn: async (ms) => {
+          delays.push(ms);
+        },
+      },
+    );
+
+    assert(result.success, "should eventually succeed");
+    assert(
+      result.attempts === 3,
+      `expected 3 attempts, got ${result.attempts}`,
+    );
+    assert(
+      JSON.stringify(delays) === JSON.stringify([1000, 4000]),
+      `expected delays [1000, 4000], got ${JSON.stringify(delays)}`,
+    );
+  });
+
+  await test("runRetryAttempts: exhausts all 4 attempts, reports last error", async () => {
+    const delays: number[] = [];
+    let calls = 0;
+    const result = await runRetryAttempts(
+      async () => {
+        calls++;
+        return { success: false, error: `attempt-${calls}-failed` };
+      },
+      {
+        sleepFn: async (ms) => {
+          delays.push(ms);
+        },
+      },
+    );
+
+    assert(!result.success, "should fail after exhausting retries");
+    assert(
+      result.attempts === 4,
+      `expected 4 attempts, got ${result.attempts}`,
+    );
+    assert(calls === 4, `expected 4 attemptFn calls, got ${calls}`);
+    assert(
+      JSON.stringify(delays) === JSON.stringify(RETRY_DELAYS_MS),
+      `expected delays ${JSON.stringify(RETRY_DELAYS_MS)}, got ${JSON.stringify(delays)}`,
+    );
+    assert(
+      result.error === "attempt-4-failed",
+      `expected last error, got: ${result.error}`,
+    );
+  });
+
+  // ---------------------------------------------------------------------
+  // sendEmail — generic template-driven send + EmailLog
+  // ---------------------------------------------------------------------
+
+  await test("sendEmail: template not implemented — logs FAILED EmailLog", async () => {
+    const prisma = buildPrismaMock();
+
+    const result = await sendEmail(prisma, {
+      to: "owner@example.com",
+      template: "REMINDER",
+      locale: "pt",
+      condominiumId: "condo-1",
+      data: {
+        condominiumName: "x",
+        amount: "x",
+        paymentDate: "x",
+        receiptNumber: "x",
+      },
+    });
+
+    assert(
+      !result.success,
+      "should fail — REMINDER template isn't implemented yet",
+    );
+    const emailLogs = prisma._emailLogs();
+    assert(
+      emailLogs.length === 1,
+      `expected 1 EmailLog entry, got ${emailLogs.length}`,
+    );
+    assert(
+      emailLogs[0]!.status === "FAILED",
+      `expected FAILED, got ${emailLogs[0]!.status}`,
+    );
+  });
+
+  await test("sendEmail: first attempt fails, background retry succeeds — EmailLog eventually SENT", async () => {
+    const restoreResend = resendFailsThenSucceeds(1);
+    const restoreTimers = patchSetTimeoutToBeInstant();
+    try {
+      const prisma = buildPrismaMock();
+      const result = await sendEmail(prisma, {
+        to: "owner@example.com",
+        template: "RECEIPT",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data: {
+          condominiumName: "Test Condo",
+          amount: "10.00",
+          paymentDate: "01/01/2026",
+          receiptNumber: "REC-1",
+        },
+      });
+
+      assert(!result.success, "first attempt should fail");
+
+      await flushMicrotasks();
+
+      const emailLogs = prisma._emailLogs();
+      assert(
+        emailLogs.length === 1,
+        `expected 1 EmailLog entry, got ${emailLogs.length}`,
+      );
+      assert(
+        emailLogs[0]!.status === "SENT",
+        `expected eventual SENT after background retry, got ${emailLogs[0]!.status}`,
+      );
+    } finally {
+      restoreTimers();
+      restoreResend();
+    }
+  });
+
+  await test("sendEmail: all retries fail — EmailLog eventually FAILED", async () => {
+    const restoreResend = resendAlwaysFails("persistent outage");
+    const restoreTimers = patchSetTimeoutToBeInstant();
+    try {
+      const prisma = buildPrismaMock();
+      const result = await sendEmail(prisma, {
+        to: "owner@example.com",
+        template: "RECEIPT",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data: {
+          condominiumName: "Test Condo",
+          amount: "10.00",
+          paymentDate: "01/01/2026",
+          receiptNumber: "REC-2",
+        },
+      });
+
+      assert(!result.success, "first attempt should fail");
+      assert(
+        result.error === "persistent outage",
+        `expected first-attempt error, got: ${result.error}`,
+      );
+
+      await flushMicrotasks();
+
+      const emailLogs = prisma._emailLogs();
+      assert(
+        emailLogs[0]!.status === "FAILED",
+        `expected eventual FAILED after exhausting retries, got ${emailLogs[0]!.status}`,
+      );
+      assert(
+        emailLogs[0]!.error === "persistent outage",
+        `expected final error persisted, got: ${emailLogs[0]!.error}`,
+      );
+    } finally {
+      restoreTimers();
+      restoreResend();
+    }
+  });
+
+  // ---------------------------------------------------------------------
+  // getEmailLog — paginated, filterable query
+  // ---------------------------------------------------------------------
+
+  let seedIdCounter = 0;
+  function seedEmailLogs(
+    prisma: ReturnType<typeof buildPrismaMock>,
+    count: number,
+    overrides: Partial<MockEmailLog> = {},
+  ): void {
+    for (let i = 0; i < count; i++) {
+      prisma._emailLogs().push({
+        id: `seed-${++seedIdCounter}`,
+        type: "REMINDER",
+        recipientEmail: `owner-${i}@example.com`,
+        recipientId: null,
+        subject: `Subject ${i}`,
+        status: "SENT",
+        sentAt: new Date(),
+        error: null,
+        condominiumId: "condo-1",
+        createdAt: new Date(2026, 0, i + 1),
+        locale: "pt",
+        payload: null,
+        ...overrides,
+      });
+    }
+  }
+
+  await test("getEmailLog: paginates results ordered by createdAt desc", async () => {
+    const prisma = buildPrismaMock();
+    seedEmailLogs(prisma, 5, { condominiumId: "condo-1" });
+
+    const page1 = await getEmailLog(prisma, "condo-1", {
+      page: 1,
+      pageSize: 2,
+    });
+    assert(page1.total === 5, `expected total 5, got ${page1.total}`);
+    assert(page1.totalPages === 3, `expected 3 pages, got ${page1.totalPages}`);
+    assert(
+      page1.logs.length === 2,
+      `expected 2 logs, got ${page1.logs.length}`,
+    );
+    assert(
+      (page1.logs[0] as unknown as MockEmailLog).recipientEmail ===
+        "owner-4@example.com",
+      "most recently created log (createdAt = Jan 5th, i=4) should come first",
+    );
+
+    const page3 = await getEmailLog(prisma, "condo-1", {
+      page: 3,
+      pageSize: 2,
+    });
+    assert(
+      page3.logs.length === 1,
+      `expected 1 log on the last page, got ${page3.logs.length}`,
+    );
+  });
+
+  await test("getEmailLog: filters by status and scopes to condominiumId", async () => {
+    const prisma = buildPrismaMock();
+    seedEmailLogs(prisma, 3, { condominiumId: "condo-1", status: "SENT" });
+    seedEmailLogs(prisma, 2, {
+      condominiumId: "condo-1",
+      status: "FAILED",
+    });
+    // Different condominium — must never show up regardless of filters.
+    prisma._emailLogs().push({
+      id: "seed-condo-2-0",
+      type: "REMINDER",
+      recipientEmail: "other@example.com",
+      recipientId: null,
+      subject: "Other condo",
+      status: "FAILED",
+      sentAt: null,
+      error: "x",
+      condominiumId: "condo-2",
+      createdAt: new Date(),
+      locale: "pt",
+      payload: null,
+    });
+
+    const failedOnly = await getEmailLog(prisma, "condo-1", {
+      status: "FAILED",
+    });
+    assert(
+      failedOnly.total === 2,
+      `expected 2 FAILED logs for condo-1, got ${failedOnly.total}`,
+    );
+    assert(
+      failedOnly.logs.every(
+        (l) => (l as unknown as MockEmailLog).condominiumId === "condo-1",
+      ),
+      "should only return logs for the requested condominium",
+    );
+  });
+
+  // ---------------------------------------------------------------------
+  // resendEmail — retry a previously failed email from the log
+  // ---------------------------------------------------------------------
+
+  await test("resendEmail: not found — returns error", async () => {
+    const prisma = buildPrismaMock();
+    const result = await resendEmail(prisma, "missing-id");
+    assert(!result.success, "should fail for a missing EmailLog");
+  });
+
+  await test("resendEmail: RECEIPT type — rejects, points to resendReceiptEmail", async () => {
+    const prisma = buildPrismaMock();
+    prisma._emailLogs().push({
+      id: "log-receipt-1",
+      type: "RECEIPT",
+      recipientEmail: "owner@example.com",
+      recipientId: null,
+      subject: "Recibo",
+      status: "FAILED",
+      sentAt: null,
+      error: "boom",
+      condominiumId: "condo-1",
+      createdAt: new Date(),
+      locale: "pt",
+      payload: { amount: "10.00" },
+    });
+
+    const result = await resendEmail(prisma, "log-receipt-1");
+    assert(
+      !result.success,
+      "RECEIPT resend via resendEmail should be rejected",
+    );
+    assert(
+      result.error?.includes("resendReceiptEmail") ?? false,
+      `expected a pointer to resendReceiptEmail, got: ${result.error}`,
+    );
+  });
+
+  await test("resendEmail: missing payload/locale — returns error", async () => {
+    const prisma = buildPrismaMock();
+    prisma._emailLogs().push({
+      id: "log-no-payload",
+      type: "REMINDER",
+      recipientEmail: "owner@example.com",
+      recipientId: null,
+      subject: "Reminder",
+      status: "FAILED",
+      sentAt: null,
+      error: "boom",
+      condominiumId: "condo-1",
+      createdAt: new Date(),
+      locale: null,
+      payload: null,
+    });
+
+    const result = await resendEmail(prisma, "log-no-payload");
+    assert(!result.success, "should fail without stored payload/locale");
   });
 
   console.log(`\n${passed} passed, ${failed} failed\n`);
