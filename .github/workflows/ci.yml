@@ -10,6 +10,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect docs-only changes
+    runs-on: ubuntu-latest
+    # Always runs (no job-level `if:` here) — a job-level `if:` that evaluates
+    # false marks the job (and anything that `needs:` it) as "skipped", and
+    # skip can cascade to jobs that depend on it. Required status checks are
+    # fine with a job being skipped by GitHub itself, but we want the
+    # downstream Build/Smoke/Prisma jobs below to always actually run and
+    # report a real `success`, so this job always runs and the docs-only
+    # decision is made inside a step instead (see #322).
+    outputs:
+      docs_only: ${{ steps.check.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check whether every changed file is docs-only
+        id: check
+        run: |
+          # Only a pull_request has a meaningful base to diff against and a
+          # status check that matters before merge. A push to main (already
+          # merged) or any other trigger always runs the real jobs.
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          echo "Changed files:"
+          cat changed.txt
+          # "Docs-only" = every changed file is Markdown (*.md, anywhere) or
+          # under docs/ — covers docs/**, README.md, CLAUDE.md,
+          # .claude/team-profile.md and .github/ai-review/reviewer-prompt.md.
+          # An empty diff shouldn't happen on a real PR; treat it as "not
+          # docs-only" and run the real jobs rather than assume it's safe.
+          if [ -s changed.txt ] && ! grep -qvE '(^docs/|\.md$)' changed.txt; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: Unit tests
     runs-on: ubuntu-latest
@@ -62,6 +102,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    needs: changes
     # Dummy, non-secret values only — enough for `next build` to compile every
     # route (incl. `lib/supabase.ts`, which throws at import time if the
     # Supabase vars are unset). `lib/prisma.ts` defers DATABASE_URL validation
@@ -86,17 +127,24 @@ jobs:
           node-version: 24
           cache: npm
       - uses: actions/cache@v4
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           path: .next/cache
           key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.ts', '**/*.tsx') }}
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
       - run: npm ci
+        if: needs.changes.outputs.docs_only != 'true'
       - run: npm run build
+        if: needs.changes.outputs.docs_only != 'true'
+      - name: Docs-only change — skip build
+        if: needs.changes.outputs.docs_only == 'true'
+        run: echo "Docs-only PR (per the 'changes' job) — skipping next build."
 
   smoke:
     name: Smoke (next start)
     runs-on: ubuntu-latest
+    needs: changes
     # Fail fast instead of sitting on the default 6h if `next start` hangs
     # or the readiness loop never breaks.
     timeout-minutes: 15
@@ -113,10 +161,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+        if: needs.changes.outputs.docs_only != 'true'
       - run: npm run build
+        if: needs.changes.outputs.docs_only != 'true'
       - name: Start the built app
+        if: needs.changes.outputs.docs_only != 'true'
         run: nohup npm start > next-start.log 2>&1 &
       - name: Wait for the server and check for 500s
+        if: needs.changes.outputs.docs_only != 'true'
         run: |
           ready=0
           for i in $(seq 1 30); do
@@ -192,10 +244,14 @@ jobs:
             cat next-start.log
             exit 1
           fi
+      - name: Docs-only change — skip smoke test
+        if: needs.changes.outputs.docs_only == 'true'
+        run: echo "Docs-only PR (per the 'changes' job) — skipping the next start smoke test."
 
   prisma-schema-drift:
     name: Prisma schema drift
     runs-on: ubuntu-latest
+    needs: changes
     # Vanilla postgres:16 as the shadow database. The migrations don't rely on
     # any Supabase-only object (no `auth` schema, extensions, or RLS policies
     # referencing `auth.uid()` — checked with a grep over prisma/migrations/
@@ -225,11 +281,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+        if: needs.changes.outputs.docs_only != 'true'
       - name: Validate schema
+        if: needs.changes.outputs.docs_only != 'true'
         run: npx prisma validate
       - name: Apply migrations to the shadow database
+        if: needs.changes.outputs.docs_only != 'true'
         run: npx prisma migrate deploy
       - name: Diff applied migrations against schema.prisma
+        if: needs.changes.outputs.docs_only != 'true'
         run: |
           npx prisma migrate diff \
             --from-config-datasource \
@@ -238,6 +298,9 @@ jobs:
               echo "::error::Prisma schema drift detected — prisma/schema.prisma does not match the schema produced by prisma/migrations/. This usually means a model was edited without generating a migration. Run 'npx prisma migrate dev' locally, commit the generated migration, and push again.";
               exit 1;
             }
+      - name: Docs-only change — skip schema drift check
+        if: needs.changes.outputs.docs_only == 'true'
+        run: echo "Docs-only PR (per the 'changes' job) — skipping the Prisma schema drift check."
 
   i18n-parity:
     name: i18n parity
