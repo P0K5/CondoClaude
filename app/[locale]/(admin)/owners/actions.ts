@@ -13,6 +13,11 @@ import {
   deleteUser,
   changeRole,
 } from "@/services/user.service";
+import { sendEmail } from "@/services/email.service";
+import {
+  generateMagicLinkUrl,
+  getMagicLinkExpirationHours,
+} from "@/lib/auth/magic-link";
 import type { UserRole } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
@@ -73,22 +78,48 @@ export async function inviteUserAction(
       invitedBy: caller.id ?? caller.email ?? "unknown",
     });
 
-    // Trigger Auth.js magic link invitation email.
+    // Send Welcome email with magic link (non-blocking pattern).
     // We use a try/catch here so that a transient email failure does not roll
     // back the already-created user record — the admin can resend later.
     try {
-      // signIn with "email" provider sends the verification/magic-link email.
-      // redirect: false prevents Next.js from actually redirecting inside a
-      // Server Action (we return the result to the client instead).
-      await signIn("email", {
-        email: newUser.email,
-        callbackUrl: "/welcome",
-        redirect: false,
+      // Generate magic link URL for the Welcome email
+      const magicLinkUrl = await generateMagicLinkUrl(prisma, newUser.email);
+
+      // Fetch condominium details and unit identifier (if assigned)
+      const condominium = await prisma.condominium.findUnique({
+        where: { id: parsed.data.condominiumId },
+        select: { name: true, address: true },
+      });
+
+      let unitIdentifier = "—";
+      if (parsed.data.tenantUnitId) {
+        const unit = await prisma.unit.findUnique({
+          where: { id: parsed.data.tenantUnitId },
+          select: { identifier: true },
+        });
+        unitIdentifier = unit?.identifier ?? "—";
+      }
+
+      // Send Welcome email via email service
+      await sendEmail(prisma, {
+        to: newUser.email,
+        template: "WELCOME",
+        locale: "pt", // Welcome email is bilingual; use pt as the locale
+        condominiumId: parsed.data.condominiumId,
+        recipientId: newUser.id,
+        data: {
+          recipientName: newUser.name,
+          unitIdentifier,
+          condominiumName: condominium?.name ?? "Condominium",
+          condominiumAddress: condominium?.address,
+          magicLinkUrl,
+          expiresIn: getMagicLinkExpirationHours(),
+        },
       });
     } catch (emailErr) {
       // Log but do not surface email errors as hard failures.
       console.error(
-        "[inviteUserAction] Failed to send invitation email:",
+        "[inviteUserAction] Failed to send Welcome email:",
         emailErr,
       );
     }
