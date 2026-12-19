@@ -17,6 +17,7 @@ import {
   runRetryAttempts,
   RETRY_DELAYS_MS,
   TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER,
+  type ReceiptEmailData,
 } from "../email.service";
 import { resend } from "../../lib/resend";
 import { translate } from "../../lib/translate";
@@ -57,12 +58,17 @@ type MockUnit = {
 type MockQuota = {
   id: string;
   description: string;
+  type: string;
+  parentQuotaId: string | null;
 };
 
 type MockCharge = {
   id: string;
+  kind: string;
   quotaId: string;
   quota: MockQuota;
+  dueDate: Date;
+  parentCharge: { quota: { description: string } | null } | null;
 };
 
 type MockPayment = {
@@ -392,17 +398,43 @@ function makePayment(
     },
     charge: overrides.charge ?? {
       id: "charge-1",
+      kind: "BUDGET",
       quotaId: "quota-1",
       quota: {
         id: "quota-1",
         description: "March 2026 Fee",
+        type: "ORDINARY",
+        parentQuotaId: null,
       },
+      dueDate: new Date("2026-03-08"),
+      parentCharge: null,
     },
     registeredBy: overrides.registeredBy ?? {
       id: "user-1",
       name: "Admin User",
       email: "admin@example.com",
     },
+  };
+}
+
+/**
+ * Minimal valid `ReceiptEmailData` for tests that only care about
+ * `sendEmail()`'s generic plumbing (retries, EmailLog, onSettled) and don't
+ * assert on the rendered RECEIPT template's content.
+ */
+function dummyReceiptData(
+  overrides: Partial<ReceiptEmailData> = {},
+): ReceiptEmailData {
+  return {
+    recipientName: "Owner Name",
+    condominiumName: "Test Condo",
+    amount: "€ 10,00",
+    paymentMethod: "TRANSFER",
+    paymentDate: "01/01/2026",
+    receiptNumber: "REC-1",
+    lineItems: [],
+    portalUrl: "https://app.condogest.pt/pt/financial/payments",
+    ...overrides,
   };
 }
 
@@ -799,12 +831,7 @@ async function runTests() {
       template: "REMINDER",
       locale: "pt",
       condominiumId: "condo-1",
-      data: {
-        condominiumName: "x",
-        amount: "x",
-        paymentDate: "x",
-        receiptNumber: "x",
-      },
+      data: dummyReceiptData({ receiptNumber: "x" }),
     });
 
     assert(
@@ -836,12 +863,7 @@ async function runTests() {
         template: "RECEIPT",
         locale: "pt",
         condominiumId: "condo-1",
-        data: {
-          condominiumName: "Test Condo",
-          amount: "10.00",
-          paymentDate: "01/01/2026",
-          receiptNumber: "REC-1",
-        },
+        data: dummyReceiptData({ receiptNumber: "REC-1" }),
       });
 
       assert(!result.success, "first attempt should fail");
@@ -882,12 +904,7 @@ async function runTests() {
         template: "RECEIPT",
         locale: "pt",
         condominiumId: "condo-1",
-        data: {
-          condominiumName: "Test Condo",
-          amount: "10.00",
-          paymentDate: "01/01/2026",
-          receiptNumber: "REC-2",
-        },
+        data: dummyReceiptData({ receiptNumber: "REC-2" }),
       });
 
       assert(!result.success, "first attempt should fail");
@@ -935,12 +952,7 @@ async function runTests() {
           template: "RECEIPT",
           locale: "pt",
           condominiumId: "condo-1",
-          data: {
-            condominiumName: "Test Condo",
-            amount: "10.00",
-            paymentDate: "01/01/2026",
-            receiptNumber: "REC-5",
-          },
+          data: dummyReceiptData({ receiptNumber: "REC-5" }),
         },
         {
           onSettled: (settled) => {
@@ -989,12 +1001,7 @@ async function runTests() {
           template: "RECEIPT",
           locale: "pt",
           condominiumId: "condo-1",
-          data: {
-            condominiumName: "Test Condo",
-            amount: "10.00",
-            paymentDate: "01/01/2026",
-            receiptNumber: "REC-6",
-          },
+          data: dummyReceiptData({ receiptNumber: "REC-6" }),
         },
         {
           onSettled: (settled) => {
@@ -1037,12 +1044,7 @@ async function runTests() {
         template: "REMINDER",
         locale: "pt",
         condominiumId: "condo-1",
-        data: {
-          condominiumName: "x",
-          amount: "x",
-          paymentDate: "x",
-          receiptNumber: "x",
-        },
+        data: dummyReceiptData({ receiptNumber: "x" }),
       },
       {
         onSettled: (settled) => {
@@ -1088,12 +1090,7 @@ async function runTests() {
         template: "REMINDER",
         locale: "pt",
         condominiumId: "condo-1",
-        data: {
-          condominiumName: "x",
-          amount: "x",
-          paymentDate: "x",
-          receiptNumber: "x",
-        },
+        data: dummyReceiptData({ receiptNumber: "x" }),
       },
       {
         onSettled: async () => {
@@ -1391,12 +1388,7 @@ async function runTests() {
       template: "REMINDER",
       locale: "pt",
       condominiumId: "condo-1",
-      data: {
-        condominiumName: "x",
-        amount: "x",
-        paymentDate: "x",
-        receiptNumber: "x",
-      },
+      data: dummyReceiptData({ receiptNumber: "x" }),
     });
     assert(!original.success, "REMINDER has no template yet");
 
@@ -1455,12 +1447,7 @@ async function runTests() {
         template: "RECEIPT",
         locale: "pt",
         condominiumId: "condo-1",
-        data: {
-          condominiumName: "Test Condo",
-          amount: "10.00",
-          paymentDate: "01/01/2026",
-          receiptNumber: "REC-3",
-        },
+        data: dummyReceiptData({ receiptNumber: "REC-3" }),
       });
 
       assert(
@@ -1493,12 +1480,7 @@ async function runTests() {
         template: "RECEIPT",
         locale: "pt",
         condominiumId: "condo-1",
-        data: {
-          condominiumName: "Test Condo",
-          amount: "10.00",
-          paymentDate: "01/01/2026",
-          receiptNumber: "REC-4",
-        },
+        data: dummyReceiptData({ receiptNumber: "REC-4" }),
       });
 
       assert(
