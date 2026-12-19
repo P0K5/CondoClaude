@@ -11,8 +11,12 @@ import type {
 import { resend, EMAIL_FROM } from "@/lib/resend";
 import { translate } from "@/lib/translate";
 import { renderReceiptToBuffer } from "@/components/pdf/receipt-template";
-import { ReceiptEmail } from "@/components/emails/receipt-email";
+import { PaymentReceipt } from "@/emails/PaymentReceipt";
 import { describeCharge } from "@/lib/charge-description";
+import {
+  buildReceiptLineItems,
+  type ReceiptLineItem,
+} from "@/lib/receipt-line-items";
 
 // ---------------------------------------------------------------------------
 // Shared types
@@ -28,10 +32,17 @@ export interface EmailAttachment {
 /** Per-template typed data. Extend this union as new templates are built
  * (each in its own issue, per #56's "Update (2026-12-18)" scope note). */
 export interface ReceiptEmailData {
+  recipientName: string;
   condominiumName: string;
+  condominiumAddress?: string;
   amount: string; // formatted, e.g. "450.00"
+  paymentMethod: string;
   paymentDate: string; // formatted, e.g. "22/03/2026"
   receiptNumber: string;
+  /** Pre-grouped by Charge.kind, reserve-fund charges nested under their
+   * ordinary sibling — see lib/receipt-line-items.ts and issue #60. */
+  lineItems: ReceiptLineItem[];
+  portalUrl: string;
 }
 
 export type EmailTemplateData = ReceiptEmailData;
@@ -243,7 +254,7 @@ function renderTemplate(
           : `[${receiptData.condominiumName}] Receipt ${receiptData.receiptNumber}`;
       return {
         subject,
-        react: React.createElement(ReceiptEmail, {
+        react: React.createElement(PaymentReceipt, {
           locale,
           ...receiptData,
         }),
@@ -847,6 +858,14 @@ export async function sendReceiptEmail(
     // first attempt is awaited (see sendEmail()'s docstring) — onSettled
     // catches the audit trail up if a later background retry flips a
     // first-attempt failure to an eventual success (step 7b below).
+    const lineItems = buildReceiptLineItems(
+      allPaymentsForReceipt.map((p) => ({
+        amount: Number(p.amount),
+        charge: p.charge,
+      })),
+      tCharge,
+    );
+
     const emailResult = await sendEmail(
       prisma,
       {
@@ -856,10 +875,19 @@ export async function sendReceiptEmail(
         condominiumId: payment.condominiumId,
         recipientId: payment.unit.currentOwner?.id ?? null,
         data: {
+          recipientName: payment.unit.currentOwner?.name || "Unit Owner",
           condominiumName,
-          amount: payment.amount.toFixed(2),
+          condominiumAddress: condominiumAddress || undefined,
+          // The total across every charge sharing this receipt number, not
+          // just this one Payment row — matches the PDF's `receiptTotal`
+          // and the "Total pago" line the grouped breakdown below adds up
+          // to (see docs/design/epic-7-email-system-templates.md §1).
+          amount: `€ ${receiptTotal.toFixed(2).replace(".", ",")}`,
+          paymentMethod: payment.method,
           paymentDate: formatDateShort(payment.paymentDate),
           receiptNumber: payment.receiptNumber,
+          lineItems,
+          portalUrl: buildPortalUrl(locale, "/financial/payments"),
         },
         attachments: [
           {
@@ -1022,4 +1050,19 @@ function formatDateShort(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const year = date.getFullYear();
   return `${day}/${month}/${year}`;
+}
+
+/**
+ * Build an absolute, locale-prefixed app URL for an email CTA (e.g.
+ * "Ver no Portal"). Uses `NEXTAUTH_URL` (already required for Auth.js,
+ * see `.env.example`) as the base — emails are sent from background
+ * jobs/server actions with no request to derive an origin from.
+ */
+function buildPortalUrl(locale: Locale, path: string): string {
+  const base = (process.env.NEXTAUTH_URL ?? "http://localhost:3000").replace(
+    /\/$/,
+    "",
+  );
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return `${base}/${locale}${normalizedPath}`;
 }
