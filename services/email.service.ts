@@ -342,10 +342,17 @@ async function runAndPersist(
       // Persist BEFORE resolving the first-attempt deferred below:
       // sendEmail only awaits that deferred, so if it resolved first, the
       // caller could observe EmailLog still at PENDING for an instant.
-      await persistAttemptOutcome(prisma, emailLogId, result);
-      if (attempt === 1 && !firstAttemptSeen) {
-        firstAttemptSeen = true;
-        onFirstAttempt(result);
+      // `finally` guarantees the deferred still resolves even if persisting
+      // ever starts throwing (it doesn't today — persistAttemptOutcome
+      // swallows its own errors — but sendEmail hanging forever on a future
+      // regression there would be a far worse failure than a stale log row).
+      try {
+        await persistAttemptOutcome(prisma, emailLogId, result);
+      } finally {
+        if (attempt === 1 && !firstAttemptSeen) {
+          firstAttemptSeen = true;
+          onFirstAttempt(result);
+        }
       }
     },
   });
