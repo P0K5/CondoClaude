@@ -129,18 +129,29 @@ export function PaymentReceipt({
                 .filter((item) => item.kind === kind)
                 .map((item, index) => (
                   <React.Fragment key={`${kind}-${index}`}>
-                    <Text style={lineItemStyle}>
-                      • {item.label}{" "}
-                      <span style={lineItemAmountStyle}>{item.amount}</span>
-                    </Text>
+                    <Row>
+                      <Column>
+                        <Text style={lineItemTextStyle}>• {item.label}</Text>
+                      </Column>
+                      <Column style={lineItemAmountCellStyle}>
+                        <Text style={lineItemAmountTextStyle}>
+                          {item.amount}
+                        </Text>
+                      </Column>
+                    </Row>
                     {item.children?.map((child, childIndex) => (
-                      <Text
-                        key={`${kind}-${index}-${childIndex}`}
-                        style={lineItemChildStyle}
-                      >
-                        ↳ {child.label}{" "}
-                        <span style={lineItemAmountStyle}>{child.amount}</span>
-                      </Text>
+                      <Row key={`${kind}-${index}-${childIndex}`}>
+                        <Column>
+                          <Text style={lineItemChildTextStyle}>
+                            ↳ {child.label}
+                          </Text>
+                        </Column>
+                        <Column style={lineItemAmountCellStyle}>
+                          <Text style={lineItemChildAmountTextStyle}>
+                            {child.amount}
+                          </Text>
+                        </Column>
+                      </Row>
                     ))}
                   </React.Fragment>
                 ))}
@@ -239,21 +250,35 @@ const groupHrStyle: React.CSSProperties = {
   margin: "12px 0",
 };
 
-const lineItemStyle: React.CSSProperties = {
+// Table-based (Row/Column render actual <tr>/<td> via @react-email/components)
+// rather than flexbox — Outlook's Word rendering engine doesn't support
+// display: flex, so a flex-based label/amount split silently collapses
+// there. See docs/design/epic-7-email-system-templates.md's accessibility
+// notes and the issue's "table-based layouts" acceptance criterion.
+const lineItemTextStyle: React.CSSProperties = {
   fontSize: "14px",
   margin: "0 0 4px 0",
-  display: "flex",
-  justifyContent: "space-between",
 };
 
-const lineItemChildStyle: React.CSSProperties = {
-  ...lineItemStyle,
+const lineItemChildTextStyle: React.CSSProperties = {
+  ...lineItemTextStyle,
   marginLeft: "16px",
   color: "#64748B",
 };
 
-const lineItemAmountStyle: React.CSSProperties = {
+const lineItemAmountCellStyle: React.CSSProperties = {
+  textAlign: "right",
+  whiteSpace: "nowrap",
+};
+
+const lineItemAmountTextStyle: React.CSSProperties = {
+  ...lineItemTextStyle,
   fontWeight: 600,
+};
+
+const lineItemChildAmountTextStyle: React.CSSProperties = {
+  ...lineItemAmountTextStyle,
+  color: "#64748B",
 };
 
 const totalRowStyle: React.CSSProperties = {

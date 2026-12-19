@@ -24,6 +24,28 @@ describe("TicketNew", () => {
     expect(screen.getByText(/Alta/)).toBeInTheDocument();
   });
 
+  it("marks the decorative priority dot aria-hidden while the priority level stays real accessible text", () => {
+    const { container } = render(
+      <TicketNew
+        locale="pt"
+        condominiumName="Edifício Central"
+        reporterName="João Silva"
+        unitIdentifier="A"
+        ticketTitle="Fuga de água no hall"
+        category="Canalização"
+        priority="URGENT"
+        createdAt="22/03/2026"
+        ticketUrl="https://app.condogest.pt/tickets/1"
+      />,
+    );
+    const dot = container.querySelector('[aria-hidden="true"]');
+    expect(dot).not.toBeNull();
+    expect(dot).toHaveAttribute("aria-hidden", "true");
+    // The priority level itself must be real, readable text — not conveyed
+    // only via the hidden decorative dot's color.
+    expect(screen.getByText(/Urgente/)).toBeInTheDocument();
+  });
+
   it("renders English copy for the en locale", () => {
     render(
       <TicketNew

@@ -82,15 +82,13 @@ export function Announcement({
       condominiumAddress={condominiumAddress}
     >
       <span
-        role="img"
-        aria-label={t(locale, badge.labels)}
         style={{
           ...badgeStyle,
           backgroundColor: badge.background,
           color: badge.color,
         }}
       >
-        {badge.icon} {t(locale, badge.labels)}
+        <span aria-hidden="true">{badge.icon}</span> {t(locale, badge.labels)}
       </span>
 
       <Heading as="h2" style={titleStyle}>
