@@ -1059,10 +1059,16 @@ function formatDateShort(date: Date): string {
  * jobs/server actions with no request to derive an origin from.
  */
 function buildPortalUrl(locale: Locale, path: string): string {
-  const base = (process.env.NEXTAUTH_URL ?? "http://localhost:3000").replace(
-    /\/$/,
-    "",
-  );
+  const envBase = process.env.NEXTAUTH_URL;
+  if (!envBase && process.env.NODE_ENV === "production") {
+    // Same "fail loud now" rationale as lib/resend.ts's missing API key:
+    // a silent localhost fallback here means every customer-facing email
+    // CTA link is broken in production with no visible error.
+    console.error(
+      "[email.service] NEXTAUTH_URL is not set in production — email CTA links will point at localhost.",
+    );
+  }
+  const base = (envBase ?? "http://localhost:3000").replace(/\/$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   return `${base}/${locale}${normalizedPath}`;
 }

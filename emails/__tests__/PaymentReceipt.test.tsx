@@ -46,7 +46,7 @@ describe("PaymentReceipt", () => {
     expect(screen.getByText(/22 de março de 2026/)).toBeInTheDocument();
   });
 
-  it("renders a group header only for kinds present in lineItems", () => {
+  it("renders a group header for each kind present in lineItems", () => {
     renderReceipt();
     expect(screen.getByText("Quotas")).toBeInTheDocument();
     expect(screen.getByText("Penalidades")).toBeInTheDocument();
