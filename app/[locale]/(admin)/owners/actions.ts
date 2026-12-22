@@ -13,11 +13,6 @@ import {
   deleteUser,
   changeRole,
 } from "@/services/user.service";
-import { sendEmail } from "@/services/email.service";
-import {
-  generateMagicLinkUrl,
-  getMagicLinkExpirationHours,
-} from "@/lib/auth/magic-link";
 import type { UserRole } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
@@ -78,48 +73,30 @@ export async function inviteUserAction(
       invitedBy: caller.id ?? caller.email ?? "unknown",
     });
 
-    // Send Welcome email with magic link (non-blocking pattern).
+    // Trigger Auth.js's real magic-link flow (token generation/hashing and
+    // VerificationToken persistence are handled by Auth.js itself — see
+    // lib/auth.ts's sendVerificationRequest, which sends the branded Welcome
+    // template for a brand-new user like this one, vs. the plain magic-link
+    // email for a returning sign-in). Do NOT hand-roll a token here (#92
+    // review): Auth.js stores sha256(token + secret), not the raw token: a
+    // separately-generated token would never match on the callback and the
+    // user could not actually activate their account.
+    //
     // We use a try/catch here so that a transient email failure does not roll
     // back the already-created user record — the admin can resend later.
     try {
-      // Generate magic link URL for the Welcome email
-      const magicLinkUrl = await generateMagicLinkUrl(prisma, newUser.email);
-
-      // Fetch condominium details and unit identifier (if assigned)
-      const condominium = await prisma.condominium.findUnique({
-        where: { id: parsed.data.condominiumId },
-        select: { name: true, address: true },
-      });
-
-      let unitIdentifier = "—";
-      if (parsed.data.tenantUnitId) {
-        const unit = await prisma.unit.findUnique({
-          where: { id: parsed.data.tenantUnitId },
-          select: { identifier: true },
-        });
-        unitIdentifier = unit?.identifier ?? "—";
-      }
-
-      // Send Welcome email via email service
-      await sendEmail(prisma, {
-        to: newUser.email,
-        template: "WELCOME",
-        locale: "pt", // Welcome email is bilingual; use pt as the locale
-        condominiumId: parsed.data.condominiumId,
-        recipientId: newUser.id,
-        data: {
-          recipientName: newUser.name,
-          unitIdentifier,
-          condominiumName: condominium?.name ?? "Condominium",
-          condominiumAddress: condominium?.address,
-          magicLinkUrl,
-          expiresIn: getMagicLinkExpirationHours(),
-        },
+      // signIn with "email" provider sends the verification/magic-link email.
+      // redirect: false prevents Next.js from actually redirecting inside a
+      // Server Action (we return the result to the client instead).
+      await signIn("email", {
+        email: newUser.email,
+        callbackUrl: "/welcome",
+        redirect: false,
       });
     } catch (emailErr) {
       // Log but do not surface email errors as hard failures.
       console.error(
-        "[inviteUserAction] Failed to send Welcome email:",
+        "[inviteUserAction] Failed to send invitation email:",
         emailErr,
       );
     }
