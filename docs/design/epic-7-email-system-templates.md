@@ -1,10 +1,10 @@
 # Design Spec — Email System & Templates (Epic 7)
 
 > **Epic:** #21 — Email System & Templates
-> **Status:** Draft — Pending Senior Dev feasibility review
+> **Status:** Draft — Pending Senior Dev feasibility review. **Extended 2026-12-18** for the Epic 4.1/4.2 fee-model restructure: 4 new templates (AnnualBudgetActivation, MidYearRevision, PenaltyApplied, CreditApplied) and a revision of the Payment Receipt template for `Charge.kind` grouping. The additions are pending Tech Lead PM feasibility review, same as the original 7.
 > **Designer:** Design-Agent
-> **Date:** 2026-03-22
-> **Depends on:** Epic 1 Design System, Epic 4 Payments
+> **Date:** 2026-03-22 (original) / 2026-12-18 (extension)
+> **Depends on:** Epic 1 Design System, Epic 4 Payments, Epic 4.1/4.2 Fee Model Restructure
 
 ---
 
@@ -79,6 +79,13 @@ All emails share a common structure:
 **Recipient:** Unit owner
 **Attachment:** PDF receipt
 
+**Revised 2026-12-18 (Epic 4.1/4.2):** line items are no longer a flat list.
+Group by `Charge.kind` (`BUDGET`, `PENALTY`, `ADJUSTMENT`) and only render a
+group if the receipt contains at least one charge of that kind. Within the
+`BUDGET` group, a reserve-fund charge renders as an indented sub-line
+(`↳`) directly under the ordinary charge it belongs with, never as its own
+top-level row.
+
 ```
 ┌─ Header ─────────────────────────────────────────────┐
 │  🏢 CondoGest — [Condominium Name]                    │
@@ -91,13 +98,23 @@ All emails share a common structure:
 
   ┌────────────────────────────────────────────────┐
   │ Recibo / Receipt:    REC-2026-047              │
-  │ Valor / Amount:      € 900,00                  │
+  │ Valor / Amount:      € 1.022,50                │
   │ Método / Method:     Transferência Bancária     │
   │ Data / Date:         22 de março de 2026        │
   │                                                 │
-  │ Quotas pagas / Fees covered:                    │
-  │ • Quota Ordinária — Março 2026    € 450,00      │
-  │ • Quota Ordinária — Abril 2026    € 450,00      │
+  │ Quotas / Fees:                                  │
+  │ • Quota Ordinária — Março 2026      € 450,00    │
+  │     ↳ Fundo de Reserva               € 45,00    │
+  │ • Quota Ordinária — Abril 2026      € 450,00    │
+  │     ↳ Fundo de Reserva               € 45,00    │
+  │                                                 │
+  │ Penalidades / Penalties:                        │
+  │ • Penalidade — atraso Fev 2026       € 22,50    │
+  │                                                 │
+  │ Ajustes / Adjustments:                          │
+  │ • Ajuste manual — correção quota     € 10,00    │
+  │                                     ─────────    │
+  │ Total pago / Total paid:          € 1.022,50    │
   └────────────────────────────────────────────────┘
 
   O recibo em PDF encontra-se em anexo.
@@ -110,6 +127,25 @@ All emails share a common structure:
 │  Mensagem automática do CondoGest                     │
 └──────────────────────────────────────────────────────┘
 ```
+
+**Group labels:** "Quotas / Fees" (`BUDGET`), "Penalidades / Penalties"
+(`PENALTY`), "Ajustes / Adjustments" (`ADJUSTMENT`). Each group's items are
+ordered by `dueDate` ascending; within `BUDGET`, each ordinary charge is
+immediately followed by its reserve-fund sub-line before the next ordinary
+charge.
+
+**Props (additions):** `lineItems: { kind: 'BUDGET' | 'PENALTY' | 'ADJUSTMENT'; label: string; period?: string; amount: Decimal; children?: { label: string; amount: Decimal }[] }[]` — pre-grouped and pre-sorted by the caller; the template only renders, it does not re-derive grouping.
+
+[Tech question for Tech Lead PM: in the current schema, the reserve-fund ↔
+ordinary sibling relationship lives on `Quota.parentQuotaId` (the RF quota
+references its ordinary sibling), not on `Charge.parentChargeId` —
+`parentChargeId` is populated for `PENALTY`/`ADJUSTMENT` charges referencing
+the `BUDGET` charge they act on (see `daily-financial-sweep`). Please confirm
+in #56 whether the receipt-building code resolves the RF sub-line via
+`charge.quota.parentQuotaId` (matching the sibling charge by `unitId` +
+`dueDate`) or whether `parentChargeId` will also be populated for RF charges
+going forward — the design intent (RF always indented under its ordinary
+charge) holds either way, only the lookup path differs.]
 
 ### 2. Payment Reminder (Overdue)
 
@@ -273,6 +309,205 @@ All emails share a common structure:
         [Ver Dashboard / View Dashboard]
 ```
 
+### 8. Annual Budget Activation
+
+> Added 2026-12-18 for the Epic 4.1/4.2 fee-model restructure.
+
+**Trigger:** Admin activates an `AnnualBudget` (status → `ACTIVE`), including the first activation of a fiscal year's budget
+**Recipient:** All active owners of the condominium (bulk send)
+**Tone:** Informative, neutral-to-positive — this is routine condo governance, not a warning
+**Language:** Send in recipient's preferred language (not bilingual-inline)
+
+```
+┌─ Header ─────────────────────────────────────────────┐
+│  🏢 CondoGest — [Condominium Name]                    │
+└──────────────────────────────────────────────────────┘
+
+  Olá João,
+
+  O orçamento para o ano de 2026 foi aprovado e está
+  em vigor a partir de 1 de janeiro de 2026.
+  (The budget for 2026 has been approved and is in
+  effect from January 1, 2026.)
+
+  ┌────────────────────────────────────────────────┐
+  │ 📅 Orçamento 2026 — em vigor / Budget 2026 — active │
+  │                                                 │
+  │ Novas quotas mensais / New monthly instalments: │
+  │ • Quota Ordinária              € 450,00 / mês   │
+  │     ↳ Fundo de Reserva          € 45,00 / mês   │
+  │                                                 │
+  │ 12 prestações, com vencimento no dia 8 de       │
+  │ cada mês.                                       │
+  │ (12 instalments, due on the 8th of each month.) │
+  └────────────────────────────────────────────────┘
+
+  Pode consultar o orçamento completo no portal.
+  (You can view the full budget in the portal.)
+
+        [Ver Orçamento / View Budget]
+
+┌─ Footer ─────────────────────────────────────────────┐
+```
+
+**Props:** `condominiumName`, `ownerName`, `fiscalYear`, `effectiveDate` (derived from `effectiveFromMonth` + `dueDayOfMonth`), `feeLines: { label: string; monthlyAmount: Decimal; isReserveFund: boolean }[]` (RF lines rendered indented under their ordinary sibling, same rule as the receipt), `installments`, `dueDayOfMonth`, `portalUrl`.
+
+### 9. Mid-Year Budget Revision
+
+> Added 2026-12-18 for the Epic 4.1/4.2 fee-model restructure.
+
+**Trigger:** Admin revises an active budget mid-year (new `AnnualBudget` version supersedes the current one), which generates either new `ADJUSTMENT` charges or a `UnitCreditEntry` credit per affected unit
+**Recipient:** Owners of units affected by the revision
+**Tone:** Two distinct variants — a unit either owes more or receives a credit, never both in the same email. The "owe more" variant uses the same warning framing as Payment Reminder; the "credit" variant is friendly, closer to Credit Applied (§11).
+**Language:** Send in recipient's preferred language
+
+**Variant A — owes more (warning framing):**
+
+```
+  Olá João,
+
+  O orçamento do condomínio foi revisto. Em consequência,
+  foram geradas quotas de ajuste para a sua fração.
+  (The condominium's budget has been revised. As a result,
+  adjustment charges were generated for your unit.)
+
+  ┌─────────────────────────────────────────────────┐
+  │ ⚠️ Ajuste ao orçamento / Budget adjustment         │
+  │                                                  │
+  │ Meses afetados / Affected months:                │
+  │ • Março 2026   + € 25,00                         │
+  │ • Abril 2026   + € 25,00                         │
+  │                             ─────────            │
+  │   Total adicional:          € 50,00              │
+  └─────────────────────────────────────────────────┘
+
+  Estas quotas de ajuste seguem as mesmas regras de
+  pagamento e vencimento das restantes quotas.
+  (These adjustment charges follow the same payment and
+  due-date rules as other fees.)
+
+         [Ver detalhes / View Details]
+```
+
+**Variant B — credit applied (friendly framing):**
+
+```
+  Olá João,
+
+  O orçamento do condomínio foi revisto. Em consequência,
+  foi atribuído um crédito à sua fração.
+  (The condominium's budget has been revised. As a result,
+  a credit was applied to your unit.)
+
+  ┌─────────────────────────────────────────────────┐
+  │ ✅ Crédito atribuído / Credit applied             │
+  │                                                  │
+  │ Meses afetados / Affected months:                │
+  │ • Março 2026   − € 15,00                         │
+  │ • Abril 2026    − € 15,00                        │
+  │                             ─────────            │
+  │   Crédito total:            € 30,00              │
+  │                                                  │
+  │ Este valor será usado automaticamente para       │
+  │ pagar as suas próximas quotas.                   │
+  │ (This amount will be used automatically to pay   │
+  │ your upcoming fees.)                             │
+  └─────────────────────────────────────────────────┘
+
+         [Ver detalhes / View Details]
+```
+
+**Props:** `condominiumName`, `ownerName`, `fiscalYear`, `revisionVersion`, `variant: 'MORE_OWED' | 'CREDIT'`, `affectedMonths: { label: string; amount: Decimal }[]` (signed for display: `+` for `MORE_OWED`, `−` for `CREDIT`), `totalAmount: Decimal`, `portalUrl`. `MORE_OWED` corresponds to new `ADJUSTMENT` charges created per affected month; `CREDIT` corresponds to a positive `UnitCreditEntry` (source `BUDGET_REVISION`) added to the unit's balance.
+
+### 10. Penalty Applied
+
+> Added 2026-12-18 for the Epic 4.1/4.2 fee-model restructure.
+
+**Trigger:** The daily financial-sweep cron creates a `PENALTY` charge against an overdue charge once the condominium's grace period (`penaltyGracePeriodDays`) has elapsed
+**Recipient:** Unit owner
+**Tone:** Factual, not punitive — state what happened and what's now due, nothing more. No red/urgent iconography; this is a routine, rules-based consequence, not an escalation.
+**Language:** Send in recipient's preferred language
+
+```
+┌─ Header ─────────────────────────────────────────────┐
+│  🏢 CondoGest — [Condominium Name]                    │
+└──────────────────────────────────────────────────────┘
+
+  Olá João,
+
+  O prazo de carência para o pagamento abaixo terminou e
+  foi aplicada uma penalidade por atraso, de acordo com o
+  regulamento do condomínio.
+  (The grace period for the payment below has ended and a
+  late-payment penalty has been applied, per the
+  condominium's by-laws.)
+
+  ┌────────────────────────────────────────────────┐
+  │ Quota em atraso / Overdue charge:                │
+  │ Quota Ordinária — Fevereiro 2026    € 450,00    │
+  │ Vencimento / Due date:    08/02/2026            │
+  │                                                 │
+  │ Penalidade aplicada / Penalty applied: € 22,50  │
+  │                                     ─────────    │
+  │ Total agora devido / Total now due:  € 472,50   │
+  └────────────────────────────────────────────────┘
+
+  Para evitar novas penalidades, regularize o pagamento
+  o mais rapidamente possível.
+  (To avoid further penalties, please settle the payment
+  as soon as possible.)
+
+         [Ver detalhes / View Details]
+
+┌─ Footer ─────────────────────────────────────────────┐
+```
+
+**Props:** `condominiumName`, `ownerName`, `originalCharge: { label: string; amount: Decimal; dueDate: Date }`, `penaltyAmount: Decimal`, `penaltyBasis?: 'PERCENTAGE' | 'FLAT'`, `totalNowDue: Decimal` (= `originalCharge.amount` outstanding + `penaltyAmount`), `portalUrl`. Links the new `PENALTY` charge to `originalCharge` via `Charge.parentChargeId`.
+
+### 11. Credit Applied
+
+> Added 2026-12-18 for the Epic 4.1/4.2 fee-model restructure.
+
+**Trigger:** A `UnitCreditEntry` (from an overpayment or a §9 `MORE_OWED`/`CREDIT` revision) is automatically applied to pay down one of the owner's charges
+**Recipient:** Unit owner
+**Tone:** Good news — the friendliest of the transactional emails; closer to Payment Receipt than to Payment Reminder/Penalty Applied in framing
+**Language:** Send in recipient's preferred language
+
+```
+┌─ Header ─────────────────────────────────────────────┐
+│  🏢 CondoGest — [Condominium Name]                    │
+└──────────────────────────────────────────────────────┘
+
+  Olá João,
+
+  Boas notícias: usámos o seu saldo de crédito para pagar
+  uma das suas quotas.
+  (Good news: we used your credit balance to pay one of
+  your fees.)
+
+  ┌────────────────────────────────────────────────┐
+  │ ✅ Crédito aplicado / Credit applied             │
+  │                                                 │
+  │ Valor aplicado / Amount applied:    € 45,00    │
+  │ Quota paga / Fee paid:                          │
+  │   Quota Ordinária — Maio 2026                   │
+  │                                                 │
+  │ Saldo de crédito restante / Remaining credit:   │
+  │   € 15,00                                       │
+  └────────────────────────────────────────────────┘
+
+  Este saldo continuará a ser usado automaticamente nas
+  próximas quotas.
+  (This balance will continue to be used automatically
+  against your upcoming fees.)
+
+        [Ver no Portal / View in Portal]
+
+┌─ Footer ─────────────────────────────────────────────┐
+```
+
+**Props:** `condominiumName`, `ownerName`, `creditAmountApplied: Decimal`, `chargeAppliedTo: { label: string; period: string }`, `remainingCreditBalance: Decimal` (omit the "remaining balance" line entirely, not show "€0,00", when it is zero), `portalUrl`.
+
 ---
 
 ## Email Preview (Admin Feature)
@@ -315,4 +550,4 @@ Admins can preview how emails look before the system sends them:
 
 1. **Bilingual approach:** Full bilingual in every email (PT + EN side by side) or send in recipient's preferred language? → *Recommendation: Send in recipient's preferred language (from user.locale field). Simpler, cleaner, and respects the user's choice. Bilingual only for the welcome email (since we don't know preference yet).*
 2. **Email sending domain:** Which domain for the "from" address? → *[Tech question for Senior Dev — affects Resend setup]*
-3. **Retry policy:** How many retries on failed email delivery? → *[Tech question for Senior Dev]* *UX note: Admin should see delivery status in the email log (Sent, Failed, Retrying).*
+3. **Retry policy — RESOLVED (2026-12-18, see #56):** 3 retries with exponential backoff (1s / 4s / 16s). Each outgoing email is tracked through a `PENDING → SENT` or `PENDING → FAILED` status. *UX note (unchanged): the admin-facing email log must show this final per-message status (Sent / Failed) so a failed delivery is visible and actionable rather than silent; intermediate retry attempts don't need their own UI state — only the terminal outcome.*
