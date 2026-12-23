@@ -170,7 +170,11 @@ describe("resolveVerificationEmailPlan", () => {
     expect(plan.data.condominiumName).toBe("—");
   });
 
-  it("returns 'skip' for a first-time user during E2E runs, without looking up the condominium", async () => {
+  it("returns 'plain' for a first-time user during E2E runs, without looking up the condominium", async () => {
+    // During E2E, every user — first-time or returning — resolves to
+    // "plain" and falls through to sendMagicLinkEmail in lib/auth.ts,
+    // which already has its own proven E2E_TESTING no-op guard. No
+    // separate "don't send" mechanism needed here.
     process.env.E2E_TESTING = "true";
     const prisma = buildPrismaMock({
       user: {
@@ -190,7 +194,7 @@ describe("resolveVerificationEmailPlan", () => {
       86400,
     );
 
-    expect(plan.kind).toBe("skip");
+    expect(plan.kind).toBe("plain");
     expect(prisma.condominium.findUnique).not.toHaveBeenCalled();
   });
 });

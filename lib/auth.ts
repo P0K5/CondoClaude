@@ -43,8 +43,6 @@ const authConfig: NextAuthConfig = {
             provider.maxAge ?? 24 * 60 * 60,
           );
 
-          if (plan.kind === "skip") return;
-
           if (plan.kind === "welcome") {
             await sendEmail(prisma, {
               to: identifier,

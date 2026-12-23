@@ -16,18 +16,19 @@ export type VerificationEmailPlan =
       condominiumId: string;
       data: WelcomeEmailData;
     }
-  | { kind: "plain" }
-  | { kind: "skip" };
+  | { kind: "plain" };
 
 /**
  * A user who has never signed in before (`lastLoginAt` is still null — set
  * exclusively by lib/auth.ts's `jwt` callback, on sign-in) is activating
  * their account for the first time via this magic link: send the branded
  * Welcome template (#60/#92) instead of the plain sign-in email every
- * *returning* user gets. During E2E runs, skip sending the Welcome email
- * entirely (same intent as `sendMagicLinkEmail`'s own `E2E_TESTING` guard —
- * `services/email.service.ts`'s `sendEmail` has no such guard of its own,
- * so this path needs one here instead).
+ * *returning* user gets. During E2E runs, always resolve to `"plain"`
+ * regardless of `lastLoginAt` — `sendMagicLinkEmail` (lib/auth/email.ts)
+ * already has its own `E2E_TESTING` guard that no-ops before calling
+ * Resend, so every user (first-time or returning) ends up on that same,
+ * already-proven-safe path during E2E, rather than this module having a
+ * second, separate "don't actually send" mechanism of its own.
  */
 export async function resolveVerificationEmailPlan(
   prisma: PrismaClient,
@@ -51,12 +52,12 @@ export async function resolveVerificationEmailPlan(
     },
   });
 
-  if (!user || user.lastLoginAt !== null) {
+  if (
+    !user ||
+    user.lastLoginAt !== null ||
+    process.env.E2E_TESTING === "true"
+  ) {
     return { kind: "plain" };
-  }
-
-  if (process.env.E2E_TESTING === "true") {
-    return { kind: "skip" };
   }
 
   const condominium = await prisma.condominium.findUnique({
@@ -79,7 +80,10 @@ export async function resolveVerificationEmailPlan(
       condominiumName: condominium?.name ?? "—",
       condominiumAddress: condominium?.address ?? undefined,
       magicLinkUrl,
-      expiresIn: Math.max(1, Math.round(maxAgeSeconds / 3600)),
+      // floor, not round: rounding up (e.g. 5400s -> "2 hours") would
+      // overstate the actual expiry ("expires in 2 hours" when it's really
+      // 1.5h) — the wrong direction for a user-facing deadline claim.
+      expiresIn: Math.max(1, Math.floor(maxAgeSeconds / 3600)),
     },
   };
 }
