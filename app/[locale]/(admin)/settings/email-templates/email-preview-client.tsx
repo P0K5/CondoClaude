@@ -51,8 +51,8 @@ export function EmailPreviewClient() {
 
   // Type assertion: we know at runtime that previewProps matches Component's requirements
   // based on selectedTemplate, but TypeScript can't prove this statically
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const renderPreview = () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return <Component {...(previewProps as any)} />;
   };
 
