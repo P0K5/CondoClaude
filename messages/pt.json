@@ -704,6 +704,19 @@
       "previewSizeLabel": "Tamanho da visualização:",
       "previewSizeMobile": "📱 Telemóvel (375px)",
       "previewSizeDesktop": "💻 Computador (600px)",
+      "templates": {
+        "PaymentReceipt": "Recibo de Pagamento",
+        "PaymentReminder": "Aviso de Pagamento Atrasado",
+        "Announcement": "Anúncio Geral",
+        "TicketNew": "Novo Ticket de Suporte",
+        "TicketUpdate": "Atualização de Ticket",
+        "Welcome": "Boas-vindas / Ativação",
+        "MonthlySummary": "Resumo Mensal",
+        "AnnualBudgetActivation": "Ativação do Orçamento Anual",
+        "MidYearRevision": "Revisão Orçamentária Mid-Year",
+        "PenaltyApplied": "Penalidade Aplicada",
+        "CreditApplied": "Crédito Aplicado"
+      },
       "welcomeAlwaysBilingualNote": "Este email é sempre bilingue (PT+EN na mesma mensagem), porque o idioma do destinatário ainda não é conhecido no momento do convite — o alternador acima não altera a pré-visualização."
     }
   },

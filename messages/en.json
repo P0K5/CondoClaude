@@ -704,6 +704,19 @@
       "previewSizeLabel": "Preview size:",
       "previewSizeMobile": "📱 Mobile (375px)",
       "previewSizeDesktop": "💻 Desktop (600px)",
+      "templates": {
+        "PaymentReceipt": "Payment Receipt",
+        "PaymentReminder": "Payment Reminder (Overdue)",
+        "Announcement": "General Announcement",
+        "TicketNew": "New Ticket Notification",
+        "TicketUpdate": "Ticket Status Update",
+        "Welcome": "Welcome / Account Activation",
+        "MonthlySummary": "Monthly Summary",
+        "AnnualBudgetActivation": "Annual Budget Activation",
+        "MidYearRevision": "Mid-Year Budget Revision",
+        "PenaltyApplied": "Penalty Applied",
+        "CreditApplied": "Credit Applied"
+      },
       "welcomeAlwaysBilingualNote": "This email is always bilingual (PT+EN in the same message), since the recipient's language isn't known yet at invite time — the toggle above has no effect on this preview."
     }
   },

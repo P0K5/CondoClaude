@@ -4,6 +4,7 @@ import { setRequestLocale } from "next-intl/server";
 import { getServerSession } from "@/lib/auth/session";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmailPreviewClient } from "./email-preview-client";
+import { resolveEmailTemplatesPageAccess } from "./access";
 
 interface EmailTemplatesPageProps {
   params: Promise<{ locale: string }>;
@@ -16,20 +17,9 @@ export default async function EmailTemplatesPage({
 
   setRequestLocale(locale);
 
-  if (!session?.user?.condominiumId) {
-    return redirect({ href: "/auth/signin", locale });
-  }
-
-  // Admin-only per issue #65 — this route has no `/admin/` URL segment, so
-  // src/proxy.ts's isAdminPath() middleware check never applies to it (it
-  // only matches paths literally starting with `/<locale>/admin/`); the
-  // page must gate itself. Matches the redirect target the middleware uses
-  // for the same AccessDenied case on routes it does cover.
-  if (session.user.role !== "ADMIN") {
-    return redirect({
-      href: { pathname: "/auth/error", query: { error: "AccessDenied" } },
-      locale,
-    });
+  const access = resolveEmailTemplatesPageAccess(session);
+  if (access.action === "redirect") {
+    return redirect({ href: access.href, locale });
   }
 
   const t = await getTranslations("settings.emailTemplates");

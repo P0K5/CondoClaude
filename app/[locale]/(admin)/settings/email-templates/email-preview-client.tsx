@@ -19,6 +19,92 @@ import { type MidYearRevisionVariant } from "@/emails/MidYearRevision";
 
 type PreviewWidth = "mobile" | "desktop";
 
+type Renderer = (
+  locale: "pt" | "en",
+  midYearVariant: MidYearRevisionVariant,
+) => React.ReactElement;
+
+// Each entry is written against TEMPLATE_REGISTRY's own literal key, not a
+// union-typed variable — that's what lets TypeScript correlate each
+// component with its own previewProps shape with zero `any`/casts.
+// Indexing TEMPLATE_REGISTRY[selectedTemplate] directly in JSX loses that
+// correlation, since `selectedTemplate: EmailTemplate` is a union: the
+// resulting Component would be typed as the union of all 11 components,
+// which JSX then requires props satisfying the *intersection* of all 11
+// prop types — something no single template's previewProps can satisfy.
+const RENDERERS: Record<EmailTemplate, Renderer> = {
+  PaymentReceipt: (locale) => (
+    <TEMPLATE_REGISTRY.PaymentReceipt.component
+      {...TEMPLATE_REGISTRY.PaymentReceipt.previewProps}
+      locale={locale}
+    />
+  ),
+  PaymentReminder: (locale) => (
+    <TEMPLATE_REGISTRY.PaymentReminder.component
+      {...TEMPLATE_REGISTRY.PaymentReminder.previewProps}
+      locale={locale}
+    />
+  ),
+  Announcement: (locale) => (
+    <TEMPLATE_REGISTRY.Announcement.component
+      {...TEMPLATE_REGISTRY.Announcement.previewProps}
+      locale={locale}
+    />
+  ),
+  TicketNew: (locale) => (
+    <TEMPLATE_REGISTRY.TicketNew.component
+      {...TEMPLATE_REGISTRY.TicketNew.previewProps}
+      locale={locale}
+    />
+  ),
+  TicketUpdate: (locale) => (
+    <TEMPLATE_REGISTRY.TicketUpdate.component
+      {...TEMPLATE_REGISTRY.TicketUpdate.previewProps}
+      locale={locale}
+    />
+  ),
+  // Welcome takes no `locale` prop at all — it's always bilingual (PT+EN
+  // in the same email), by design, since the recipient's locale is
+  // unknown at invite time. See the inline note rendered below when it's
+  // selected.
+  Welcome: () => (
+    <TEMPLATE_REGISTRY.Welcome.component
+      {...TEMPLATE_REGISTRY.Welcome.previewProps}
+    />
+  ),
+  MonthlySummary: (locale) => (
+    <TEMPLATE_REGISTRY.MonthlySummary.component
+      {...TEMPLATE_REGISTRY.MonthlySummary.previewProps}
+      locale={locale}
+    />
+  ),
+  AnnualBudgetActivation: (locale) => (
+    <TEMPLATE_REGISTRY.AnnualBudgetActivation.component
+      {...TEMPLATE_REGISTRY.AnnualBudgetActivation.previewProps}
+      locale={locale}
+    />
+  ),
+  MidYearRevision: (locale, midYearVariant) => (
+    <TEMPLATE_REGISTRY.MidYearRevision.component
+      {...TEMPLATE_REGISTRY.MidYearRevision.previewProps}
+      locale={locale}
+      variant={midYearVariant}
+    />
+  ),
+  PenaltyApplied: (locale) => (
+    <TEMPLATE_REGISTRY.PenaltyApplied.component
+      {...TEMPLATE_REGISTRY.PenaltyApplied.previewProps}
+      locale={locale}
+    />
+  ),
+  CreditApplied: (locale) => (
+    <TEMPLATE_REGISTRY.CreditApplied.component
+      {...TEMPLATE_REGISTRY.CreditApplied.previewProps}
+      locale={locale}
+    />
+  ),
+};
+
 export function EmailPreviewClient() {
   const t = useTranslations("settings.emailTemplates");
   const [selectedTemplate, setSelectedTemplate] =
@@ -28,33 +114,11 @@ export function EmailPreviewClient() {
   const [midYearVariant, setMidYearVariant] =
     useState<MidYearRevisionVariant>("MORE_OWED");
 
-  const template = TEMPLATE_REGISTRY[selectedTemplate];
-  const Component = template.component;
-
-  // Get the preview props and adjust locale
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let previewProps: any = {
-    ...template.previewProps,
-    locale: previewLocale,
-  };
-
-  // Special handling for MidYearRevision to allow variant selection
-  if (selectedTemplate === "MidYearRevision" && "variant" in previewProps) {
-    previewProps = {
-      ...previewProps,
-      variant: midYearVariant,
-    };
-  }
-
   const widthClass = previewWidth === "mobile" ? "max-w-sm" : "max-w-2xl";
   const containerWidth = previewWidth === "mobile" ? 375 : 600;
 
-  // Type assertion: we know at runtime that previewProps matches Component's requirements
-  // based on selectedTemplate, but TypeScript can't prove this statically
-  const renderPreview = () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return <Component {...(previewProps as any)} />;
-  };
+  const renderPreview = () =>
+    RENDERERS[selectedTemplate](previewLocale, midYearVariant);
 
   return (
     <div className="flex flex-col h-full gap-6">
@@ -80,7 +144,7 @@ export function EmailPreviewClient() {
               <SelectContent>
                 {TEMPLATE_LIST.map((tmpl) => (
                   <SelectItem key={tmpl} value={tmpl}>
-                    {TEMPLATE_REGISTRY[tmpl].label[previewLocale]}
+                    {t(`templates.${tmpl}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -135,18 +199,14 @@ export function EmailPreviewClient() {
               <Button
                 variant={midYearVariant === "MORE_OWED" ? "default" : "outline"}
                 size="sm"
-                onClick={() =>
-                  setMidYearVariant("MORE_OWED" as MidYearRevisionVariant)
-                }
+                onClick={() => setMidYearVariant("MORE_OWED")}
               >
                 {t("variantMoreOwed")}
               </Button>
               <Button
                 variant={midYearVariant === "CREDIT" ? "default" : "outline"}
                 size="sm"
-                onClick={() =>
-                  setMidYearVariant("CREDIT" as MidYearRevisionVariant)
-                }
+                onClick={() => setMidYearVariant("CREDIT")}
               >
                 {t("variantCredit")}
               </Button>
