@@ -216,6 +216,24 @@ export const infoBoxStyle: React.CSSProperties = {
   margin: "20px 0",
 };
 
+/** "Good news" variant of infoBoxStyle — shared by MidYearRevision's CREDIT
+ * variant and CreditApplied (docs/design/epic-7-email-system-templates.md
+ * §9, §11), both framed as friendly/positive outcomes. */
+export const successBoxStyle: React.CSSProperties = {
+  ...infoBoxStyle,
+  backgroundColor: "#ECFDF5",
+  borderColor: "#A7F3D0",
+};
+
+/** "Owe more" variant of infoBoxStyle — same amber tokens as
+ * PaymentReminder's warning box (§2), shared by MidYearRevision's
+ * MORE_OWED variant (§9). */
+export const warningBoxStyle: React.CSSProperties = {
+  ...infoBoxStyle,
+  backgroundColor: "#FFFBEB",
+  borderColor: "#FDE68A",
+};
+
 export const ctaButtonStyle: React.CSSProperties = {
   backgroundColor: emailTokens.ctaBackground,
   color: emailTokens.ctaText,

@@ -73,7 +73,15 @@ export async function inviteUserAction(
       invitedBy: caller.id ?? caller.email ?? "unknown",
     });
 
-    // Trigger Auth.js magic link invitation email.
+    // Trigger Auth.js's real magic-link flow (token generation/hashing and
+    // VerificationToken persistence are handled by Auth.js itself — see
+    // lib/auth.ts's sendVerificationRequest, which sends the branded Welcome
+    // template for a brand-new user like this one, vs. the plain magic-link
+    // email for a returning sign-in). Do NOT hand-roll a token here (#92
+    // review): Auth.js stores sha256(token + secret), not the raw token: a
+    // separately-generated token would never match on the callback and the
+    // user could not actually activate their account.
+    //
     // We use a try/catch here so that a transient email failure does not roll
     // back the already-created user record — the admin can resend later.
     try {

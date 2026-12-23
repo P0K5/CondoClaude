@@ -1596,6 +1596,51 @@ async function runTests() {
     }
   });
 
+  // ── Welcome email: sent successfully with magic link ─────────────────────────
+
+  await test("sendEmail: WELCOME email sent successfully", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+
+      const result = await sendEmail(prisma, {
+        to: "newowner@example.com",
+        template: "WELCOME",
+        locale: "pt",
+        condominiumId: "condo-1",
+        recipientId: "user-1",
+        data: {
+          recipientName: "João Silva",
+          unitIdentifier: "A01",
+          condominiumName: "Edifício Central",
+          condominiumAddress: "Rua das Flores, 12, Lisboa",
+          magicLinkUrl:
+            "https://app.condogest.pt/api/auth/callback/email?token=abc123&email=newowner@example.com",
+          expiresIn: 24,
+        },
+      });
+
+      assert(result.success, `expected success, got error: ${result.error}`);
+
+      const logs = prisma._emailLogs();
+      assert(logs.length === 1, `expected 1 email log, got ${logs.length}`);
+
+      const log = logs[0]!;
+      assert(log.type === "WELCOME", `expected type WELCOME, got ${log.type}`);
+      assert(
+        log.subject.includes("CondoGest"),
+        `expected subject to include 'CondoGest', got: ${log.subject}`,
+      );
+      assert(log.status === "SENT", `expected status SENT, got ${log.status}`);
+      assert(
+        log.recipientEmail === "newowner@example.com",
+        `expected recipient email newowner@example.com, got ${log.recipientEmail}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed\n`);
   process.exit(failed > 0 ? 1 : 0);
 }

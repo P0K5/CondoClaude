@@ -15,6 +15,7 @@ import { PaymentReceipt } from "@/emails/PaymentReceipt";
 import { PaymentReminder } from "@/emails/PaymentReminder";
 import type { OverdueCharge } from "@/emails/PaymentReminder";
 import { MonthlySummary } from "@/emails/MonthlySummary";
+import { Welcome } from "@/emails/Welcome";
 import { describeCharge } from "@/lib/charge-description";
 import {
   buildReceiptLineItems,
@@ -84,10 +85,20 @@ export interface MonthlySummaryEmailData {
   dashboardUrl: string;
 }
 
+export interface WelcomeEmailData {
+  recipientName: string;
+  unitIdentifier: string;
+  condominiumName: string;
+  condominiumAddress?: string;
+  magicLinkUrl: string;
+  expiresIn: number; // hours
+}
+
 export type EmailTemplateData =
   | ReceiptEmailData
   | ReminderEmailData
-  | MonthlySummaryEmailData;
+  | MonthlySummaryEmailData
+  | WelcomeEmailData;
 
 export interface SendEmailParams {
   to: string;
@@ -330,11 +341,26 @@ function renderTemplate(
         }),
       };
     }
-    // ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE, WELCOME,
-    // ANNUAL_BUDGET_ACTIVATION, MID_YEAR_REVISION, PENALTY_APPLIED and
-    // CREDIT_APPLIED templates are built by their own issues (see #56
-    // "Update (2026-12-18)") — the enum + EmailLog schema already support
-    // them so those issues don't each need their own Prisma migration.
+    case "WELCOME": {
+      const welcomeData = data as WelcomeEmailData;
+      const subject = "Bem-vindo ao CondoGest / Welcome to CondoGest";
+      return {
+        subject,
+        react: React.createElement(Welcome, {
+          recipientName: welcomeData.recipientName,
+          unitIdentifier: welcomeData.unitIdentifier,
+          condominiumName: welcomeData.condominiumName,
+          condominiumAddress: welcomeData.condominiumAddress,
+          magicLinkUrl: welcomeData.magicLinkUrl,
+          expiresIn: welcomeData.expiresIn,
+        }),
+      };
+    }
+    // ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE, ANNUAL_BUDGET_ACTIVATION,
+    // MID_YEAR_REVISION, PENALTY_APPLIED and CREDIT_APPLIED templates are
+    // built by their own issues (see #56 "Update (2026-12-18)") — the
+    // enum + EmailLog schema already support them so those issues don't
+    // each need their own Prisma migration.
     default:
       throw new TemplateNotImplementedError(template);
   }
