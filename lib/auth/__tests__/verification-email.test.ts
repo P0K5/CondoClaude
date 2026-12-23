@@ -145,6 +145,31 @@ describe("resolveVerificationEmailPlan", () => {
     expect(plan.data.unitIdentifier).toBe("—");
   });
 
+  it("falls back to '—' (not an English word) when the condominium lookup finds nothing", async () => {
+    const prisma = buildPrismaMock({
+      user: {
+        id: "user-6",
+        name: "Sofia Martins",
+        lastLoginAt: null,
+        condominiumId: "condo-missing",
+        ownedUnits: [],
+        tenantUnit: null,
+      },
+      condominium: null,
+    });
+
+    const plan = await resolveVerificationEmailPlan(
+      prisma,
+      "sofia@example.com",
+      "https://app.condogest.pt/api/auth/callback/email?token=t&email=sofia@example.com",
+      86400,
+    );
+
+    expect(plan.kind).toBe("welcome");
+    if (plan.kind !== "welcome") throw new Error("unreachable");
+    expect(plan.data.condominiumName).toBe("—");
+  });
+
   it("returns 'skip' for a first-time user during E2E runs, without looking up the condominium", async () => {
     process.env.E2E_TESTING = "true";
     const prisma = buildPrismaMock({

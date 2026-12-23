@@ -42,7 +42,11 @@ export async function resolveVerificationEmailPlan(
       name: true,
       lastLoginAt: true,
       condominiumId: true,
-      ownedUnits: { select: { identifier: true }, take: 1 },
+      ownedUnits: {
+        select: { identifier: true },
+        orderBy: { identifier: "asc" },
+        take: 1,
+      },
       tenantUnit: { select: { identifier: true } },
     },
   });
@@ -68,7 +72,11 @@ export async function resolveVerificationEmailPlan(
       recipientName: user.name,
       unitIdentifier:
         user.tenantUnit?.identifier ?? user.ownedUnits[0]?.identifier ?? "—",
-      condominiumName: condominium?.name ?? "Condominium",
+      // "—" (not an English word like "Condominium") since Welcome.tsx
+      // renders this same value in both the PT and EN halves of the email —
+      // only reachable if condominiumId pointed at a deleted/missing
+      // Condominium row, which the schema's FK makes vanishingly unlikely.
+      condominiumName: condominium?.name ?? "—",
       condominiumAddress: condominium?.address ?? undefined,
       magicLinkUrl,
       expiresIn: maxAgeSeconds / 3600,
