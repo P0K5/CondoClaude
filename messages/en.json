@@ -699,7 +699,12 @@
       "description": "Preview automated email templates",
       "templateLabel": "Select a template",
       "variantLabel": "Variant:",
-      "previewSizeLabel": "Preview size:"
+      "variantMoreOwed": "More Owed",
+      "variantCredit": "Credit",
+      "previewSizeLabel": "Preview size:",
+      "previewSizeMobile": "📱 Mobile (375px)",
+      "previewSizeDesktop": "💻 Desktop (600px)",
+      "welcomeAlwaysBilingualNote": "This email is always bilingual (PT+EN in the same message), since the recipient's language isn't known yet at invite time — the toggle above has no effect on this preview."
     }
   },
   "owners": {

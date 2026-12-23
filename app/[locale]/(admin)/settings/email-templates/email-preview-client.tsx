@@ -116,6 +116,15 @@ export function EmailPreviewClient() {
           </div>
         </div>
 
+        {/* Welcome is always bilingual (PT+EN in the same email, by design —
+            the recipient's locale isn't known yet at invite time), so the
+            toggle above has no visible effect while it's selected. */}
+        {selectedTemplate === "Welcome" && (
+          <p className="text-sm text-muted-foreground">
+            {t("welcomeAlwaysBilingualNote")}
+          </p>
+        )}
+
         {/* MidYearRevision Variant Selector */}
         {selectedTemplate === "MidYearRevision" && (
           <div className="flex gap-2">
@@ -130,7 +139,7 @@ export function EmailPreviewClient() {
                   setMidYearVariant("MORE_OWED" as MidYearRevisionVariant)
                 }
               >
-                More Owed
+                {t("variantMoreOwed")}
               </Button>
               <Button
                 variant={midYearVariant === "CREDIT" ? "default" : "outline"}
@@ -139,7 +148,7 @@ export function EmailPreviewClient() {
                   setMidYearVariant("CREDIT" as MidYearRevisionVariant)
                 }
               >
-                Credit
+                {t("variantCredit")}
               </Button>
             </div>
           </div>
@@ -154,14 +163,14 @@ export function EmailPreviewClient() {
               size="sm"
               onClick={() => setPreviewWidth("mobile")}
             >
-              📱 Mobile (375px)
+              {t("previewSizeMobile")}
             </Button>
             <Button
               variant={previewWidth === "desktop" ? "default" : "outline"}
               size="sm"
               onClick={() => setPreviewWidth("desktop")}
             >
-              💻 Desktop (600px)
+              {t("previewSizeDesktop")}
             </Button>
           </div>
         </div>

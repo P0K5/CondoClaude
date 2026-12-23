@@ -699,7 +699,12 @@
       "description": "Visualize os templates de email automatizados",
       "templateLabel": "Selecione um template",
       "variantLabel": "Variante:",
-      "previewSizeLabel": "Tamanho da visualização:"
+      "variantMoreOwed": "Valor em dívida",
+      "variantCredit": "Crédito",
+      "previewSizeLabel": "Tamanho da visualização:",
+      "previewSizeMobile": "📱 Telemóvel (375px)",
+      "previewSizeDesktop": "💻 Computador (600px)",
+      "welcomeAlwaysBilingualNote": "Este email é sempre bilingue (PT+EN na mesma mensagem), porque o idioma do destinatário ainda não é conhecido no momento do convite — o alternador acima não altera a pré-visualização."
     }
   },
   "owners": {
