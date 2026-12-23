@@ -12,6 +12,7 @@ import { resend, EMAIL_FROM } from "@/lib/resend";
 import { translate } from "@/lib/translate";
 import { renderReceiptToBuffer } from "@/components/pdf/receipt-template";
 import { PaymentReceipt } from "@/emails/PaymentReceipt";
+import { Welcome } from "@/emails/Welcome";
 import { describeCharge } from "@/lib/charge-description";
 import {
   buildReceiptLineItems,
@@ -45,7 +46,16 @@ export interface ReceiptEmailData {
   portalUrl: string;
 }
 
-export type EmailTemplateData = ReceiptEmailData;
+export interface WelcomeEmailData {
+  recipientName: string;
+  unitIdentifier: string;
+  condominiumName: string;
+  condominiumAddress?: string;
+  magicLinkUrl: string;
+  expiresIn: number; // hours
+}
+
+export type EmailTemplateData = ReceiptEmailData | WelcomeEmailData;
 
 export interface SendEmailParams {
   to: string;
@@ -260,7 +270,22 @@ function renderTemplate(
         }),
       };
     }
-    // REMINDER, ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE, WELCOME,
+    case "WELCOME": {
+      const welcomeData = data as WelcomeEmailData;
+      const subject = "Bem-vindo ao CondoGest / Welcome to CondoGest";
+      return {
+        subject,
+        react: React.createElement(Welcome, {
+          recipientName: welcomeData.recipientName,
+          unitIdentifier: welcomeData.unitIdentifier,
+          condominiumName: welcomeData.condominiumName,
+          condominiumAddress: welcomeData.condominiumAddress,
+          magicLinkUrl: welcomeData.magicLinkUrl,
+          expiresIn: welcomeData.expiresIn,
+        }),
+      };
+    }
+    // REMINDER, ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE,
     // MONTHLY_SUMMARY, ANNUAL_BUDGET_ACTIVATION, MID_YEAR_REVISION,
     // PENALTY_APPLIED and CREDIT_APPLIED templates are built by their own
     // issues (see #56 "Update (2026-12-18)") — the enum + EmailLog schema
