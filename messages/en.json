@@ -693,6 +693,13 @@
       "title": "Security",
       "changePassword": "Change Password",
       "twoFactor": "Two-Factor Authentication"
+    },
+    "emailTemplates": {
+      "title": "Email Templates",
+      "description": "Preview automated email templates",
+      "templateLabel": "Select a template",
+      "variantLabel": "Variant:",
+      "previewSizeLabel": "Preview size:"
     }
   },
   "owners": {

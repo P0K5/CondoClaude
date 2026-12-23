@@ -22,19 +22,23 @@ jest.mock("@/lib/auth", () => ({
 }));
 // @react-pdf/renderer is ESM-only too; component tests never render PDFs
 // (PDF templates are covered by the tsx test scripts).
-jest.mock("@react-pdf/renderer", () => ({
-  Document: () => null,
-  Page: () => null,
-  View: () => null,
-  Text: () => null,
-  Image: () => null,
-  Link: () => null,
-  Font: { register: jest.fn() },
-  StyleSheet: { create: <T>(styles: T) => styles },
-  renderToStream: jest.fn(),
-  renderToBuffer: jest.fn(),
-  pdf: jest.fn(),
-}));
+jest.mock(
+  "@react-pdf/renderer",
+  () => ({
+    Document: () => null,
+    Page: () => null,
+    View: () => null,
+    Text: () => null,
+    Image: () => null,
+    Link: () => null,
+    Font: { register: jest.fn() },
+    StyleSheet: { create: <T>(styles: T) => styles },
+    renderToStream: jest.fn(),
+    renderToBuffer: jest.fn(),
+    pdf: jest.fn(),
+  }),
+  { virtual: true }
+);
 jest.mock("@/lib/auth/session", () => ({
   getServerSession: jest.fn(async () => null),
   useSession: jest.fn(() => ({ data: null, status: "unauthenticated" })),

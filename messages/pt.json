@@ -693,6 +693,13 @@
       "title": "Segurança",
       "changePassword": "Alterar Palavra-passe",
       "twoFactor": "Autenticação de Dois Fatores"
+    },
+    "emailTemplates": {
+      "title": "Templates de Email",
+      "description": "Visualize os templates de email automatizados",
+      "templateLabel": "Selecione um template",
+      "variantLabel": "Variante:",
+      "previewSizeLabel": "Tamanho da visualização:"
     }
   },
   "owners": {
