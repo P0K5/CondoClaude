@@ -12,6 +12,19 @@ import { resend, EMAIL_FROM } from "@/lib/resend";
 import { translate } from "@/lib/translate";
 import { renderReceiptToBuffer } from "@/components/pdf/receipt-template";
 import { PaymentReceipt } from "@/emails/PaymentReceipt";
+import {
+  AnnualBudgetActivation,
+  type AnnualBudgetActivationProps,
+} from "@/emails/AnnualBudgetActivation";
+import {
+  MidYearRevision,
+  type MidYearRevisionProps,
+} from "@/emails/MidYearRevision";
+import {
+  PenaltyApplied,
+  type PenaltyAppliedProps,
+} from "@/emails/PenaltyApplied";
+import { CreditApplied, type CreditAppliedProps } from "@/emails/CreditApplied";
 import { describeCharge } from "@/lib/charge-description";
 import {
   buildReceiptLineItems,
@@ -45,7 +58,25 @@ export interface ReceiptEmailData {
   portalUrl: string;
 }
 
-export type EmailTemplateData = ReceiptEmailData;
+/** `locale` is supplied by `sendEmail()`/`renderTemplate()` itself (same
+ * value as `SendEmailParams.locale`), so each per-template data type omits it
+ * from the template component's own props — re-deriving the other fields
+ * from the component's `Props` type (rather than duplicating them) keeps the
+ * two in sync automatically when a template's props change. */
+export type AnnualBudgetActivationEmailData = Omit<
+  AnnualBudgetActivationProps,
+  "locale"
+>;
+export type MidYearRevisionEmailData = Omit<MidYearRevisionProps, "locale">;
+export type PenaltyAppliedEmailData = Omit<PenaltyAppliedProps, "locale">;
+export type CreditAppliedEmailData = Omit<CreditAppliedProps, "locale">;
+
+export type EmailTemplateData =
+  | ReceiptEmailData
+  | AnnualBudgetActivationEmailData
+  | MidYearRevisionEmailData
+  | PenaltyAppliedEmailData
+  | CreditAppliedEmailData;
 
 export interface SendEmailParams {
   to: string;
@@ -260,12 +291,66 @@ function renderTemplate(
         }),
       };
     }
-    // REMINDER, ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE, WELCOME,
-    // MONTHLY_SUMMARY, ANNUAL_BUDGET_ACTIVATION, MID_YEAR_REVISION,
-    // PENALTY_APPLIED and CREDIT_APPLIED templates are built by their own
-    // issues (see #56 "Update (2026-12-18)") — the enum + EmailLog schema
-    // already support them so those issues don't each need their own
-    // Prisma migration.
+    case "ANNUAL_BUDGET_ACTIVATION": {
+      const budgetData = data as AnnualBudgetActivationEmailData;
+      const subject =
+        locale === "pt"
+          ? `[${budgetData.condominiumName}] Orçamento ${budgetData.fiscalYear} aprovado`
+          : `[${budgetData.condominiumName}] Budget ${budgetData.fiscalYear} approved`;
+      return {
+        subject,
+        react: React.createElement(AnnualBudgetActivation, {
+          locale,
+          ...budgetData,
+        }),
+      };
+    }
+    case "MID_YEAR_REVISION": {
+      const revisionData = data as MidYearRevisionEmailData;
+      const subject =
+        locale === "pt"
+          ? `[${revisionData.condominiumName}] Revisão do orçamento ${revisionData.fiscalYear}`
+          : `[${revisionData.condominiumName}] ${revisionData.fiscalYear} budget revision`;
+      return {
+        subject,
+        react: React.createElement(MidYearRevision, {
+          locale,
+          ...revisionData,
+        }),
+      };
+    }
+    case "PENALTY_APPLIED": {
+      const penaltyData = data as PenaltyAppliedEmailData;
+      const subject =
+        locale === "pt"
+          ? `[${penaltyData.condominiumName}] Penalidade por atraso aplicada`
+          : `[${penaltyData.condominiumName}] Late-payment penalty applied`;
+      return {
+        subject,
+        react: React.createElement(PenaltyApplied, {
+          locale,
+          ...penaltyData,
+        }),
+      };
+    }
+    case "CREDIT_APPLIED": {
+      const creditData = data as CreditAppliedEmailData;
+      const subject =
+        locale === "pt"
+          ? `[${creditData.condominiumName}] Crédito aplicado à sua fração`
+          : `[${creditData.condominiumName}] Credit applied to your unit`;
+      return {
+        subject,
+        react: React.createElement(CreditApplied, {
+          locale,
+          ...creditData,
+        }),
+      };
+    }
+    // REMINDER, ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE, WELCOME and
+    // MONTHLY_SUMMARY templates are built by their own issues (see #56
+    // "Update (2026-12-18)") — the enum + EmailLog schema already support
+    // them so those issues don't each need their own Prisma migration.
     default:
       throw new TemplateNotImplementedError(template);
   }
@@ -1058,7 +1143,7 @@ function formatDateShort(date: Date): string {
  * see `.env.example`) as the base — emails are sent from background
  * jobs/server actions with no request to derive an origin from.
  */
-function buildPortalUrl(locale: Locale, path: string): string {
+export function buildPortalUrl(locale: Locale, path: string): string {
   const envBase = process.env.NEXTAUTH_URL;
   if (!envBase && process.env.NODE_ENV === "production") {
     // Same "fail loud now" rationale as lib/resend.ts's missing API key:

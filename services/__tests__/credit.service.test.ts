@@ -14,12 +14,24 @@ import type {
   UnitCreditEntry,
   CreditSource,
 } from "@prisma/client";
+import { resend } from "../../lib/resend";
+import { translate } from "../../lib/translate";
 import {
   createCreditEntry,
   getCreditBalance,
   listCreditEntries,
   applyCreditsToUnit,
 } from "../credit.service";
+
+// `translate.getTranslations` (lib/translate.ts) wraps next-intl/server's
+// getTranslations, which only works inside a React Server Components
+// bundler — this standalone tsx script isn't one. Stub it for this whole
+// test file so notifyCreditApplied's charge-description step doesn't throw
+// on an unrelated environment gap (same technique as
+// services/__tests__/email.service.test.ts); no test here asserts on
+// translated (non-quota-description) text.
+translate.getTranslations = (async () => (key: string) =>
+  key) as typeof translate.getTranslations;
 
 // ---------------------------------------------------------------------------
 // Mock types
@@ -50,6 +62,19 @@ type MockCharge = {
   dueDate: Date;
   createdAt: Date;
   updatedAt: Date;
+  // Only consumed by charge.findUniqueOrThrow() below (issue #326's
+  // CreditApplied trigger) — not part of the real Charge shape used by the
+  // rest of this mock.
+  kind?: string;
+  quotaDescription?: string | null;
+  quotaPeriodStart?: Date | null;
+};
+
+type MockOwner = {
+  id: string;
+  name: string;
+  email: string | null;
+  locale: string;
 };
 
 type MockPayment = {
@@ -87,6 +112,11 @@ function buildPrismaMock(
     creditEntries?: MockCreditEntry[];
     charges?: MockCharge[];
     unitCondominiumId?: string;
+    // `undefined` (the default) means "use the built-in default owner" —
+    // pass `null` explicitly to simulate a unit with no current owner.
+    currentOwner?: MockOwner | null;
+    condominiumName?: string;
+    condominiumAddress?: string;
   } = {},
 ) {
   const creditEntries: MockCreditEntry[] = opts.creditEntries
@@ -96,7 +126,19 @@ function buildPrismaMock(
   const payments: MockPayment[] = [];
   const receiptSequences: MockReceiptSequence[] = [];
   const auditLogs: Array<{ id: string; action: string }> = [];
+  const emailLogs: Array<Record<string, unknown>> = [];
   const unitCondominiumId = opts.unitCondominiumId ?? "condo-1";
+  const currentOwner: MockOwner | null =
+    opts.currentOwner !== undefined
+      ? opts.currentOwner
+      : {
+          id: "owner-1",
+          name: "João",
+          email: "owner@example.com",
+          locale: "pt",
+        };
+  const condominiumName = opts.condominiumName ?? "Edifício Central";
+  const condominiumAddress = opts.condominiumAddress ?? "Rua das Flores, 12";
   let idCounter = 0;
 
   function nextId(prefix: string) {
@@ -215,6 +257,22 @@ function buildPrismaMock(
         ),
       );
     },
+    findUniqueOrThrow: async ({ where }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      const c = charges.find((ch) => ch.id === w["id"]);
+      if (!c) throw new Error(`Charge not found: ${w["id"]}`);
+      return {
+        kind: c.kind ?? "BUDGET",
+        dueDate: c.dueDate,
+        quota: c.quotaId
+          ? {
+              description: c.quotaDescription ?? "Quota Ordinária — Maio 2026",
+              periodStart: c.quotaPeriodStart ?? c.dueDate,
+            }
+          : null,
+        parentCharge: null,
+      };
+    },
     update: async ({ where, data }: Record<string, unknown>) => {
       const w = where as Record<string, unknown>;
       const idx = charges.findIndex((c) => c.id === w["id"]);
@@ -270,10 +328,56 @@ function buildPrismaMock(
       const w = where as Record<string, unknown>;
       // Return a unit with the configured condominiumId
       if (w["id"]) {
-        return { id: w["id"], condominiumId: unitCondominiumId };
+        return {
+          id: w["id"],
+          condominiumId: unitCondominiumId,
+          currentOwner,
+          condominium: {
+            name: condominiumName,
+            address: condominiumAddress,
+          },
+        };
       }
       return null;
     },
+    findUniqueOrThrow: async (args: Record<string, unknown>) => {
+      const result = await unitDelegate.findUnique(args);
+      if (!result) {
+        throw new Error(`Unit not found: ${JSON.stringify(args["where"])}`);
+      }
+      return result;
+    },
+  };
+
+  const emailLogDelegate = {
+    create: async ({ data }: Record<string, unknown>) => {
+      const d = data as Record<string, unknown>;
+      const log = {
+        id: nextId("email"),
+        type: d["type"] as string,
+        recipientEmail: d["recipientEmail"] as string,
+        recipientId: (d["recipientId"] as string | null) ?? null,
+        subject: d["subject"] as string,
+        status: (d["status"] as string) ?? "PENDING",
+        sentAt: (d["sentAt"] as Date | null) ?? null,
+        error: (d["error"] as string | null) ?? null,
+        condominiumId: d["condominiumId"] as string,
+        createdAt: new Date(),
+        locale: (d["locale"] as string | null) ?? null,
+        payload: d["payload"] ?? null,
+      };
+      emailLogs.push(log);
+      return log;
+    },
+    update: async ({ where, data }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      const d = data as Record<string, unknown>;
+      const log = emailLogs.find((l) => l["id"] === w["id"]);
+      if (!log) throw new Error(`EmailLog not found: ${w["id"]}`);
+      Object.assign(log, d);
+      return log;
+    },
+    count: async () => 0,
   };
 
   const mock = {
@@ -282,6 +386,7 @@ function buildPrismaMock(
     payment: paymentDelegate,
     auditLog: auditLogDelegate,
     unit: unitDelegate,
+    emailLog: emailLogDelegate,
     $queryRaw: queryRaw as unknown as PrismaClient["$queryRaw"],
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       return fn(mock);
@@ -290,12 +395,14 @@ function buildPrismaMock(
     _creditEntries: () => creditEntries,
     _charges: () => charges,
     _payments: () => payments,
+    _emailLogs: () => emailLogs,
   };
 
   return mock as unknown as PrismaClient & {
     _creditEntries: () => MockCreditEntry[];
     _charges: () => MockCharge[];
     _payments: () => MockPayment[];
+    _emailLogs: () => Array<Record<string, unknown>>;
   };
 }
 
@@ -338,6 +445,38 @@ async function test(name: string, fn: () => Promise<void>) {
 
 function assert(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(`Assertion failed: ${message}`);
+}
+
+// ---------------------------------------------------------------------------
+// Resend mock — monkeypatches the shared client from lib/resend.ts (same
+// technique as services/__tests__/email.service.test.ts) so tests never
+// make a real network call, and can control success/failure.
+// ---------------------------------------------------------------------------
+
+type ResendSendFn = typeof resend.emails.send;
+
+function mockResendSend(impl: ResendSendFn): () => void {
+  const original = resend.emails.send;
+  resend.emails.send = impl;
+  return () => {
+    resend.emails.send = original;
+  };
+}
+
+function resendAlwaysSucceeds(): () => void {
+  return mockResendSend((async () => ({
+    data: { id: "mock-email-id" },
+    error: null,
+    headers: null,
+  })) as ResendSendFn);
+}
+
+function resendAlwaysFails(message = "Simulated Resend failure"): () => void {
+  return mockResendSend((async () => ({
+    data: null,
+    error: { message, name: "application_error", statusCode: 500 },
+    headers: null,
+  })) as ResendSendFn);
 }
 
 // ---------------------------------------------------------------------------
@@ -751,13 +890,233 @@ async function runTests() {
     );
   });
 
+  // ── applyCreditsToUnit: CreditApplied email trigger (#326) ────────────────
+
+  await test("applyCreditsToUnit sends CreditApplied with amount and remaining balance", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const entries: MockCreditEntry[] = [
+        {
+          id: "e1",
+          condominiumId: "condo-1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal(100),
+          source: "MANUAL",
+          sourceRef: null,
+          relatedPaymentId: null,
+          notes: null,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ];
+      const charges = [
+        makeCharge({
+          id: "c1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal("80.00"),
+          condominiumId: "condo-1",
+          quotaDescription: "Quota Ordinária — Maio 2026",
+        }),
+      ];
+      const prisma = buildPrismaMock({
+        creditEntries: entries,
+        charges,
+        unitCondominiumId: "condo-1",
+      });
+
+      const result = await applyCreditsToUnit(prisma, "unit-1", "user-1");
+      assert(
+        result.creditConsumed.equals(new Prisma.Decimal(80)),
+        `expected 80 consumed, got ${result.creditConsumed}`,
+      );
+
+      const emailLogs = prisma._emailLogs();
+      assert(
+        emailLogs.length === 1,
+        `expected 1 CreditApplied email, got ${emailLogs.length}`,
+      );
+      const log = emailLogs[0]!;
+      assert(log["type"] === "CREDIT_APPLIED", "wrong template");
+      assert(log["status"] === "SENT", "email should be SENT");
+      const payload = log["payload"] as {
+        creditAmountApplied: string;
+        remainingCreditBalance?: string;
+        chargeAppliedTo: { label: string; period: string };
+      };
+      assert(
+        payload.creditAmountApplied === "€ 80,00",
+        `expected € 80,00 applied, got ${payload.creditAmountApplied}`,
+      );
+      assert(
+        payload.remainingCreditBalance === "€ 20,00",
+        `expected € 20,00 remaining (100 - 80), got ${payload.remainingCreditBalance}`,
+      );
+      assert(
+        payload.chargeAppliedTo.label === "Quota Ordinária — Maio 2026",
+        `unexpected chargeAppliedTo.label: ${payload.chargeAppliedTo.label}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  await test("applyCreditsToUnit omits remainingCreditBalance when the balance reaches zero", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const entries: MockCreditEntry[] = [
+        {
+          id: "e1",
+          condominiumId: "condo-1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal(50),
+          source: "MANUAL",
+          sourceRef: null,
+          relatedPaymentId: null,
+          notes: null,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ];
+      const charges = [
+        makeCharge({
+          id: "c1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal("50.00"),
+          condominiumId: "condo-1",
+        }),
+      ];
+      const prisma = buildPrismaMock({
+        creditEntries: entries,
+        charges,
+        unitCondominiumId: "condo-1",
+      });
+
+      await applyCreditsToUnit(prisma, "unit-1", "user-1");
+
+      const emailLogs = prisma._emailLogs();
+      assert(emailLogs.length === 1, "expected 1 CreditApplied email");
+      const payload = emailLogs[0]!["payload"] as {
+        remainingCreditBalance?: string;
+      };
+      assert(
+        payload.remainingCreditBalance === undefined,
+        `expected remainingCreditBalance to be omitted at zero balance, got ${payload.remainingCreditBalance}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  await test("applyCreditsToUnit: a CreditApplied send failure doesn't affect the credit application result", async () => {
+    const restore = resendAlwaysFails();
+    try {
+      const entries: MockCreditEntry[] = [
+        {
+          id: "e1",
+          condominiumId: "condo-1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal(100),
+          source: "MANUAL",
+          sourceRef: null,
+          relatedPaymentId: null,
+          notes: null,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ];
+      const charges = [
+        makeCharge({
+          id: "c1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal("80.00"),
+          condominiumId: "condo-1",
+        }),
+      ];
+      const prisma = buildPrismaMock({
+        creditEntries: entries,
+        charges,
+        unitCondominiumId: "condo-1",
+      });
+
+      const result = await applyCreditsToUnit(prisma, "unit-1", "user-1");
+      // The credit application's own result must be unaffected by the email
+      // failure — it already committed before the (failed) notification.
+      assert(
+        result.creditConsumed.equals(new Prisma.Decimal(80)),
+        `expected 80 consumed regardless of email outcome, got ${result.creditConsumed}`,
+      );
+      assert(
+        result.paymentsCreated.length >= 1,
+        "payment(s) should still have been created",
+      );
+
+      const emailLogs = prisma._emailLogs();
+      assert(emailLogs.length === 1, "one attempt should still be logged");
+      assert(
+        emailLogs[0]!["status"] === "FAILED",
+        `expected FAILED log, got ${emailLogs[0]!["status"]}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  await test("applyCreditsToUnit sends no email when the unit has no current owner email", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const entries: MockCreditEntry[] = [
+        {
+          id: "e1",
+          condominiumId: "condo-1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal(100),
+          source: "MANUAL",
+          sourceRef: null,
+          relatedPaymentId: null,
+          notes: null,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ];
+      const charges = [
+        makeCharge({
+          id: "c1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal("80.00"),
+          condominiumId: "condo-1",
+        }),
+      ];
+      const prisma = buildPrismaMock({
+        creditEntries: entries,
+        charges,
+        unitCondominiumId: "condo-1",
+        currentOwner: null,
+      });
+
+      const result = await applyCreditsToUnit(prisma, "unit-1", "user-1");
+      assert(
+        result.creditConsumed.equals(new Prisma.Decimal(80)),
+        "credit application should still succeed with no owner on file",
+      );
+      assert(
+        prisma._emailLogs().length === 0,
+        "no email should be attempted without a recipient address",
+      );
+    } finally {
+      restore();
+    }
+  });
+
   // ── Summary ──────────────────────────────────────────────────────────────
 
   console.log(`\n${"─".repeat(50)}`);
   console.log(`Results: ${passed} passed, ${failed} failed`);
-  if (failed > 0) {
-    process.exit(1);
-  }
+  // Force-exit (same pattern as services/__tests__/email.service.test.ts)
+  // rather than letting Node drain the event loop naturally: the Resend
+  // failure tests above schedule unawaited real-timer background retries
+  // (sendEmail()'s 1s/4s/16s backoff) that would otherwise keep this
+  // process alive for ~21s after results are already printed.
+  process.exit(failed > 0 ? 1 : 0);
 }
 
 runTests().catch((err) => {

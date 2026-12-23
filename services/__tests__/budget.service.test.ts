@@ -10,6 +10,7 @@
 
 import { Prisma } from "@prisma/client";
 import type { PrismaClient, AnnualBudget } from "@prisma/client";
+import { resend } from "../../lib/resend";
 import {
   computeMonthlyInstallment,
   lastDayOfMonth,
@@ -19,6 +20,7 @@ import {
   listBudgets,
   deleteBudgetDraft,
   activateBudget,
+  reviseBudget,
 } from "../budget.service";
 
 // ---------------------------------------------------------------------------
@@ -64,11 +66,43 @@ type MockQuota = {
   updatedAt: Date;
 };
 
+type MockOwner = {
+  id: string;
+  name: string;
+  email: string | null;
+  locale: string;
+};
+
 type MockUnit = {
   id: string;
   condominiumId: string;
   isActive: boolean;
   permilage: Prisma.Decimal;
+  currentOwner?: MockOwner | null;
+};
+
+type MockEmailLog = {
+  id: string;
+  type: string;
+  recipientEmail: string;
+  recipientId: string | null;
+  subject: string;
+  status: string;
+  sentAt: Date | null;
+  error: string | null;
+  condominiumId: string;
+  createdAt: Date;
+  locale: string | null;
+  payload: unknown;
+};
+
+type MockCreditEntry = {
+  id: string;
+  condominiumId: string;
+  unitId: string;
+  amount: Prisma.Decimal;
+  source: string;
+  sourceRef: string | null;
 };
 
 type MockCharge = {
@@ -99,6 +133,8 @@ function buildPrismaMock(
     budgets?: MockBudget[];
     units?: MockUnit[];
     condominiumReserveFundPct?: Prisma.Decimal;
+    condominiumName?: string;
+    condominiumAddress?: string;
   } = {},
 ) {
   const budgets: MockBudget[] = opts.budgets ? [...opts.budgets] : [];
@@ -106,7 +142,11 @@ function buildPrismaMock(
   const quotas: MockQuota[] = [];
   const charges: MockCharge[] = [];
   const auditLogs: MockAuditLog[] = [];
+  const emailLogs: MockEmailLog[] = [];
+  const creditEntries: MockCreditEntry[] = [];
   const rfPct = opts.condominiumReserveFundPct ?? new Prisma.Decimal(10);
+  const condominiumName = opts.condominiumName ?? "Edifício Central";
+  const condominiumAddress = opts.condominiumAddress ?? "Rua das Flores, 12";
   let idCounter = 0;
 
   function nextId(prefix: string) {
@@ -214,6 +254,11 @@ function buildPrismaMock(
           return false;
         if (w["isActive"] !== undefined && u.isActive !== w["isActive"])
           return false;
+        const idFilter = w["id"] as Record<string, unknown> | undefined;
+        if (idFilter?.["in"] !== undefined) {
+          const ids = idFilter["in"] as string[];
+          if (!ids.includes(u.id)) return false;
+        }
         return true;
       });
     },
@@ -242,6 +287,46 @@ function buildPrismaMock(
       quotas.push(quota);
       return quota;
     },
+    findMany: async ({ where = {}, include }: Record<string, unknown> = {}) => {
+      const w = where as Record<string, unknown>;
+      const matched = quotas.filter((q) => {
+        if (w["budgetId"] !== undefined && q.budgetId !== w["budgetId"])
+          return false;
+        if (w["type"] !== undefined && q.type !== w["type"]) return false;
+        if (
+          w["periodStart"] !== undefined &&
+          (w["periodStart"] as Date).getTime() !== q.periodStart.getTime()
+        )
+          return false;
+        return true;
+      });
+      const inc = include as Record<string, unknown> | undefined;
+      if (!inc?.["charges"]) return matched;
+      const chargesFilter = (inc["charges"] as Record<string, unknown>)?.[
+        "where"
+      ] as Record<string, unknown> | undefined;
+      return matched.map((q) => ({
+        ...q,
+        charges: charges.filter((c) => {
+          if (c.quotaId !== q.id) return false;
+          if (
+            chargesFilter?.["kind"] !== undefined &&
+            c.kind !== chargesFilter["kind"]
+          )
+            return false;
+          return true;
+        }),
+      }));
+    },
+    update: async ({ where, data }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      const d = data as Record<string, unknown>;
+      const idx = quotas.findIndex((q) => q.id === w["id"]);
+      if (idx === -1) throw new Error(`Quota not found: ${w["id"]}`);
+      if (d["status"] !== undefined)
+        quotas[idx]!.status = d["status"] as string;
+      return quotas[idx]!;
+    },
   };
 
   const chargeDelegate = {
@@ -263,6 +348,84 @@ function buildPrismaMock(
       }
       return { count: entries.length };
     },
+    create: async ({ data }: Record<string, unknown>) => {
+      const d = data as Record<string, unknown>;
+      const charge: MockCharge = {
+        id: nextId("charge"),
+        condominiumId: d["condominiumId"] as string,
+        quotaId: (d["quotaId"] as string | null) ?? null,
+        unitId: d["unitId"] as string,
+        amount: d["amount"] as Prisma.Decimal,
+        status: (d["status"] as string) ?? "PENDING",
+        paidAmount:
+          (d["paidAmount"] as Prisma.Decimal) ?? new Prisma.Decimal(0),
+        dueDate: d["dueDate"] as Date,
+        kind: d["kind"] as string,
+      };
+      charges.push(charge);
+      return charge;
+    },
+    deleteMany: async ({ where }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      const before = charges.length;
+      for (let i = charges.length - 1; i >= 0; i--) {
+        const c = charges[i]!;
+        if (w["quotaId"] !== undefined && c.quotaId !== w["quotaId"]) continue;
+        if (w["kind"] !== undefined && c.kind !== w["kind"]) continue;
+        charges.splice(i, 1);
+      }
+      return { count: before - charges.length };
+    },
+  };
+
+  const unitCreditEntryDelegate = {
+    create: async ({ data }: Record<string, unknown>) => {
+      const d = data as Record<string, unknown>;
+      const entry: MockCreditEntry = {
+        id: nextId("credit"),
+        condominiumId: d["condominiumId"] as string,
+        unitId: d["unitId"] as string,
+        amount: d["amount"] as Prisma.Decimal,
+        source: d["source"] as string,
+        sourceRef: (d["sourceRef"] as string | null) ?? null,
+      };
+      creditEntries.push(entry);
+      return entry;
+    },
+  };
+
+  const emailLogDelegate = {
+    create: async ({ data }: Record<string, unknown>) => {
+      const d = data as Record<string, unknown>;
+      const log: MockEmailLog = {
+        id: nextId("email"),
+        type: d["type"] as string,
+        recipientEmail: d["recipientEmail"] as string,
+        recipientId: (d["recipientId"] as string | null) ?? null,
+        subject: d["subject"] as string,
+        status: (d["status"] as string) ?? "PENDING",
+        sentAt: (d["sentAt"] as Date | null) ?? null,
+        error: (d["error"] as string | null) ?? null,
+        condominiumId: d["condominiumId"] as string,
+        createdAt: new Date(),
+        locale: (d["locale"] as string | null) ?? null,
+        payload: d["payload"] ?? null,
+      };
+      emailLogs.push(log);
+      return log;
+    },
+    update: async ({ where, data }: Record<string, unknown>) => {
+      const w = where as Record<string, unknown>;
+      const d = data as Record<string, unknown>;
+      const log = emailLogs.find((l) => l.id === w["id"]);
+      if (!log) throw new Error(`EmailLog not found: ${w["id"]}`);
+      Object.assign(log, d);
+      return log;
+    },
+    count: async () => {
+      // Rate-limit check only — never matters for these tests.
+      return 0;
+    },
   };
 
   const auditLogDelegate = {
@@ -280,6 +443,8 @@ function buildPrismaMock(
   const condominiumDelegate = {
     findUniqueOrThrow: async () => ({
       id: "condo-1",
+      name: condominiumName,
+      address: condominiumAddress,
       reserveFundPercentage: rfPct,
     }),
   };
@@ -291,6 +456,8 @@ function buildPrismaMock(
     charge: chargeDelegate,
     auditLog: auditLogDelegate,
     condominium: condominiumDelegate,
+    unitCreditEntry: unitCreditEntryDelegate,
+    emailLog: emailLogDelegate,
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       return fn(mock);
     },
@@ -299,12 +466,16 @@ function buildPrismaMock(
     _quotas: () => quotas,
     _charges: () => charges,
     _auditLogs: () => auditLogs,
+    _emailLogs: () => emailLogs,
+    _creditEntries: () => creditEntries,
   };
 
   return mock as unknown as PrismaClient & {
     _budgets: () => MockBudget[];
     _quotas: () => MockQuota[];
     _charges: () => MockCharge[];
+    _emailLogs: () => MockEmailLog[];
+    _creditEntries: () => MockCreditEntry[];
     _auditLogs: () => MockAuditLog[];
   };
 }
@@ -330,6 +501,38 @@ async function test(name: string, fn: () => Promise<void>) {
 
 function assert(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(`Assertion failed: ${message}`);
+}
+
+// ---------------------------------------------------------------------------
+// Resend mock — monkeypatches the shared client from lib/resend.ts (same
+// technique as services/__tests__/email.service.test.ts) so tests never
+// make a real network call, and can control success/failure.
+// ---------------------------------------------------------------------------
+
+type ResendSendFn = typeof resend.emails.send;
+
+function mockResendSend(impl: ResendSendFn): () => void {
+  const original = resend.emails.send;
+  resend.emails.send = impl;
+  return () => {
+    resend.emails.send = original;
+  };
+}
+
+function resendAlwaysSucceeds(): () => void {
+  return mockResendSend((async () => ({
+    data: { id: "mock-email-id" },
+    error: null,
+    headers: null,
+  })) as ResendSendFn);
+}
+
+function resendAlwaysFails(message = "Simulated Resend failure"): () => void {
+  return mockResendSend((async () => ({
+    data: null,
+    error: { message, name: "application_error", statusCode: 500 },
+    headers: null,
+  })) as ResendSendFn);
 }
 
 // ---------------------------------------------------------------------------
@@ -916,13 +1119,384 @@ async function runTests() {
     assert(threw, "should throw when trying to activate a non-DRAFT budget");
   });
 
+  // ── activateBudget: AnnualBudgetActivation email trigger (#326) ──────────
+
+  await test("activateBudget sends AnnualBudgetActivation to each owner with their own fee amounts", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const draftBudget: MockBudget = {
+        id: "b-draft",
+        condominiumId: "condo-1",
+        fiscalYear: 2026,
+        version: 1,
+        status: "DRAFT",
+        // 1080 / 12 months / 3 units = € 30,00 each, with no rounding
+        // remainder to worry about in the assertion below.
+        ordinaryAnnualAmount: new Prisma.Decimal(1080),
+        reserveFundPercentage: new Prisma.Decimal(0),
+        distributionMethod: "EQUAL",
+        installments: 12,
+        dueDayOfMonth: 8,
+        effectiveFromMonth: 1,
+        previousBudgetId: null,
+        penaltyEnabled: false,
+        approvedAt: null,
+        approvedBy: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      };
+
+      const units: MockUnit[] = [
+        {
+          id: "u1",
+          condominiumId: "condo-1",
+          isActive: true,
+          permilage: new Prisma.Decimal(500),
+          currentOwner: {
+            id: "owner-1",
+            name: "João",
+            email: "joao@example.com",
+            locale: "pt",
+          },
+        },
+        {
+          id: "u2",
+          condominiumId: "condo-1",
+          isActive: true,
+          permilage: new Prisma.Decimal(500),
+          currentOwner: {
+            id: "owner-2",
+            name: "Jane",
+            email: "jane@example.com",
+            locale: "en",
+          },
+        },
+        // No email on file — must be skipped, never throw.
+        {
+          id: "u3",
+          condominiumId: "condo-1",
+          isActive: true,
+          permilage: new Prisma.Decimal(500),
+          currentOwner: {
+            id: "owner-3",
+            name: "No Email",
+            email: null,
+            locale: "pt",
+          },
+        },
+      ];
+
+      const prisma = buildPrismaMock({ budgets: [draftBudget], units });
+
+      const result = await activateBudget(prisma, "b-draft", "user-1");
+      assert(result.budget.status === "ACTIVE", "budget should be activated");
+
+      const emailLogs = prisma._emailLogs();
+      assert(
+        emailLogs.length === 2,
+        `expected 2 AnnualBudgetActivation emails (owners with email only), got ${emailLogs.length}`,
+      );
+
+      const ptLog = emailLogs.find((l) => l.recipientId === "owner-1")!;
+      assert(ptLog.type === "ANNUAL_BUDGET_ACTIVATION", "pt log wrong type");
+      assert(ptLog.locale === "pt", "pt log wrong locale");
+      assert(ptLog.status === "SENT", "pt log should be SENT");
+      const ptPayload = ptLog.payload as {
+        feeLines: { label: string; monthlyAmount: string }[];
+      };
+      assert(
+        ptPayload.feeLines[0]!.monthlyAmount === "€ 30,00",
+        `expected pt ordinary monthly amount € 30,00 (1080/12/3 split equally), got ${ptPayload.feeLines[0]!.monthlyAmount}`,
+      );
+
+      const enLog = emailLogs.find((l) => l.recipientId === "owner-2")!;
+      assert(enLog.locale === "en", "en log wrong locale");
+    } finally {
+      restore();
+    }
+  });
+
+  await test("activateBudget: a Resend failure for one owner doesn't block activation or other owners' emails", async () => {
+    const restore = resendAlwaysFails();
+    try {
+      const draftBudget: MockBudget = {
+        id: "b-draft",
+        condominiumId: "condo-1",
+        fiscalYear: 2026,
+        version: 1,
+        status: "DRAFT",
+        ordinaryAnnualAmount: new Prisma.Decimal(600),
+        reserveFundPercentage: new Prisma.Decimal(0),
+        distributionMethod: "EQUAL",
+        installments: 12,
+        dueDayOfMonth: 8,
+        effectiveFromMonth: 1,
+        previousBudgetId: null,
+        penaltyEnabled: false,
+        approvedAt: null,
+        approvedBy: null,
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      };
+
+      const units: MockUnit[] = [
+        {
+          id: "u1",
+          condominiumId: "condo-1",
+          isActive: true,
+          permilage: new Prisma.Decimal(1000),
+          currentOwner: {
+            id: "owner-1",
+            name: "João",
+            email: "joao@example.com",
+            locale: "pt",
+          },
+        },
+      ];
+
+      const prisma = buildPrismaMock({ budgets: [draftBudget], units });
+
+      // activateBudget must still succeed even though every email fails.
+      const result = await activateBudget(prisma, "b-draft", "user-1");
+      assert(
+        result.budget.status === "ACTIVE",
+        "activation must succeed despite the email failure",
+      );
+
+      const emailLogs = prisma._emailLogs();
+      assert(emailLogs.length === 1, "one attempt should still be logged");
+      assert(
+        emailLogs[0]!.status === "FAILED",
+        `expected FAILED log, got ${emailLogs[0]!.status}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  // ── reviseBudget: MidYearRevision email trigger (#326) ────────────────────
+
+  await test("reviseBudget sends MORE_OWED MidYearRevision to a unit with new adjustment charges", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const activeBudget: MockBudget = {
+        id: "b-active",
+        condominiumId: "condo-1",
+        fiscalYear: 2026,
+        version: 1,
+        status: "ACTIVE",
+        ordinaryAnnualAmount: new Prisma.Decimal(1200),
+        reserveFundPercentage: new Prisma.Decimal(0),
+        distributionMethod: "EQUAL",
+        installments: 12,
+        dueDayOfMonth: 8,
+        effectiveFromMonth: 1,
+        previousBudgetId: null,
+        penaltyEnabled: false,
+        approvedAt: new Date(),
+        approvedBy: "user-1",
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      };
+
+      const units: MockUnit[] = [
+        {
+          id: "u1",
+          condominiumId: "condo-1",
+          isActive: true,
+          permilage: new Prisma.Decimal(1000),
+          currentOwner: {
+            id: "owner-1",
+            name: "João",
+            email: "joao@example.com",
+            locale: "pt",
+          },
+        },
+      ];
+
+      const prisma = buildPrismaMock({ budgets: [activeBudget], units });
+
+      // Seed the old budget's January ORDINARY quota + charge (old share),
+      // as activateBudget would have created it.
+      await prisma.quota.create({
+        data: {
+          condominiumId: "condo-1",
+          type: "ORDINARY",
+          description: "Quota Ordinária — Janeiro 2026",
+          totalAmount: new Prisma.Decimal(100),
+          distributionMethod: "EQUAL",
+          periodStart: new Date(2026, 0, 1),
+          periodEnd: new Date(2026, 0, 31),
+          dueDate: new Date(2026, 0, 8),
+          status: "ACTIVE",
+          budgetId: "b-active",
+          penaltyEnabled: false,
+        },
+      });
+      const oldQuota = prisma._quotas()[0]!;
+      await prisma.charge.create({
+        data: {
+          condominiumId: "condo-1",
+          quotaId: oldQuota.id,
+          unitId: "u1",
+          amount: new Prisma.Decimal(100),
+          status: "PENDING",
+          paidAmount: new Prisma.Decimal(0),
+          dueDate: new Date(2026, 0, 8),
+          kind: "BUDGET",
+        },
+      });
+
+      // Revise starting March: January and February are past months, re-priced
+      // at the new (higher) annual amount — the unit now owes more for both.
+      const revised = await reviseBudget(
+        prisma,
+        "b-active",
+        {
+          newOrdinaryAnnualAmount: 2400,
+          effectiveFromMonth: 3,
+        },
+        "user-1",
+      );
+      assert(
+        revised.adjustmentChargesCreated === 2,
+        `expected 2 ADJUSTMENT charges (Jan+Feb), got ${revised.adjustmentChargesCreated}`,
+      );
+
+      const emailLogs = prisma._emailLogs();
+      assert(
+        emailLogs.length === 1,
+        `expected 1 MidYearRevision email, got ${emailLogs.length}`,
+      );
+      const log = emailLogs[0]!;
+      assert(log.type === "MID_YEAR_REVISION", "wrong template");
+      assert(log.status === "SENT", "email should be SENT");
+      const payload = log.payload as {
+        variant: string;
+        affectedMonths: { label: string; amount: string }[];
+      };
+      assert(
+        payload.variant === "MORE_OWED",
+        `expected MORE_OWED variant, got ${payload.variant}`,
+      );
+      assert(
+        payload.affectedMonths.length === 2,
+        `expected 2 affected months, got ${payload.affectedMonths.length}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  await test("reviseBudget: a MidYearRevision send failure doesn't affect the revision result", async () => {
+    const restore = resendAlwaysFails();
+    try {
+      const activeBudget: MockBudget = {
+        id: "b-active",
+        condominiumId: "condo-1",
+        fiscalYear: 2026,
+        version: 1,
+        status: "ACTIVE",
+        ordinaryAnnualAmount: new Prisma.Decimal(1200),
+        reserveFundPercentage: new Prisma.Decimal(0),
+        distributionMethod: "EQUAL",
+        installments: 12,
+        dueDayOfMonth: 8,
+        effectiveFromMonth: 1,
+        previousBudgetId: null,
+        penaltyEnabled: false,
+        approvedAt: new Date(),
+        approvedBy: "user-1",
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      };
+
+      const units: MockUnit[] = [
+        {
+          id: "u1",
+          condominiumId: "condo-1",
+          isActive: true,
+          permilage: new Prisma.Decimal(1000),
+          currentOwner: {
+            id: "owner-1",
+            name: "João",
+            email: "joao@example.com",
+            locale: "pt",
+          },
+        },
+      ];
+
+      const prisma = buildPrismaMock({ budgets: [activeBudget], units });
+
+      await prisma.quota.create({
+        data: {
+          condominiumId: "condo-1",
+          type: "ORDINARY",
+          description: "Quota Ordinária — Janeiro 2026",
+          totalAmount: new Prisma.Decimal(100),
+          distributionMethod: "EQUAL",
+          periodStart: new Date(2026, 0, 1),
+          periodEnd: new Date(2026, 0, 31),
+          dueDate: new Date(2026, 0, 8),
+          status: "ACTIVE",
+          budgetId: "b-active",
+          penaltyEnabled: false,
+        },
+      });
+      const oldQuota = prisma._quotas()[0]!;
+      await prisma.charge.create({
+        data: {
+          condominiumId: "condo-1",
+          quotaId: oldQuota.id,
+          unitId: "u1",
+          amount: new Prisma.Decimal(100),
+          status: "PENDING",
+          paidAmount: new Prisma.Decimal(0),
+          dueDate: new Date(2026, 0, 8),
+          kind: "BUDGET",
+        },
+      });
+
+      const revised = await reviseBudget(
+        prisma,
+        "b-active",
+        {
+          newOrdinaryAnnualAmount: 2400,
+          effectiveFromMonth: 3,
+        },
+        "user-1",
+      );
+      // The revision's own result must be unaffected by the email failure.
+      assert(
+        revised.adjustmentChargesCreated === 2,
+        `expected 2 ADJUSTMENT charges regardless of email outcome, got ${revised.adjustmentChargesCreated}`,
+      );
+
+      const emailLogs = prisma._emailLogs();
+      assert(emailLogs.length === 1, "one attempt should still be logged");
+      assert(
+        emailLogs[0]!.status === "FAILED",
+        `expected FAILED log, got ${emailLogs[0]!.status}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
   // ── Summary ──────────────────────────────────────────────────────────────
 
   console.log(`\n${"─".repeat(50)}`);
   console.log(`Results: ${passed} passed, ${failed} failed`);
-  if (failed > 0) {
-    process.exit(1);
-  }
+  // Force-exit (same pattern as services/__tests__/email.service.test.ts)
+  // rather than letting Node drain the event loop naturally: the Resend
+  // failure tests above schedule unawaited real-timer background retries
+  // (sendEmail()'s 1s/4s/16s backoff) that would otherwise keep this
+  // process alive for ~21s after results are already printed.
+  process.exit(failed > 0 ? 1 : 0);
 }
 
 runTests().catch((err) => {

@@ -1,6 +1,161 @@
-import { Prisma } from '@prisma/client';
-import type { PrismaClient, UnitCreditEntry, CreditSource } from '@prisma/client';
-import { registerPayment, getOutstandingCharges } from './payment.service';
+import { Prisma } from "@prisma/client";
+import type {
+  PrismaClient,
+  UnitCreditEntry,
+  CreditSource,
+} from "@prisma/client";
+import { registerPayment, getOutstandingCharges } from "./payment.service";
+import {
+  sendEmail,
+  buildPortalUrl,
+  type Locale,
+  type CreditAppliedEmailData,
+} from "./email.service";
+import {
+  describeCharge,
+  type ChargeForDescription,
+} from "../lib/charge-description";
+import { translate } from "../lib/translate";
+
+const MONTH_NAMES_PT = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+const MONTH_NAMES_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function resolveLocale(userLocale: string | null | undefined): Locale {
+  return userLocale === "en" ? "en" : "pt";
+}
+
+function formatEuro(amount: Prisma.Decimal): string {
+  return `€ ${amount.toFixed(2).replace(".", ",")}`;
+}
+
+function monthYearLabel(date: Date, locale: Locale): string {
+  const names = locale === "en" ? MONTH_NAMES_EN : MONTH_NAMES_PT;
+  return `${names[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/**
+ * Send CreditApplied for a single applyCreditsToUnit() call. Non-blocking:
+ * wrapped in try/catch by the caller, must never affect the credit
+ * application it describes (which has already committed by the time this
+ * runs).
+ *
+ * NOTE (flagged for PM review per issue #326): a single applyCreditsToUnit()
+ * call can pay down MULTIPLE outstanding charges via one FIFO-allocated
+ * CREDIT payment, but CreditApplied's `chargeAppliedTo` field only names
+ * ONE charge. This fires exactly once per applyCreditsToUnit() call (same
+ * granularity as the one UnitCreditEntry it writes) and shows the
+ * earliest-due charge among those paid down — if more than one charge was
+ * actually covered, the email under-reports which fees were paid. Open
+ * question: should this instead send one email per covered charge, or list
+ * every covered charge in a single email (would need a template change)?
+ */
+async function notifyCreditApplied(
+  prisma: PrismaClient,
+  unitId: string,
+  amountApplied: Prisma.Decimal,
+  remainingBalance: Prisma.Decimal,
+  representativeChargeId: string,
+): Promise<void> {
+  const unit = await prisma.unit.findUniqueOrThrow({
+    where: { id: unitId },
+    select: {
+      condominiumId: true,
+      currentOwner: {
+        select: { id: true, name: true, email: true, locale: true },
+      },
+      condominium: { select: { name: true, address: true } },
+    },
+  });
+
+  const owner = unit.currentOwner;
+  if (!owner?.email) return;
+
+  const chargeDetail = await prisma.charge.findUniqueOrThrow({
+    where: { id: representativeChargeId },
+    select: {
+      kind: true,
+      dueDate: true,
+      quota: { select: { description: true, periodStart: true } },
+      parentCharge: { select: { quota: { select: { description: true } } } },
+    },
+  });
+
+  const locale = resolveLocale(owner.locale);
+  const tCharge = await translate.getTranslations({
+    locale,
+    namespace: "payments.charge",
+  });
+
+  const chargeForDescription: ChargeForDescription = {
+    kind: chargeDetail.kind,
+    quota: chargeDetail.quota
+      ? { description: chargeDetail.quota.description }
+      : null,
+    parentCharge: chargeDetail.parentCharge
+      ? {
+          quota: chargeDetail.parentCharge.quota
+            ? { description: chargeDetail.parentCharge.quota.description }
+            : null,
+        }
+      : null,
+  };
+
+  const label = describeCharge(chargeForDescription, tCharge);
+  const period = monthYearLabel(
+    chargeDetail.quota?.periodStart ?? chargeDetail.dueDate,
+    locale,
+  );
+
+  const data: CreditAppliedEmailData = {
+    recipientName: owner.name,
+    condominiumName: unit.condominium.name,
+    condominiumAddress: unit.condominium.address || undefined,
+    creditAmountApplied: formatEuro(amountApplied),
+    chargeAppliedTo: { label, period },
+    // Omit entirely when zero, per the template's design spec §11 — never
+    // render "€ 0,00".
+    remainingCreditBalance: remainingBalance.greaterThan(0)
+      ? formatEuro(remainingBalance)
+      : undefined,
+    portalUrl: buildPortalUrl(locale, "/financial/payments"),
+  };
+
+  await sendEmail(prisma, {
+    to: owner.email,
+    template: "CREDIT_APPLIED",
+    locale,
+    condominiumId: unit.condominiumId,
+    recipientId: owner.id,
+    data,
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -28,7 +183,7 @@ export async function createCreditEntry(
   data: CreateCreditEntryData,
 ): Promise<UnitCreditEntry> {
   if (data.amount <= 0) {
-    throw new Error('Credit amount must be positive.');
+    throw new Error("Credit amount must be positive.");
   }
 
   return prisma.unitCreditEntry.create({
@@ -77,7 +232,7 @@ export async function listCreditEntries(
 ): Promise<UnitCreditEntry[]> {
   return prisma.unitCreditEntry.findMany({
     where: { unitId },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: "desc" },
   });
 }
 
@@ -142,7 +297,7 @@ export async function applyCreditsToUnit(
     condominiumId,
     unitId,
     amount: Number(amountToApply),
-    method: 'CREDIT',
+    method: "CREDIT",
     paymentDate: new Date(),
     registeredById,
     chargeIds: outstanding.map((c) => c.id),
@@ -154,11 +309,29 @@ export async function applyCreditsToUnit(
       condominiumId,
       unitId,
       amount: amountToApply.negated(),
-      source: 'MANUAL',
+      source: "MANUAL",
       sourceRef: `auto-apply:${result.receiptNumber}`,
       relatedPaymentId: result.paymentIds[0] ?? null,
-      notes: 'Auto-applied credit to outstanding charges',
+      notes: "Auto-applied credit to outstanding charges",
     },
+  });
+
+  // Notify the owner — non-blocking: a failure here must never roll back or
+  // affect the credit application above, which has already committed.
+  // `outstanding` is ordered by dueDate ascending (see getOutstandingCharges),
+  // so [0] is the earliest-due charge — see notifyCreditApplied's docstring
+  // for the multi-charge caveat flagged for PM review.
+  await notifyCreditApplied(
+    prisma,
+    unitId,
+    amountToApply,
+    balance.sub(amountToApply),
+    outstanding[0]!.id,
+  ).catch((err) => {
+    console.error(
+      `[credit.service] notifyCreditApplied failed for unit ${unitId}:`,
+      err,
+    );
   });
 
   return {
