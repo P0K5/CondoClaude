@@ -109,10 +109,11 @@ jest.mock("../template-registry", () => {
 
 describe("EmailPreviewClient", () => {
   it("defaults to PaymentReceipt in PT, desktop width", () => {
-    render(<EmailPreviewClient />);
+    const { container } = render(<EmailPreviewClient />);
     const preview = screen.getByTestId("preview");
     expect(preview).toHaveAttribute("data-template", "PaymentReceipt");
     expect(preview).toHaveAttribute("data-locale", "pt");
+    expect(container.querySelector('[style*="600px"]')).not.toBeNull();
   });
 
   it("switches the rendered template when a different one is selected", () => {
@@ -181,13 +182,19 @@ describe("EmailPreviewClient", () => {
   });
 
   it("toggles the preview width between mobile and desktop", () => {
+    // Starts at the default (desktop/600px) — switch to mobile first and
+    // assert the 600px box is actually GONE, not just that 375px appeared
+    // alongside it, so this can't pass on a toggle that's wired to do
+    // nothing (the initial render already contains 600px).
     const { container } = render(<EmailPreviewClient />);
+    expect(container.querySelector('[style*="600px"]')).not.toBeNull();
+
     fireEvent.click(screen.getByText("Mobile"));
-    const mobileBox = container.querySelector('[style*="375px"]');
-    expect(mobileBox).not.toBeNull();
+    expect(container.querySelector('[style*="375px"]')).not.toBeNull();
+    expect(container.querySelector('[style*="600px"]')).toBeNull();
 
     fireEvent.click(screen.getByText("Desktop"));
-    const desktopBox = container.querySelector('[style*="600px"]');
-    expect(desktopBox).not.toBeNull();
+    expect(container.querySelector('[style*="600px"]')).not.toBeNull();
+    expect(container.querySelector('[style*="375px"]')).toBeNull();
   });
 });

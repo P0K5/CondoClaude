@@ -19,6 +19,10 @@ import { type MidYearRevisionVariant } from "@/emails/MidYearRevision";
 
 type PreviewWidth = "mobile" | "desktop";
 
+function isEmailTemplate(value: string): value is EmailTemplate {
+  return (TEMPLATE_LIST as string[]).includes(value);
+}
+
 type Renderer = (
   locale: "pt" | "en",
   midYearVariant: MidYearRevisionVariant,
@@ -133,9 +137,15 @@ export function EmailPreviewClient() {
             <Select
               value={selectedTemplate}
               onValueChange={(value) => {
-                setSelectedTemplate(value as EmailTemplate);
-                // Reset variant when switching templates
-                setMidYearVariant("MORE_OWED");
+                // Select's onValueChange is typed string — narrow with a
+                // real type guard rather than casting, since the value is
+                // technically-unvalidated input even though in practice
+                // every SelectItem's value comes from TEMPLATE_LIST.
+                if (isEmailTemplate(value)) {
+                  setSelectedTemplate(value);
+                  // Reset variant when switching templates
+                  setMidYearVariant("MORE_OWED");
+                }
               }}
             >
               <SelectTrigger>
