@@ -92,6 +92,8 @@ function installPrismaMock() {
   let idCounter = 0;
   const nextId = (prefix: string) => `${prefix}-${++idCounter}`;
 
+  let lastChargeFindManyWhere: Record<string, unknown> | undefined;
+
   const originals = {
     condominiumFindMany: prisma.condominium.findMany,
     chargeUpdateMany: prisma.charge.updateMany,
@@ -106,6 +108,7 @@ function installPrismaMock() {
     condos = opts.condos;
     charges = [...opts.charges];
     emailLogs = [];
+    lastChargeFindManyWhere = undefined;
   }
 
   (prisma.condominium as unknown as Record<string, unknown>)["findMany"] =
@@ -144,7 +147,20 @@ function installPrismaMock() {
     where,
   }: Record<string, unknown>) => {
     const w = where as Record<string, unknown>;
+    lastChargeFindManyWhere = w;
     const dueDateFilter = w["dueDate"] as Record<string, unknown>;
+    // childCharges: { none: { kind: 'PENALTY' } } — idempotency guard. Read
+    // the disqualifying kind FROM the real `where` clause the route passes,
+    // rather than hardcoding 'PENALTY' here — if route.ts ever dropped or
+    // changed this filter, `guardKind` would come back undefined and this
+    // mock would stop excluding already-penalized charges too, so a test
+    // exercising the idempotency path would catch the regression instead of
+    // the mock silently re-deriving "correct" behavior on its own.
+    const childGuard = w["childCharges"] as Record<string, unknown> | undefined;
+    const noneClause = childGuard?.["none"] as
+      | Record<string, unknown>
+      | undefined;
+    const guardKind = noneClause?.["kind"] as string | undefined;
     return charges
       .filter((c) => {
         if (c.condominiumId !== w["condominiumId"]) return false;
@@ -157,11 +173,13 @@ function installPrismaMock() {
           return false;
         if (c.status !== w["status"]) return false;
         if (!(c.dueDate < (dueDateFilter["lt"] as Date))) return false;
-        // childCharges: { none: { kind: 'PENALTY' } } — idempotency guard
-        const hasPenaltyChild = charges.some(
-          (child) => child.parentChargeId === c.id && child.kind === "PENALTY",
-        );
-        if (hasPenaltyChild) return false;
+        if (guardKind) {
+          const hasDisqualifyingChild = charges.some(
+            (child) =>
+              child.parentChargeId === c.id && child.kind === guardKind,
+          );
+          if (hasDisqualifyingChild) return false;
+        }
         return true;
       })
       .map((c) => ({
@@ -260,6 +278,7 @@ function installPrismaMock() {
     getCharges: () => charges,
     getEmailLogs: () => emailLogs,
     getAuditLogs: () => auditLogs,
+    getLastChargeFindManyWhere: () => lastChargeFindManyWhere,
     restore,
   };
 }
@@ -393,6 +412,18 @@ async function runTests() {
       assert(
         payload.totalNowDue === "€ 120,00",
         `expected € 120,00 total (100 + 20), got ${payload.totalNowDue}`,
+      );
+
+      // Guard against the idempotency filter silently disappearing from the
+      // route's real query (see installPrismaMock's childCharges comment):
+      // this asserts on the actual `where` object route.ts passed in, not
+      // on this mock's own re-derived logic.
+      const lastWhere = mock.getLastChargeFindManyWhere() as {
+        childCharges?: { none?: { kind?: string } };
+      };
+      assert(
+        lastWhere.childCharges?.none?.kind === "PENALTY",
+        `expected charge.findMany's where to guard on childCharges.none.kind === "PENALTY", got ${JSON.stringify(lastWhere.childCharges)}`,
       );
     } finally {
       restoreResend();

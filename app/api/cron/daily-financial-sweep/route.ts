@@ -5,7 +5,6 @@ import type { AuditAction } from "@prisma/client";
 import {
   sendEmail,
   buildPortalUrl,
-  type Locale,
   type PenaltyAppliedEmailData,
 } from "@/services/email.service";
 import {
@@ -13,20 +12,13 @@ import {
   type ChargeForDescription,
 } from "@/lib/charge-description";
 import { translate } from "@/lib/translate";
+import { resolveLocale, formatEuro } from "@/lib/email-notification-format";
 
 // GET /api/cron/daily-financial-sweep
 // Protected by CRON_SECRET — called by Vercel Cron daily at 06:00 UTC
 //
 // 1. Mark PENDING/PARTIAL charges as OVERDUE when past dueDate (skip PENALTY kind)
 // 2. Materialize penalty charges for qualifying OVERDUE charges (idempotent)
-
-function resolveLocale(userLocale: string | null | undefined): Locale {
-  return userLocale === "en" ? "en" : "pt";
-}
-
-function formatEuro(amount: Prisma.Decimal): string {
-  return `€ ${amount.toFixed(2).replace(".", ",")}`;
-}
 
 function formatDateDDMMYYYY(date: Date): string {
   const day = String(date.getDate()).padStart(2, "0");

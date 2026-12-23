@@ -1052,9 +1052,20 @@ async function runTests() {
 
       const emailLogs = prisma._emailLogs();
       assert(emailLogs.length === 1, "one attempt should still be logged");
+      const failedLog = emailLogs[0]!;
       assert(
-        emailLogs[0]!["status"] === "FAILED",
-        `expected FAILED log, got ${emailLogs[0]!["status"]}`,
+        failedLog["status"] === "FAILED",
+        `expected FAILED log, got ${failedLog["status"]}`,
+      );
+      // Prove sendEmail() was actually invoked for THIS owner/template, not
+      // just that some row landed in EmailLog.
+      assert(
+        failedLog["type"] === "CREDIT_APPLIED",
+        `expected CREDIT_APPLIED, got ${failedLog["type"]}`,
+      );
+      assert(
+        failedLog["recipientEmail"] === "owner@example.com",
+        `expected owner@example.com, got ${failedLog["recipientEmail"]}`,
       );
     } finally {
       restore();

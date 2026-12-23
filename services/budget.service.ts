@@ -15,6 +15,12 @@ import {
   type AnnualBudgetActivationEmailData,
   type MidYearRevisionEmailData,
 } from "./email.service";
+import {
+  resolveLocale,
+  formatEuro,
+  monthYearLabel,
+  MONTH_NAMES_EN,
+} from "../lib/email-notification-format";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -35,41 +41,19 @@ const MONTH_NAMES_PT = [
   "Dezembro",
 ];
 
-const MONTH_NAMES_EN = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 // ---------------------------------------------------------------------------
 // Email-notification helpers (AnnualBudgetActivation / MidYearRevision —
 // issue #326). Every send is wrapped so a notification failure never
 // surfaces as an activateBudget/reviseBudget error — these two functions
 // are called strictly AFTER their transaction has committed (see below),
 // so a slow/failing Resend call never holds the DB transaction open.
+//
+// `resolveLocale`/`formatEuro`/`monthYearLabel`/`MONTH_NAMES_EN` are shared
+// with services/credit.service.ts and the daily-financial-sweep cron route
+// (see lib/email-notification-format.ts) — only the PT month names above
+// stay local, since they're also used by the pre-existing (non-email) quota
+// description generator further down this file.
 // ---------------------------------------------------------------------------
-
-function resolveLocale(userLocale: string | null | undefined): Locale {
-  return userLocale === "en" ? "en" : "pt";
-}
-
-function formatEuro(amount: Prisma.Decimal): string {
-  return `€ ${amount.toFixed(2).replace(".", ",")}`;
-}
-
-function monthLabel(fiscalYear: number, month: number, locale: Locale): string {
-  const names = locale === "en" ? MONTH_NAMES_EN : MONTH_NAMES_PT;
-  return `${names[month - 1]} ${fiscalYear}`;
-}
 
 function formatEffectiveDate(
   fiscalYear: number,
@@ -283,7 +267,10 @@ async function notifyMidYearRevision(
         affectedMonths: entries
           .sort((a, b) => a.month - b.month)
           .map((e) => ({
-            label: monthLabel(newBudget.fiscalYear, e.month, locale),
+            label: monthYearLabel(
+              new Date(newBudget.fiscalYear, e.month - 1, 1),
+              locale,
+            ),
             amount: formatEuro(e.amount),
           })),
         totalAmount: formatEuro(total),
@@ -783,361 +770,378 @@ export async function reviseBudget(
   data: ReviseBudgetData,
   approvedBy: string,
 ): Promise<ReviseBudgetResult> {
-  // Captured during the past-months loop below (inside the transaction —
-  // pure in-memory bookkeeping, no I/O) and consumed by
-  // notifyMidYearRevision() AFTER the transaction commits. Locale isn't
-  // known yet at capture time (it depends on each unit's owner, resolved
-  // later), so only the raw month + unsigned amount are kept here.
-  const moreOwedByUnit = new Map<
-    string,
-    { month: number; amount: Prisma.Decimal }[]
-  >();
-  const creditByUnit = new Map<
-    string,
-    { month: number; amount: Prisma.Decimal }[]
-  >();
+  const { result, moreOwedByUnit, creditByUnit } = await prisma.$transaction(
+    async (tx) => {
+      // Captured during the past-months loop below — pure in-memory
+      // bookkeeping, no I/O. Declared fresh INSIDE the transaction callback
+      // (never outside it) so there is no closed-over state that could
+      // leak between invocations of this callback, or survive a thrown
+      // error/rollback: both are returned alongside the transaction's own
+      // result below, so notifyMidYearRevision (after the `await` outside
+      // this callback) only ever sees data tied to an attempt that actually
+      // committed successfully. Locale isn't known yet at capture time (it
+      // depends on each unit's owner, resolved later), so only the raw
+      // month + unsigned amount are kept here.
+      const moreOwedByUnit = new Map<
+        string,
+        { month: number; amount: Prisma.Decimal }[]
+      >();
+      const creditByUnit = new Map<
+        string,
+        { month: number; amount: Prisma.Decimal }[]
+      >();
 
-  const result = await prisma.$transaction(async (tx) => {
-    // 1. Fetch and validate current budget is ACTIVE
-    const currentBudget = await tx.annualBudget.findUniqueOrThrow({
-      where: { id: currentBudgetId },
-    });
-
-    if (currentBudget.status !== "ACTIVE") {
-      throw new Error(
-        `Budget ${currentBudgetId} is ${currentBudget.status}. Only ACTIVE budgets can be revised.`,
-      );
-    }
-
-    const { condominiumId, fiscalYear } = currentBudget;
-    const newVersion = currentBudget.version + 1;
-    const effectiveFromMonth = data.effectiveFromMonth;
-    const newOrdinaryAnnualAmount = new Prisma.Decimal(
-      data.newOrdinaryAnnualAmount,
-    );
-
-    // 2. Resolve reserve fund percentage from new or current budget
-    let rfPercentage = currentBudget.reserveFundPercentage;
-    if (!rfPercentage || rfPercentage.isZero()) {
-      const condo = await tx.condominium.findUniqueOrThrow({
-        where: { id: condominiumId },
-        select: { reserveFundPercentage: true },
+      // 1. Fetch and validate current budget is ACTIVE
+      const currentBudget = await tx.annualBudget.findUniqueOrThrow({
+        where: { id: currentBudgetId },
       });
-      rfPercentage = condo.reserveFundPercentage;
-    }
 
-    // 3. Fetch active units
-    const activeUnits = await tx.unit.findMany({
-      where: { condominiumId, isActive: true },
-      select: { id: true, permilage: true },
-    });
+      if (currentBudget.status !== "ACTIVE") {
+        throw new Error(
+          `Budget ${currentBudgetId} is ${currentBudget.status}. Only ACTIVE budgets can be revised.`,
+        );
+      }
 
-    if (activeUnits.length === 0) {
-      throw new Error(`No active units found in condominium ${condominiumId}.`);
-    }
+      const { condominiumId, fiscalYear } = currentBudget;
+      const newVersion = currentBudget.version + 1;
+      const effectiveFromMonth = data.effectiveFromMonth;
+      const newOrdinaryAnnualAmount = new Prisma.Decimal(
+        data.newOrdinaryAnnualAmount,
+      );
 
-    // 4. Mark current budget as SUPERSEDED first (partial unique index allows only
-    //    one ACTIVE budget per condominiumId+fiscalYear, so we must release it before
-    //    creating the replacement)
-    const updatedOldBudget = await tx.annualBudget.update({
-      where: { id: currentBudgetId },
-      data: { status: "SUPERSEDED" },
-    });
+      // 2. Resolve reserve fund percentage from new or current budget
+      let rfPercentage = currentBudget.reserveFundPercentage;
+      if (!rfPercentage || rfPercentage.isZero()) {
+        const condo = await tx.condominium.findUniqueOrThrow({
+          where: { id: condominiumId },
+          select: { reserveFundPercentage: true },
+        });
+        rfPercentage = condo.reserveFundPercentage;
+      }
 
-    // 5. Create new budget (ACTIVE immediately)
-    const newBudget = await tx.annualBudget.create({
-      data: {
-        condominiumId,
-        fiscalYear,
-        version: newVersion,
-        status: "ACTIVE",
-        ordinaryAnnualAmount: newOrdinaryAnnualAmount,
-        reserveFundPercentage: currentBudget.reserveFundPercentage,
-        distributionMethod: currentBudget.distributionMethod,
-        installments: currentBudget.installments,
-        dueDayOfMonth: currentBudget.dueDayOfMonth,
-        effectiveFromMonth,
-        previousBudgetId: currentBudget.id,
-        penaltyEnabled: currentBudget.penaltyEnabled,
-        notes: data.reason ?? null,
-        approvedAt: new Date(),
-        approvedBy,
-      },
-    });
+      // 3. Fetch active units
+      const activeUnits = await tx.unit.findMany({
+        where: { condominiumId, isActive: true },
+        select: { id: true, permilage: true },
+      });
 
-    let adjustmentChargesCreated = 0;
-    let creditEntriesCreated = 0;
-    let futureChargesRegenerated = 0;
+      if (activeUnits.length === 0) {
+        throw new Error(
+          `No active units found in condominium ${condominiumId}.`,
+        );
+      }
 
-    // 6. Past months: 1 .. (effectiveFromMonth - 1)
-    for (let month = 1; month < effectiveFromMonth; month++) {
-      const monthIndex = month - 1;
+      // 4. Mark current budget as SUPERSEDED first (partial unique index allows only
+      //    one ACTIVE budget per condominiumId+fiscalYear, so we must release it before
+      //    creating the replacement)
+      const updatedOldBudget = await tx.annualBudget.update({
+        where: { id: currentBudgetId },
+        data: { status: "SUPERSEDED" },
+      });
 
-      // Find the old budget's ordinary quota for this month
-      const oldQuotasForMonth = await tx.quota.findMany({
-        where: {
-          budgetId: currentBudgetId,
-          type: "ORDINARY",
-          periodStart: new Date(fiscalYear, monthIndex, 1),
+      // 5. Create new budget (ACTIVE immediately)
+      const newBudget = await tx.annualBudget.create({
+        data: {
+          condominiumId,
+          fiscalYear,
+          version: newVersion,
+          status: "ACTIVE",
+          ordinaryAnnualAmount: newOrdinaryAnnualAmount,
+          reserveFundPercentage: currentBudget.reserveFundPercentage,
+          distributionMethod: currentBudget.distributionMethod,
+          installments: currentBudget.installments,
+          dueDayOfMonth: currentBudget.dueDayOfMonth,
+          effectiveFromMonth,
+          previousBudgetId: currentBudget.id,
+          penaltyEnabled: currentBudget.penaltyEnabled,
+          notes: data.reason ?? null,
+          approvedAt: new Date(),
+          approvedBy,
         },
-        include: {
-          charges: {
-            where: { kind: "BUDGET" },
+      });
+
+      let adjustmentChargesCreated = 0;
+      let creditEntriesCreated = 0;
+      let futureChargesRegenerated = 0;
+
+      // 6. Past months: 1 .. (effectiveFromMonth - 1)
+      for (let month = 1; month < effectiveFromMonth; month++) {
+        const monthIndex = month - 1;
+
+        // Find the old budget's ordinary quota for this month
+        const oldQuotasForMonth = await tx.quota.findMany({
+          where: {
+            budgetId: currentBudgetId,
+            type: "ORDINARY",
+            periodStart: new Date(fiscalYear, monthIndex, 1),
           },
-        },
-      });
+          include: {
+            charges: {
+              where: { kind: "BUDGET" },
+            },
+          },
+        });
 
-      // Compute new total for this month using current budget's distribution
-      const newMonthlyTotal = computeMonthlyShare(
-        month,
-        currentBudget.effectiveFromMonth,
-        currentBudget.installments,
-        newOrdinaryAnnualAmount,
-      );
-      const newDistribution = calculateDistribution(
-        newMonthlyTotal,
-        currentBudget.distributionMethod,
-        activeUnits,
-      );
+        // Compute new total for this month using current budget's distribution
+        const newMonthlyTotal = computeMonthlyShare(
+          month,
+          currentBudget.effectiveFromMonth,
+          currentBudget.installments,
+          newOrdinaryAnnualAmount,
+        );
+        const newDistribution = calculateDistribution(
+          newMonthlyTotal,
+          currentBudget.distributionMethod,
+          activeUnits,
+        );
 
-      // For each active unit, compute the delta
-      for (const unit of activeUnits) {
-        // Old share: sum of BUDGET ordinary charges for this unit from old quotas
-        let oldShare = new Prisma.Decimal(0);
+        // For each active unit, compute the delta
+        for (const unit of activeUnits) {
+          // Old share: sum of BUDGET ordinary charges for this unit from old quotas
+          let oldShare = new Prisma.Decimal(0);
+          for (const quota of oldQuotasForMonth) {
+            const charge = quota.charges.find((c) => c.unitId === unit.id);
+            if (charge) {
+              oldShare = oldShare.add(charge.amount);
+            }
+          }
+
+          // New share from new distribution
+          const newShareEntry = newDistribution.find(
+            (d) => d.unitId === unit.id,
+          );
+          const newShare = newShareEntry
+            ? newShareEntry.amount
+            : new Prisma.Decimal(0);
+
+          const delta = newShare.sub(oldShare);
+
+          if (delta.greaterThan(new Prisma.Decimal(0))) {
+            // Unit owes more — create ADJUSTMENT charge
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            await tx.charge.create({
+              data: {
+                condominiumId,
+                unitId: unit.id,
+                amount: delta,
+                status: "PENDING",
+                paidAmount: new Prisma.Decimal(0),
+                dueDate: today,
+                kind: "ADJUSTMENT",
+              },
+            });
+            adjustmentChargesCreated++;
+
+            const moreOwedEntries = moreOwedByUnit.get(unit.id) ?? [];
+            moreOwedEntries.push({ month, amount: delta });
+            moreOwedByUnit.set(unit.id, moreOwedEntries);
+          } else if (delta.lessThan(new Prisma.Decimal(0))) {
+            // Unit overpaid — create credit entry
+            await tx.unitCreditEntry.create({
+              data: {
+                condominiumId,
+                unitId: unit.id,
+                amount: delta.abs(),
+                source: "BUDGET_REVISION",
+                sourceRef: newBudget.id,
+              },
+            });
+            creditEntriesCreated++;
+
+            const creditEntries = creditByUnit.get(unit.id) ?? [];
+            creditEntries.push({ month, amount: delta.abs() });
+            creditByUnit.set(unit.id, creditEntries);
+          }
+        }
+      }
+
+      // 7. Future months: effectiveFromMonth .. 12
+      for (let month = effectiveFromMonth; month <= 12; month++) {
+        const monthIndex = month - 1;
+        const periodStart = new Date(fiscalYear, monthIndex, 1);
+
+        // Find old quotas for this month (both ORDINARY and RESERVE_FUND)
+        const oldQuotasForMonth = await tx.quota.findMany({
+          where: {
+            budgetId: currentBudgetId,
+            periodStart,
+          },
+          include: {
+            charges: {
+              where: { kind: "BUDGET" },
+            },
+          },
+        });
+
+        // Validate no paid charges exist for this month
         for (const quota of oldQuotasForMonth) {
-          const charge = quota.charges.find((c) => c.unitId === unit.id);
-          if (charge) {
-            oldShare = oldShare.add(charge.amount);
+          const paidCharges = quota.charges.filter((c) =>
+            new Prisma.Decimal(c.paidAmount).greaterThan(new Prisma.Decimal(0)),
+          );
+          if (paidCharges.length > 0) {
+            const monthName = MONTH_NAMES_PT[monthIndex]!;
+            throw new Error(
+              `Cannot revise: charges for month ${monthName} ${fiscalYear} (month ${month}) have partial/full payments. Settle these charges first.`,
+            );
           }
         }
 
-        // New share from new distribution
-        const newShareEntry = newDistribution.find((d) => d.unitId === unit.id);
-        const newShare = newShareEntry
-          ? newShareEntry.amount
-          : new Prisma.Decimal(0);
-
-        const delta = newShare.sub(oldShare);
-
-        if (delta.greaterThan(new Prisma.Decimal(0))) {
-          // Unit owes more — create ADJUSTMENT charge
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-
-          await tx.charge.create({
-            data: {
-              condominiumId,
-              unitId: unit.id,
-              amount: delta,
-              status: "PENDING",
-              paidAmount: new Prisma.Decimal(0),
-              dueDate: today,
-              kind: "ADJUSTMENT",
-            },
+        // Delete unpaid charges and supersede old quotas
+        for (const quota of oldQuotasForMonth) {
+          await tx.charge.deleteMany({
+            where: { quotaId: quota.id, kind: "BUDGET" },
           });
-          adjustmentChargesCreated++;
-
-          const moreOwedEntries = moreOwedByUnit.get(unit.id) ?? [];
-          moreOwedEntries.push({ month, amount: delta });
-          moreOwedByUnit.set(unit.id, moreOwedEntries);
-        } else if (delta.lessThan(new Prisma.Decimal(0))) {
-          // Unit overpaid — create credit entry
-          await tx.unitCreditEntry.create({
-            data: {
-              condominiumId,
-              unitId: unit.id,
-              amount: delta.abs(),
-              source: "BUDGET_REVISION",
-              sourceRef: newBudget.id,
-            },
+          await tx.quota.update({
+            where: { id: quota.id },
+            data: { status: "SUPERSEDED" },
           });
-          creditEntriesCreated++;
-
-          const creditEntries = creditByUnit.get(unit.id) ?? [];
-          creditEntries.push({ month, amount: delta.abs() });
-          creditByUnit.set(unit.id, creditEntries);
         }
+
+        // Regenerate quotas and charges from new budget
+        const lastDay = lastDayOfMonth(fiscalYear, month);
+        const periodEnd = new Date(fiscalYear, monthIndex, lastDay);
+        const dueDayClamped = clampDayToMonth(
+          fiscalYear,
+          month,
+          newBudget.dueDayOfMonth,
+        );
+        const dueDate = new Date(fiscalYear, monthIndex, dueDayClamped);
+
+        const monthsInNewBudget = 13 - effectiveFromMonth;
+        const installmentIndex = month - effectiveFromMonth;
+        const monthlyOrdinaryAmount = computeMonthlyInstallment(
+          newOrdinaryAnnualAmount,
+          Math.min(newBudget.installments, monthsInNewBudget),
+          installmentIndex,
+        );
+
+        const ordinaryDistribution = calculateDistribution(
+          monthlyOrdinaryAmount,
+          newBudget.distributionMethod,
+          activeUnits,
+        );
+
+        const monthName = MONTH_NAMES_PT[monthIndex]!;
+
+        // Create ORDINARY Quota
+        const ordinaryQuota = await tx.quota.create({
+          data: {
+            condominiumId,
+            type: "ORDINARY",
+            description: `Quota Ordinária — ${monthName} ${fiscalYear}`,
+            totalAmount: monthlyOrdinaryAmount,
+            distributionMethod: newBudget.distributionMethod,
+            periodStart,
+            periodEnd,
+            dueDate,
+            status: "ACTIVE",
+            budgetId: newBudget.id,
+            penaltyEnabled: newBudget.penaltyEnabled,
+          },
+        });
+
+        await tx.charge.createMany({
+          data: ordinaryDistribution.map((d) => ({
+            condominiumId,
+            quotaId: ordinaryQuota.id,
+            unitId: d.unitId,
+            amount: d.amount,
+            status: "PENDING" as const,
+            paidAmount: new Prisma.Decimal(0),
+            dueDate,
+            kind: "BUDGET" as const,
+          })),
+        });
+        futureChargesRegenerated += ordinaryDistribution.length;
+
+        // RF amounts
+        const rfAmounts = computeReserveFundCharges(
+          ordinaryDistribution.map((d) => ({
+            unitId: d.unitId,
+            amount: d.amount,
+            permilage: activeUnits.find((u) => u.id === d.unitId)!.permilage,
+          })),
+          rfPercentage,
+        );
+
+        const rfTotalAmount = rfAmounts.reduce(
+          (sum, r) => sum.add(r.amount),
+          new Prisma.Decimal(0),
+        );
+
+        const rfQuota = await tx.quota.create({
+          data: {
+            condominiumId,
+            type: "RESERVE_FUND",
+            description: `Fundo de Reserva — ${monthName} ${fiscalYear}`,
+            totalAmount: rfTotalAmount,
+            distributionMethod: "CUSTOM",
+            periodStart,
+            periodEnd,
+            dueDate,
+            status: "ACTIVE",
+            budgetId: newBudget.id,
+            parentQuotaId: ordinaryQuota.id,
+            penaltyEnabled: false,
+          },
+        });
+
+        await tx.charge.createMany({
+          data: rfAmounts.map((r) => ({
+            condominiumId,
+            quotaId: rfQuota.id,
+            unitId: r.unitId,
+            amount: r.amount,
+            status: "PENDING" as const,
+            paidAmount: new Prisma.Decimal(0),
+            dueDate,
+            kind: "BUDGET" as const,
+          })),
+        });
+        futureChargesRegenerated += rfAmounts.length;
       }
-    }
 
-    // 7. Future months: effectiveFromMonth .. 12
-    for (let month = effectiveFromMonth; month <= 12; month++) {
-      const monthIndex = month - 1;
-      const periodStart = new Date(fiscalYear, monthIndex, 1);
-
-      // Find old quotas for this month (both ORDINARY and RESERVE_FUND)
-      const oldQuotasForMonth = await tx.quota.findMany({
-        where: {
-          budgetId: currentBudgetId,
-          periodStart,
-        },
-        include: {
-          charges: {
-            where: { kind: "BUDGET" },
+      // 8. Write AuditLog
+      await tx.auditLog.create({
+        data: {
+          action: "BUDGET_REVISED",
+          entityType: "AnnualBudget",
+          entityId: newBudget.id,
+          userId: approvedBy,
+          condominiumId,
+          details: {
+            oldBudgetId: currentBudgetId,
+            newBudgetId: newBudget.id,
+            effectiveFromMonth,
+            adjustmentChargesCreated,
+            creditEntriesCreated,
+            futureChargesRegenerated,
           },
         },
       });
 
-      // Validate no paid charges exist for this month
-      for (const quota of oldQuotasForMonth) {
-        const paidCharges = quota.charges.filter((c) =>
-          new Prisma.Decimal(c.paidAmount).greaterThan(new Prisma.Decimal(0)),
-        );
-        if (paidCharges.length > 0) {
-          const monthName = MONTH_NAMES_PT[monthIndex]!;
-          throw new Error(
-            `Cannot revise: charges for month ${monthName} ${fiscalYear} (month ${month}) have partial/full payments. Settle these charges first.`,
-          );
-        }
-      }
-
-      // Delete unpaid charges and supersede old quotas
-      for (const quota of oldQuotasForMonth) {
-        await tx.charge.deleteMany({
-          where: { quotaId: quota.id, kind: "BUDGET" },
-        });
-        await tx.quota.update({
-          where: { id: quota.id },
-          data: { status: "SUPERSEDED" },
-        });
-      }
-
-      // Regenerate quotas and charges from new budget
-      const lastDay = lastDayOfMonth(fiscalYear, month);
-      const periodEnd = new Date(fiscalYear, monthIndex, lastDay);
-      const dueDayClamped = clampDayToMonth(
-        fiscalYear,
-        month,
-        newBudget.dueDayOfMonth,
-      );
-      const dueDate = new Date(fiscalYear, monthIndex, dueDayClamped);
-
-      const monthsInNewBudget = 13 - effectiveFromMonth;
-      const installmentIndex = month - effectiveFromMonth;
-      const monthlyOrdinaryAmount = computeMonthlyInstallment(
-        newOrdinaryAnnualAmount,
-        Math.min(newBudget.installments, monthsInNewBudget),
-        installmentIndex,
-      );
-
-      const ordinaryDistribution = calculateDistribution(
-        monthlyOrdinaryAmount,
-        newBudget.distributionMethod,
-        activeUnits,
-      );
-
-      const monthName = MONTH_NAMES_PT[monthIndex]!;
-
-      // Create ORDINARY Quota
-      const ordinaryQuota = await tx.quota.create({
-        data: {
-          condominiumId,
-          type: "ORDINARY",
-          description: `Quota Ordinária — ${monthName} ${fiscalYear}`,
-          totalAmount: monthlyOrdinaryAmount,
-          distributionMethod: newBudget.distributionMethod,
-          periodStart,
-          periodEnd,
-          dueDate,
-          status: "ACTIVE",
-          budgetId: newBudget.id,
-          penaltyEnabled: newBudget.penaltyEnabled,
-        },
-      });
-
-      await tx.charge.createMany({
-        data: ordinaryDistribution.map((d) => ({
-          condominiumId,
-          quotaId: ordinaryQuota.id,
-          unitId: d.unitId,
-          amount: d.amount,
-          status: "PENDING" as const,
-          paidAmount: new Prisma.Decimal(0),
-          dueDate,
-          kind: "BUDGET" as const,
-        })),
-      });
-      futureChargesRegenerated += ordinaryDistribution.length;
-
-      // RF amounts
-      const rfAmounts = computeReserveFundCharges(
-        ordinaryDistribution.map((d) => ({
-          unitId: d.unitId,
-          amount: d.amount,
-          permilage: activeUnits.find((u) => u.id === d.unitId)!.permilage,
-        })),
-        rfPercentage,
-      );
-
-      const rfTotalAmount = rfAmounts.reduce(
-        (sum, r) => sum.add(r.amount),
-        new Prisma.Decimal(0),
-      );
-
-      const rfQuota = await tx.quota.create({
-        data: {
-          condominiumId,
-          type: "RESERVE_FUND",
-          description: `Fundo de Reserva — ${monthName} ${fiscalYear}`,
-          totalAmount: rfTotalAmount,
-          distributionMethod: "CUSTOM",
-          periodStart,
-          periodEnd,
-          dueDate,
-          status: "ACTIVE",
-          budgetId: newBudget.id,
-          parentQuotaId: ordinaryQuota.id,
-          penaltyEnabled: false,
-        },
-      });
-
-      await tx.charge.createMany({
-        data: rfAmounts.map((r) => ({
-          condominiumId,
-          quotaId: rfQuota.id,
-          unitId: r.unitId,
-          amount: r.amount,
-          status: "PENDING" as const,
-          paidAmount: new Prisma.Decimal(0),
-          dueDate,
-          kind: "BUDGET" as const,
-        })),
-      });
-      futureChargesRegenerated += rfAmounts.length;
-    }
-
-    // 8. Write AuditLog
-    await tx.auditLog.create({
-      data: {
-        action: "BUDGET_REVISED",
-        entityType: "AnnualBudget",
-        entityId: newBudget.id,
-        userId: approvedBy,
-        condominiumId,
-        details: {
-          oldBudgetId: currentBudgetId,
-          newBudgetId: newBudget.id,
-          effectiveFromMonth,
+      return {
+        result: {
+          newBudget,
+          oldBudget: updatedOldBudget,
           adjustmentChargesCreated,
           creditEntriesCreated,
           futureChargesRegenerated,
         },
-      },
-    });
-
-    return {
-      newBudget,
-      oldBudget: updatedOldBudget,
-      adjustmentChargesCreated,
-      creditEntriesCreated,
-      futureChargesRegenerated,
-    };
-  });
+        moreOwedByUnit,
+        creditByUnit,
+      };
+    },
+  );
 
   // Notify affected owners — strictly AFTER the transaction above has
   // committed, for the same reason as activateBudget (see its comment):
   // email I/O must never hold the DB transaction open. Non-blocking: the
-  // revision has already succeeded by this point.
+  // revision has already succeeded by this point. `moreOwedByUnit`/
+  // `creditByUnit` came back from the transaction's own result (see above),
+  // so they can only ever describe deltas that were actually committed.
   await notifyMidYearRevision(
     prisma,
     result.newBudget,

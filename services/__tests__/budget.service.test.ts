@@ -1267,9 +1267,24 @@ async function runTests() {
 
       const emailLogs = prisma._emailLogs();
       assert(emailLogs.length === 1, "one attempt should still be logged");
+      const failedLog = emailLogs[0]!;
       assert(
-        emailLogs[0]!.status === "FAILED",
-        `expected FAILED log, got ${emailLogs[0]!.status}`,
+        failedLog.status === "FAILED",
+        `expected FAILED log, got ${failedLog.status}`,
+      );
+      // Prove sendEmail() was actually invoked for THIS owner/template, not
+      // just that some row landed in EmailLog.
+      assert(
+        failedLog.type === "ANNUAL_BUDGET_ACTIVATION",
+        `expected ANNUAL_BUDGET_ACTIVATION, got ${failedLog.type}`,
+      );
+      assert(
+        failedLog.recipientEmail === "joao@example.com",
+        `expected joao@example.com, got ${failedLog.recipientEmail}`,
+      );
+      assert(
+        failedLog.recipientId === "owner-1",
+        `expected owner-1, got ${failedLog.recipientId}`,
       );
     } finally {
       restore();
@@ -1478,9 +1493,174 @@ async function runTests() {
 
       const emailLogs = prisma._emailLogs();
       assert(emailLogs.length === 1, "one attempt should still be logged");
+      const failedLog = emailLogs[0]!;
       assert(
-        emailLogs[0]!.status === "FAILED",
-        `expected FAILED log, got ${emailLogs[0]!.status}`,
+        failedLog.status === "FAILED",
+        `expected FAILED log, got ${failedLog.status}`,
+      );
+      // Prove sendEmail() was actually invoked for THIS owner/template, not
+      // just that some row landed in EmailLog.
+      assert(
+        failedLog.type === "MID_YEAR_REVISION",
+        `expected MID_YEAR_REVISION, got ${failedLog.type}`,
+      );
+      assert(
+        failedLog.recipientEmail === "joao@example.com",
+        `expected joao@example.com, got ${failedLog.recipientEmail}`,
+      );
+      assert(
+        failedLog.recipientId === "owner-1",
+        `expected owner-1, got ${failedLog.recipientId}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  await test("reviseBudget: a unit with mixed-sign past-month deltas sends the larger-magnitude variant only", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const activeBudget: MockBudget = {
+        id: "b-active",
+        condominiumId: "condo-1",
+        fiscalYear: 2026,
+        version: 1,
+        status: "ACTIVE",
+        ordinaryAnnualAmount: new Prisma.Decimal(1200),
+        reserveFundPercentage: new Prisma.Decimal(0),
+        distributionMethod: "EQUAL",
+        installments: 12,
+        dueDayOfMonth: 8,
+        effectiveFromMonth: 1,
+        previousBudgetId: null,
+        penaltyEnabled: false,
+        approvedAt: new Date(),
+        approvedBy: "user-1",
+        notes: null,
+        createdAt: BASE_DATE,
+        updatedAt: BASE_DATE,
+      };
+
+      const units: MockUnit[] = [
+        {
+          id: "u1",
+          condominiumId: "condo-1",
+          isActive: true,
+          permilage: new Prisma.Decimal(1000),
+          currentOwner: {
+            id: "owner-1",
+            name: "João",
+            email: "joao@example.com",
+            locale: "pt",
+          },
+        },
+      ];
+
+      const prisma = buildPrismaMock({ budgets: [activeBudget], units });
+
+      // newOrdinaryAnnualAmount=2400 / 12 installments = € 200,00/month for
+      // both January and February (neither is the last installment), with
+      // a single EQUAL-distribution unit getting the full € 200,00 share
+      // each month. Seed deliberately inconsistent OLD charges so the
+      // same unit ends up with a NEGATIVE delta in January (overpaid
+      // relative to the new amount → CREDIT) and a POSITIVE delta in
+      // February (underpaid → MORE_OWED) — the rare mixed-sign case
+      // flagged in notifyMidYearRevision's docstring.
+      await prisma.quota.create({
+        data: {
+          condominiumId: "condo-1",
+          type: "ORDINARY",
+          description: "Quota Ordinária — Janeiro 2026",
+          totalAmount: new Prisma.Decimal(300),
+          distributionMethod: "EQUAL",
+          periodStart: new Date(2026, 0, 1),
+          periodEnd: new Date(2026, 0, 31),
+          dueDate: new Date(2026, 0, 8),
+          status: "ACTIVE",
+          budgetId: "b-active",
+          penaltyEnabled: false,
+        },
+      });
+      const januaryQuota = prisma._quotas()[0]!;
+      await prisma.charge.create({
+        data: {
+          condominiumId: "condo-1",
+          quotaId: januaryQuota.id,
+          unitId: "u1",
+          amount: new Prisma.Decimal(300), // > new € 200,00 → CREDIT of 100
+          status: "PENDING",
+          paidAmount: new Prisma.Decimal(0),
+          dueDate: new Date(2026, 0, 8),
+          kind: "BUDGET",
+        },
+      });
+
+      await prisma.quota.create({
+        data: {
+          condominiumId: "condo-1",
+          type: "ORDINARY",
+          description: "Quota Ordinária — Fevereiro 2026",
+          totalAmount: new Prisma.Decimal(50),
+          distributionMethod: "EQUAL",
+          periodStart: new Date(2026, 1, 1),
+          periodEnd: new Date(2026, 1, 28),
+          dueDate: new Date(2026, 1, 8),
+          status: "ACTIVE",
+          budgetId: "b-active",
+          penaltyEnabled: false,
+        },
+      });
+      const februaryQuota = prisma._quotas()[1]!;
+      await prisma.charge.create({
+        data: {
+          condominiumId: "condo-1",
+          quotaId: februaryQuota.id,
+          unitId: "u1",
+          amount: new Prisma.Decimal(50), // < new € 200,00 → MORE_OWED of 150
+          status: "PENDING",
+          paidAmount: new Prisma.Decimal(0),
+          dueDate: new Date(2026, 1, 8),
+          kind: "BUDGET",
+        },
+      });
+
+      const revised = await reviseBudget(
+        prisma,
+        "b-active",
+        {
+          newOrdinaryAnnualAmount: 2400,
+          effectiveFromMonth: 3,
+        },
+        "user-1",
+      );
+      assert(
+        revised.adjustmentChargesCreated === 1,
+        `expected 1 ADJUSTMENT charge (February), got ${revised.adjustmentChargesCreated}`,
+      );
+      assert(
+        revised.creditEntriesCreated === 1,
+        `expected 1 credit entry (January), got ${revised.creditEntriesCreated}`,
+      );
+
+      // Despite the unit landing in BOTH buckets, only ONE email should
+      // go out — never both in the same revision for the same unit.
+      const emailLogs = prisma._emailLogs();
+      assert(
+        emailLogs.length === 1,
+        `expected exactly 1 MidYearRevision email despite mixed signs, got ${emailLogs.length}`,
+      );
+      const payload = emailLogs[0]!.payload as {
+        variant: string;
+        totalAmount: string;
+      };
+      // MORE_OWED's total (150) outweighs CREDIT's (100), so MORE_OWED wins.
+      assert(
+        payload.variant === "MORE_OWED",
+        `expected the larger-magnitude MORE_OWED variant to win, got ${payload.variant}`,
+      );
+      assert(
+        payload.totalAmount === "€ 150,00",
+        `expected € 150,00 (February's MORE_OWED delta only), got ${payload.totalAmount}`,
       );
     } finally {
       restore();

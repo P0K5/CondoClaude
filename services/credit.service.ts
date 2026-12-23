@@ -8,7 +8,6 @@ import { registerPayment, getOutstandingCharges } from "./payment.service";
 import {
   sendEmail,
   buildPortalUrl,
-  type Locale,
   type CreditAppliedEmailData,
 } from "./email.service";
 import {
@@ -16,49 +15,11 @@ import {
   type ChargeForDescription,
 } from "../lib/charge-description";
 import { translate } from "../lib/translate";
-
-const MONTH_NAMES_PT = [
-  "Janeiro",
-  "Fevereiro",
-  "Março",
-  "Abril",
-  "Maio",
-  "Junho",
-  "Julho",
-  "Agosto",
-  "Setembro",
-  "Outubro",
-  "Novembro",
-  "Dezembro",
-];
-
-const MONTH_NAMES_EN = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-function resolveLocale(userLocale: string | null | undefined): Locale {
-  return userLocale === "en" ? "en" : "pt";
-}
-
-function formatEuro(amount: Prisma.Decimal): string {
-  return `€ ${amount.toFixed(2).replace(".", ",")}`;
-}
-
-function monthYearLabel(date: Date, locale: Locale): string {
-  const names = locale === "en" ? MONTH_NAMES_EN : MONTH_NAMES_PT;
-  return `${names[date.getMonth()]} ${date.getFullYear()}`;
-}
+import {
+  resolveLocale,
+  formatEuro,
+  monthYearLabel,
+} from "../lib/email-notification-format";
 
 /**
  * Send CreditApplied for a single applyCreditsToUnit() call. Non-blocking:
@@ -320,19 +281,26 @@ export async function applyCreditsToUnit(
   // affect the credit application above, which has already committed.
   // `outstanding` is ordered by dueDate ascending (see getOutstandingCharges),
   // so [0] is the earliest-due charge — see notifyCreditApplied's docstring
-  // for the multi-charge caveat flagged for PM review.
-  await notifyCreditApplied(
-    prisma,
-    unitId,
-    amountToApply,
-    balance.sub(amountToApply),
-    outstanding[0]!.id,
-  ).catch((err) => {
-    console.error(
-      `[credit.service] notifyCreditApplied failed for unit ${unitId}:`,
-      err,
-    );
-  });
+  // for the multi-charge caveat flagged for PM review. `outstanding.length`
+  // is already guaranteed > 0 here (step 3 above returns `empty` otherwise),
+  // but the guard is repeated explicitly rather than asserted away with `!`
+  // — this call site should never crash notifyCreditApplied's caller-side
+  // `.catch()` on an invariant that isn't visibly proven at the call site.
+  const representativeCharge = outstanding[0];
+  if (representativeCharge) {
+    await notifyCreditApplied(
+      prisma,
+      unitId,
+      amountToApply,
+      balance.sub(amountToApply),
+      representativeCharge.id,
+    ).catch((err) => {
+      console.error(
+        `[credit.service] notifyCreditApplied failed for unit ${unitId}:`,
+        err,
+      );
+    });
+  }
 
   return {
     paymentsCreated: result.paymentIds,
