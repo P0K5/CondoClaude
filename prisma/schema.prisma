@@ -191,6 +191,12 @@ model Condominium {
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 
+  /// Timestamp of the last successfully-run monthly-summary cron for this
+  /// condominium (#64) — compared by calendar month (UTC) to the cron's
+  /// target month to skip a condo that already ran for that period,
+  /// regardless of whether any ADMIN user actually received an email.
+  lastMonthlySummarySentAt DateTime?
+
   /// Number of days after due date before a penalty is applied
   penaltyGracePeriodDays Int          @default(0)
   /// How the penalty value is interpreted (null = no penalty configured)
@@ -275,6 +281,12 @@ model User {
   invitedBy      String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+
+  /// Opt-out of overdue-payment reminder emails (#64). Scoped narrowly to
+  /// this one notification type on purpose — there's no general
+  /// notification-preferences model yet; see the PR description for the
+  /// trade-off before this grows into other email types.
+  overdueReminderOptOut Boolean @default(false)
 
   // Multi-tenant: tenantUnitId links tenant users to their rented unit
   tenantUnitId  String?
@@ -476,6 +488,12 @@ model Charge {
   parentChargeId String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
+  /// Last time the overdue-reminders cron (#64) sent an email that included
+  /// this charge. Compared against the start of the current UTC day so the
+  /// cron is safe to re-run same-day (e.g. a Vercel retry) without emailing
+  /// twice, while still reminding daily for as long as the charge stays
+  /// OVERDUE.
+  lastReminderSentAt DateTime?
 
   // Relations
   condominium  Condominium @relation(fields: [condominiumId], references: [id])

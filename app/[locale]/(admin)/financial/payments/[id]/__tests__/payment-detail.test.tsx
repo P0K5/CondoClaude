@@ -100,6 +100,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     invitedAt: null,
     invitedBy: null,
     tenantUnitId: null,
+    overdueReminderOptOut: false,
     role: "OWNER",
     condominiumId: "condo-1",
     ...overrides,
@@ -137,6 +138,7 @@ const mockPayment: SerializedPaymentWithDetails = {
     paidAt: new Date("2026-03-22"),
     kind: "BUDGET" as const,
     parentChargeId: null,
+    lastReminderSentAt: null,
     createdAt: new Date("2026-03-01"),
     updatedAt: new Date("2026-03-22"),
     quota: {
@@ -213,6 +215,7 @@ const mockPaymentForReceipt: SerializedPaymentWithCharge = {
     paidAt: new Date("2026-03-22"),
     kind: "BUDGET" as const,
     parentChargeId: null,
+    lastReminderSentAt: null,
     parentCharge: null,
     createdAt: new Date("2026-03-01"),
     updatedAt: new Date("2026-03-22"),

@@ -3,6 +3,14 @@
     {
       "path": "/api/cron/daily-financial-sweep",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/overdue-reminders",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/monthly-summary",
+      "schedule": "0 8 1 * *"
     }
   ]
 }
