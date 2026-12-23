@@ -79,7 +79,7 @@ export async function resolveVerificationEmailPlan(
       condominiumName: condominium?.name ?? "—",
       condominiumAddress: condominium?.address ?? undefined,
       magicLinkUrl,
-      expiresIn: maxAgeSeconds / 3600,
+      expiresIn: Math.round(maxAgeSeconds / 3600),
     },
   };
 }
