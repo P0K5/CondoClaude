@@ -18,6 +18,8 @@ import {
   RETRY_DELAYS_MS,
   TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER,
   type ReceiptEmailData,
+  type ReminderEmailData,
+  type MonthlySummaryEmailData,
 } from "../email.service";
 import { resend } from "../../lib/resend";
 import { translate } from "../../lib/translate";
@@ -1489,6 +1491,107 @@ async function runTests() {
       );
     } finally {
       console.warn = originalWarn;
+      restore();
+    }
+  });
+
+  // ── REMINDER / MONTHLY_SUMMARY dispatch (#64) ───────────────────────────
+  // Covers renderTemplate's REMINDER/MONTHLY_SUMMARY cases through the real
+  // sendEmail() dispatch — not just rendering the React component directly
+  // (PaymentReminder.test.tsx does that), so a wiring mistake in
+  // renderTemplate's switch (wrong case, wrong subject, wrong cast) would
+  // actually fail here.
+
+  await test("sendEmail: REMINDER dispatches through renderTemplate and sends", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+      const data: ReminderEmailData = {
+        recipientName: "João Silva",
+        condominiumName: "Edifício Central",
+        condominiumAddress: "Rua das Flores, 12",
+        overdueCharges: [
+          {
+            label: "Quota Ordinária — Março 2026",
+            amount: "€ 450,00",
+            daysOverdue: 12,
+            penaltyEnabled: true,
+          },
+        ],
+        totalOverdue: "€ 450,00",
+        portalUrl: "https://app.condogest.pt/financial/payments",
+      };
+
+      const result = await sendEmail(prisma, {
+        to: "joao@example.com",
+        template: "REMINDER",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data,
+      });
+
+      assert(result.success, `expected success, got error: ${result.error}`);
+      const logs = prisma._emailLogs();
+      assert(logs.length === 1, `expected 1 EmailLog, got ${logs.length}`);
+      assert(
+        logs[0]!.type === "REMINDER",
+        `expected type REMINDER, got ${logs[0]!.type}`,
+      );
+      assert(
+        logs[0]!.status === "SENT",
+        `expected SENT, got ${logs[0]!.status}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  await test("sendEmail: MONTHLY_SUMMARY dispatches through renderTemplate and sends", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+      const data: MonthlySummaryEmailData = {
+        condominiumName: "Edifício Central",
+        condominiumAddress: "Rua das Flores, 12",
+        month: "Março",
+        year: 2026,
+        revenue: "€ 9.200,00",
+        expenses: "€ 3.400,00",
+        balance: "€ 5.800,00",
+        collectionRate: 72,
+        paidCount: 26,
+        totalCount: 36,
+        pendingCount: 5,
+        pendingAmount: "€ 2.100,00",
+        overdueCount: 5,
+        overdueAmount: "€ 1.500,00",
+        openTickets: 4,
+        resolvedTickets: 2,
+        reserveFund: "€ 8.450,00",
+        reserveFundHealthy: true,
+        dashboardUrl: "https://app.condogest.pt/admin/financial/reports",
+      };
+
+      const result = await sendEmail(prisma, {
+        to: "admin@example.com",
+        template: "MONTHLY_SUMMARY",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data,
+      });
+
+      assert(result.success, `expected success, got error: ${result.error}`);
+      const logs = prisma._emailLogs();
+      assert(logs.length === 1, `expected 1 EmailLog, got ${logs.length}`);
+      assert(
+        logs[0]!.type === "MONTHLY_SUMMARY",
+        `expected type MONTHLY_SUMMARY, got ${logs[0]!.type}`,
+      );
+      assert(
+        logs[0]!.status === "SENT",
+        `expected SENT, got ${logs[0]!.status}`,
+      );
+    } finally {
       restore();
     }
   });

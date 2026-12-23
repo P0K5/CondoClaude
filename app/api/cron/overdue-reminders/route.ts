@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { translate } from "@/lib/translate";
 import { describeCharge } from "@/lib/charge-description";
@@ -103,12 +104,18 @@ export async function GET(request: Request) {
         namespace: "payments.charge",
       });
 
-      let totalOutstanding = 0;
+      // Accumulate in Decimal, not native float — summing many charges'
+      // Number(outstanding) values risks binary-float drift that a single
+      // display-time conversion doesn't. Converted to Number only once,
+      // at the formatCurrency call below (formatCurrency itself only
+      // accepts number today; see #330 for making it Decimal-aware
+      // end-to-end).
+      let totalOutstanding = new Prisma.Decimal(0);
       const overdueChargeLines: ReminderEmailData["overdueCharges"] = [];
 
       for (const charge of group.charges) {
         const outstanding = charge.amount.sub(charge.paidAmount);
-        totalOutstanding += Number(outstanding);
+        totalOutstanding = totalOutstanding.add(outstanding);
         const penaltyEnabled = await isPenaltyEnabledForCharge(prisma, charge);
 
         overdueChargeLines.push({
@@ -124,7 +131,7 @@ export async function GET(request: Request) {
         condominiumName: group.condominiumName,
         condominiumAddress: group.condominiumAddress ?? undefined,
         overdueCharges: overdueChargeLines,
-        totalOverdue: formatCurrency(totalOutstanding, locale),
+        totalOverdue: formatCurrency(Number(totalOutstanding), locale),
         portalUrl: buildPortalUrl(locale, "/financial/payments"),
       };
 

@@ -60,6 +60,7 @@ export async function GET(request: Request) {
 
   let condosProcessed = 0;
   let condosSkippedAlreadyRan = 0;
+  let condosNoAdmins = 0;
   let emailsSent = 0;
   let emailsFailed = 0;
   const errors: string[] = [];
@@ -137,6 +138,7 @@ export async function GET(request: Request) {
           data: { lastMonthlySummarySentAt: now },
         });
         condosProcessed++;
+        condosNoAdmins++;
         continue;
       }
 
@@ -210,12 +212,13 @@ export async function GET(request: Request) {
   }
 
   console.log(
-    `[cron/monthly-summary] condosProcessed=${condosProcessed} emailsSent=${emailsSent} emailsFailed=${emailsFailed} errors=${errors.length}`,
+    `[cron/monthly-summary] condosProcessed=${condosProcessed} condosNoAdmins=${condosNoAdmins} emailsSent=${emailsSent} emailsFailed=${emailsFailed} errors=${errors.length}`,
   );
 
   return NextResponse.json({
     condosProcessed,
     condosSkippedAlreadyRan,
+    condosNoAdmins,
     emailsSent,
     emailsFailed,
     errors,

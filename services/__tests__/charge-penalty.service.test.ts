@@ -146,6 +146,24 @@ async function runTests() {
     );
   });
 
+  await test("quota-less ADJUSTMENT whose parentChargeId points to a non-existent charge defaults to true", async () => {
+    // Distinct from the "parent found but quota is null" case above:
+    // findUnique returns null outright (a dangling parentChargeId — the
+    // parent row doesn't exist), exercising parent?.quota?.penaltyEnabled's
+    // optional-chaining short-circuit on a null `parent` itself, not just
+    // a null `parent.quota`.
+    const prisma = buildPrismaMock([]);
+    const charge: ChargeForPenaltyCheck = {
+      kind: "ADJUSTMENT",
+      parentChargeId: "does-not-exist",
+      quota: null,
+    };
+    assert(
+      (await isPenaltyEnabledForCharge(prisma, charge)) === true,
+      "Expected true fallback when the parent charge doesn't exist at all",
+    );
+  });
+
   await test("quota-less ADJUSTMENT with no parentChargeId at all defaults to true (rare edge case)", async () => {
     const prisma = buildPrismaMock([]);
     const charge: ChargeForPenaltyCheck = {
