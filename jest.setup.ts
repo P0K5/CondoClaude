@@ -37,7 +37,7 @@ jest.mock(
     renderToBuffer: jest.fn(),
     pdf: jest.fn(),
   }),
-  { virtual: true }
+  { virtual: true },
 );
 jest.mock("@/lib/auth/session", () => ({
   getServerSession: jest.fn(async () => null),
