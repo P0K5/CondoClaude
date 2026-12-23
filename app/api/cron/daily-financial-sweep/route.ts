@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { Prisma } from '@prisma/client';
-import type { AuditAction } from '@prisma/client';
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+import type { AuditAction } from "@prisma/client";
+import { isPenaltyEnabledForCharge } from "@/services/charge-penalty.service";
 
 // GET /api/cron/daily-financial-sweep
 // Protected by CRON_SECRET — called by Vercel Cron daily at 06:00 UTC
@@ -11,15 +12,17 @@ import type { AuditAction } from '@prisma/client';
 
 export async function GET(request: Request) {
   // --- Auth check (same pattern as old route) ---
-  const authHeader = request.headers.get('authorization');
+  const authHeader = request.headers.get("authorization");
   const expectedToken = process.env.CRON_SECRET;
   if (!expectedToken || authHeader !== `Bearer ${expectedToken}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const now = new Date();
   // use UTC date components for consistency
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const today = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
 
   let overdueUpdated = 0;
   let penaltiesCreated = 0;
@@ -31,14 +34,16 @@ export async function GET(request: Request) {
     const result = await prisma.charge.updateMany({
       where: {
         dueDate: { lt: today },
-        status: { in: ['PENDING', 'PARTIAL'] },
-        kind: { not: 'PENALTY' },
+        status: { in: ["PENDING", "PARTIAL"] },
+        kind: { not: "PENALTY" },
       },
-      data: { status: 'OVERDUE' },
+      data: { status: "OVERDUE" },
     });
     overdueUpdated = result.count;
   } catch (err) {
-    errors.push(`OVERDUE sweep failed: ${err instanceof Error ? err.message : String(err)}`);
+    errors.push(
+      `OVERDUE sweep failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 
   // --- Step 2: Penalty sweep ---
@@ -59,7 +64,8 @@ export async function GET(request: Request) {
 
     for (const condo of condos) {
       try {
-        const graceMs = (condo.penaltyGracePeriodDays ?? 0) * 24 * 60 * 60 * 1000;
+        const graceMs =
+          (condo.penaltyGracePeriodDays ?? 0) * 24 * 60 * 60 * 1000;
         const cutoff = new Date(today.getTime() - graceMs);
 
         // Find qualifying OVERDUE charges:
@@ -70,11 +76,11 @@ export async function GET(request: Request) {
         const overdueCharges = await prisma.charge.findMany({
           where: {
             condominiumId: condo.id,
-            kind: { in: ['BUDGET', 'ADJUSTMENT'] },
-            status: 'OVERDUE',
+            kind: { in: ["BUDGET", "ADJUSTMENT"] },
+            status: "OVERDUE",
             dueDate: { lt: cutoff },
             childCharges: {
-              none: { kind: 'PENALTY' },
+              none: { kind: "PENALTY" },
             },
           },
           include: {
@@ -83,32 +89,24 @@ export async function GET(request: Request) {
         });
 
         for (const charge of overdueCharges) {
-          // Check penaltyEnabled:
-          // - BUDGET charges: check charge.quota.penaltyEnabled
-          // - ADJUSTMENT charges (quotaId may be null): if quotaId is null, walk parentChargeId
-          let penaltyEnabled = false;
-          if (charge.quota) {
-            penaltyEnabled = charge.quota.penaltyEnabled;
-          } else if (charge.kind === 'ADJUSTMENT') {
-            // Walk parent charge to find the quota
-            if (charge.parentChargeId) {
-              const parent = await prisma.charge.findUnique({
-                where: { id: charge.parentChargeId },
-                include: { quota: { select: { penaltyEnabled: true } } },
-              });
-              penaltyEnabled = parent?.quota?.penaltyEnabled ?? true; // default true for rare edge case
-            } else {
-              penaltyEnabled = true; // rare edge case per spec
-            }
-          }
+          // Check penaltyEnabled (BUDGET: charge.quota.penaltyEnabled;
+          // quota-less ADJUSTMENT: walk parentChargeId) — shared with the
+          // overdue-reminders cron, see services/charge-penalty.service.ts.
+          const penaltyEnabled = await isPenaltyEnabledForCharge(
+            prisma,
+            charge,
+          );
 
           if (!penaltyEnabled) continue;
 
           // Compute penalty amount
           let penaltyAmount: Prisma.Decimal;
           const outstanding = charge.amount.sub(charge.paidAmount);
-          if (condo.penaltyType === 'PERCENTAGE') {
-            penaltyAmount = outstanding.mul(condo.penaltyValue).div(100).toDecimalPlaces(2);
+          if (condo.penaltyType === "PERCENTAGE") {
+            penaltyAmount = outstanding
+              .mul(condo.penaltyValue)
+              .div(100)
+              .toDecimalPlaces(2);
           } else {
             // FLAT
             penaltyAmount = new Prisma.Decimal(condo.penaltyValue);
@@ -123,10 +121,10 @@ export async function GET(request: Request) {
               quotaId: null,
               parentChargeId: charge.id,
               unitId: charge.unitId,
-              kind: 'PENALTY',
+              kind: "PENALTY",
               amount: penaltyAmount,
               paidAmount: new Prisma.Decimal(0),
-              status: 'OVERDUE',
+              status: "OVERDUE",
               dueDate: today,
             },
           });
@@ -134,8 +132,8 @@ export async function GET(request: Request) {
           // Write AuditLog — userId is null for system-generated (cron) actions
           await prisma.auditLog.create({
             data: {
-              action: 'PENALTY_CHARGED' as AuditAction,
-              entityType: 'Charge',
+              action: "PENALTY_CHARGED" as AuditAction,
+              entityType: "Charge",
               entityId: penaltyCharge.id,
               userId: null,
               condominiumId: condo.id,
@@ -152,14 +150,20 @@ export async function GET(request: Request) {
           penaltiesCreated++;
         }
       } catch (err) {
-        errors.push(`Condo ${condo.id} penalty sweep failed: ${err instanceof Error ? err.message : String(err)}`);
+        errors.push(
+          `Condo ${condo.id} penalty sweep failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }
   } catch (err) {
-    errors.push(`Penalty sweep failed: ${err instanceof Error ? err.message : String(err)}`);
+    errors.push(
+      `Penalty sweep failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 
-  console.log(`[cron/daily-financial-sweep] overdueUpdated=${overdueUpdated} penaltiesCreated=${penaltiesCreated} errors=${errors.length}`);
+  console.log(
+    `[cron/daily-financial-sweep] overdueUpdated=${overdueUpdated} penaltiesCreated=${penaltiesCreated} errors=${errors.length}`,
+  );
 
   return NextResponse.json({ overdueUpdated, penaltiesCreated, errors });
 }

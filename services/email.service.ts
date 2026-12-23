@@ -12,6 +12,9 @@ import { resend, EMAIL_FROM } from "@/lib/resend";
 import { translate } from "@/lib/translate";
 import { renderReceiptToBuffer } from "@/components/pdf/receipt-template";
 import { PaymentReceipt } from "@/emails/PaymentReceipt";
+import { PaymentReminder } from "@/emails/PaymentReminder";
+import type { OverdueCharge } from "@/emails/PaymentReminder";
+import { MonthlySummary } from "@/emails/MonthlySummary";
 import { describeCharge } from "@/lib/charge-description";
 import {
   buildReceiptLineItems,
@@ -45,7 +48,46 @@ export interface ReceiptEmailData {
   portalUrl: string;
 }
 
-export type EmailTemplateData = ReceiptEmailData;
+/** Per-owner data for the REMINDER template — sent by the overdue-reminders
+ * cron (#64). One email per owner, aggregating every OVERDUE charge of
+ * theirs the cron found. */
+export interface ReminderEmailData {
+  recipientName: string;
+  condominiumName: string;
+  condominiumAddress?: string;
+  overdueCharges: OverdueCharge[];
+  totalOverdue: string; // formatted, e.g. "€ 900,00"
+  portalUrl: string;
+}
+
+/** Per-condominium data for the MONTHLY_SUMMARY template — sent by the
+ * monthly-summary cron (#64) to every ADMIN user of the condominium. */
+export interface MonthlySummaryEmailData {
+  condominiumName: string;
+  condominiumAddress?: string;
+  month: string; // localized month name, e.g. "Março" / "March"
+  year: number;
+  revenue: string; // formatted
+  expenses: string; // formatted
+  balance: string; // formatted
+  collectionRate: number; // percentage, e.g. 72
+  paidCount: number;
+  totalCount: number;
+  pendingCount: number;
+  pendingAmount: string; // formatted
+  overdueCount: number;
+  overdueAmount: string; // formatted
+  openTickets: number;
+  resolvedTickets: number;
+  reserveFund: string; // formatted
+  reserveFundHealthy: boolean;
+  dashboardUrl: string;
+}
+
+export type EmailTemplateData =
+  | ReceiptEmailData
+  | ReminderEmailData
+  | MonthlySummaryEmailData;
 
 export interface SendEmailParams {
   to: string;
@@ -260,12 +302,39 @@ function renderTemplate(
         }),
       };
     }
-    // REMINDER, ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE, WELCOME,
-    // MONTHLY_SUMMARY, ANNUAL_BUDGET_ACTIVATION, MID_YEAR_REVISION,
-    // PENALTY_APPLIED and CREDIT_APPLIED templates are built by their own
-    // issues (see #56 "Update (2026-12-18)") — the enum + EmailLog schema
-    // already support them so those issues don't each need their own
-    // Prisma migration.
+    case "REMINDER": {
+      const reminderData = data as ReminderEmailData;
+      const subject =
+        locale === "pt"
+          ? `[${reminderData.condominiumName}] Pagamentos em atraso`
+          : `[${reminderData.condominiumName}] Overdue payments`;
+      return {
+        subject,
+        react: React.createElement(PaymentReminder, {
+          locale,
+          ...reminderData,
+        }),
+      };
+    }
+    case "MONTHLY_SUMMARY": {
+      const summaryData = data as MonthlySummaryEmailData;
+      const subject =
+        locale === "pt"
+          ? `[${summaryData.condominiumName}] Resumo Mensal — ${summaryData.month} ${summaryData.year}`
+          : `[${summaryData.condominiumName}] Monthly Summary — ${summaryData.month} ${summaryData.year}`;
+      return {
+        subject,
+        react: React.createElement(MonthlySummary, {
+          locale,
+          ...summaryData,
+        }),
+      };
+    }
+    // ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE, WELCOME,
+    // ANNUAL_BUDGET_ACTIVATION, MID_YEAR_REVISION, PENALTY_APPLIED and
+    // CREDIT_APPLIED templates are built by their own issues (see #56
+    // "Update (2026-12-18)") — the enum + EmailLog schema already support
+    // them so those issues don't each need their own Prisma migration.
     default:
       throw new TemplateNotImplementedError(template);
   }
@@ -1058,7 +1127,7 @@ function formatDateShort(date: Date): string {
  * see `.env.example`) as the base — emails are sent from background
  * jobs/server actions with no request to derive an origin from.
  */
-function buildPortalUrl(locale: Locale, path: string): string {
+export function buildPortalUrl(locale: Locale, path: string): string {
   const envBase = process.env.NEXTAUTH_URL;
   if (!envBase && process.env.NODE_ENV === "production") {
     // Same "fail loud now" rationale as lib/resend.ts's missing API key:

@@ -828,7 +828,7 @@ async function runTests() {
 
     const result = await sendEmail(prisma, {
       to: "owner@example.com",
-      template: "REMINDER",
+      template: "ANNOUNCEMENT",
       locale: "pt",
       condominiumId: "condo-1",
       data: dummyReceiptData({ receiptNumber: "x" }),
@@ -836,7 +836,7 @@ async function runTests() {
 
     assert(
       !result.success,
-      "should fail — REMINDER template isn't implemented yet",
+      "should fail — ANNOUNCEMENT template isn't implemented yet",
     );
     const emailLogs = prisma._emailLogs();
     assert(
@@ -848,7 +848,7 @@ async function runTests() {
       `expected FAILED, got ${emailLogs[0]!.status}`,
     );
     assert(
-      emailLogs[0]!.subject === "(template not implemented: REMINDER)",
+      emailLogs[0]!.subject === "(template not implemented: ANNOUNCEMENT)",
       `expected a readable placeholder subject, got: ${emailLogs[0]!.subject}`,
     );
   });
@@ -1041,7 +1041,7 @@ async function runTests() {
       prisma,
       {
         to: "owner@example.com",
-        template: "REMINDER",
+        template: "ANNOUNCEMENT",
         locale: "pt",
         condominiumId: "condo-1",
         data: dummyReceiptData({ receiptNumber: "x" }),
@@ -1087,7 +1087,7 @@ async function runTests() {
       prisma,
       {
         to: "owner@example.com",
-        template: "REMINDER",
+        template: "ANNOUNCEMENT",
         locale: "pt",
         condominiumId: "condo-1",
         data: dummyReceiptData({ receiptNumber: "x" }),
@@ -1331,7 +1331,7 @@ async function runTests() {
   await test("resendEmail: returns the new EmailLog id, original row untouched", async () => {
     // This seeded row's failure reason ("boom") is an arbitrary, unrelated
     // prior failure — NOT one tagged with TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER
-    // — so the new render-failure guard below doesn't apply to it. REMINDER
+    // — so the new render-failure guard below doesn't apply to it. ANNOUNCEMENT
     // still has no implemented template (see renderTemplate's default case
     // — that's #56's explicit scope, not a bug here), so the resend attempt
     // itself fails too, but resendEmail should still create a new log row
@@ -1342,10 +1342,10 @@ async function runTests() {
     const prisma = buildPrismaMock();
     prisma._emailLogs().push({
       id: "log-original-failed",
-      type: "REMINDER",
+      type: "ANNOUNCEMENT",
       recipientEmail: "owner@example.com",
       recipientId: null,
-      subject: "Reminder",
+      subject: "Announcement",
       status: "FAILED",
       sentAt: null,
       error: "boom",
@@ -1357,7 +1357,7 @@ async function runTests() {
 
     const result = await resendEmail(prisma, "log-original-failed");
 
-    assert(!result.success, "REMINDER has no template yet, so this fails");
+    assert(!result.success, "ANNOUNCEMENT has no template yet, so this fails");
     assert(
       typeof result.emailLogId === "string" &&
         result.emailLogId !== "log-original-failed",
@@ -1385,12 +1385,12 @@ async function runTests() {
     const prisma = buildPrismaMock();
     const original = await sendEmail(prisma, {
       to: "owner@example.com",
-      template: "REMINDER",
+      template: "ANNOUNCEMENT",
       locale: "pt",
       condominiumId: "condo-1",
       data: dummyReceiptData({ receiptNumber: "x" }),
     });
-    assert(!original.success, "REMINDER has no template yet");
+    assert(!original.success, "ANNOUNCEMENT has no template yet");
 
     const originalLog = prisma
       ._emailLogs()

@@ -129,6 +129,7 @@ function makeUser(
     invitedAt: null,
     invitedBy: null,
     tenantUnitId: null,
+    overdueReminderOptOut: false,
     createdAt: BASE_DATE,
     updatedAt: BASE_DATE,
     ...overrides,
@@ -174,6 +175,7 @@ function makePaymentWithDetails(
       dueDate: BASE_DATE,
       kind: "BUDGET",
       parentChargeId: null,
+      lastReminderSentAt: null,
       createdAt: BASE_DATE,
       updatedAt: BASE_DATE,
       quota: {
@@ -249,6 +251,7 @@ function makePaymentWithCharge(
       kind: "BUDGET",
       parentChargeId: null,
       parentCharge: null,
+      lastReminderSentAt: null,
       createdAt: BASE_DATE,
       updatedAt: BASE_DATE,
       quota: {
