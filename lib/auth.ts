@@ -31,18 +31,21 @@ const authConfig: NextAuthConfig = {
         // its own importable function rather than inline here. `url` is
         // Auth.js's own, already-hashed-and-stored verification link —
         // never regenerate a token by hand (see git history on #92 for why
-        // that breaks).
-        const plan = await resolveVerificationEmailPlan(
-          prisma,
-          identifier,
-          url,
-          provider.maxAge ?? 24 * 60 * 60,
-        );
+        // that breaks). Wrapping plan resolution too, not just the send
+        // below: a transient DB error while looking up the user/condominium
+        // must not fail the sign-in/invite request either — this runs for
+        // every sign-in, not just first-time users.
+        try {
+          const plan = await resolveVerificationEmailPlan(
+            prisma,
+            identifier,
+            url,
+            provider.maxAge ?? 24 * 60 * 60,
+          );
 
-        if (plan.kind === "skip") return;
+          if (plan.kind === "skip") return;
 
-        if (plan.kind === "welcome") {
-          try {
+          if (plan.kind === "welcome") {
             await sendEmail(prisma, {
               to: identifier,
               template: "WELCOME",
@@ -51,12 +54,18 @@ const authConfig: NextAuthConfig = {
               recipientId: plan.recipientId,
               data: plan.data,
             });
-          } catch (err) {
-            // Non-blocking per #92: a transient Welcome-email failure must
-            // never fail the sign-in/invite request that triggered it.
-            console.error("[auth] Failed to send Welcome email:", err);
+            return;
           }
-          return;
+        } catch (err) {
+          // Non-blocking per #92: a transient failure anywhere in plan
+          // resolution or the Welcome send must never fail the
+          // sign-in/invite request that triggered it. Fall through to the
+          // plain magic-link email below rather than returning here — the
+          // user should still be able to sign in via the standard path.
+          console.error(
+            "[auth] Failed to resolve/send verification email plan:",
+            err,
+          );
         }
 
         await sendMagicLinkEmail({
