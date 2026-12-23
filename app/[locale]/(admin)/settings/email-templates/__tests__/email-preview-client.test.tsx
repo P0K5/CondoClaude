@@ -114,6 +114,10 @@ describe("EmailPreviewClient", () => {
     expect(preview).toHaveAttribute("data-template", "PaymentReceipt");
     expect(preview).toHaveAttribute("data-locale", "pt");
     expect(container.querySelector('[style*="600px"]')).not.toBeNull();
+    // A real translated label, not just a data-* attribute — catches a
+    // broken/renamed t() key, which the mock's `?? namespace.key` fallback
+    // would otherwise silently paper over.
+    expect(screen.getByText("Select a template")).toBeInTheDocument();
   });
 
   it("switches the rendered template when a different one is selected", () => {
