@@ -10,6 +10,7 @@ import {
   previousMonthRange,
   isSameUtcMonth,
   computeCollectionRate,
+  allSendsSucceeded,
 } from "../monthly-summary.service";
 
 let passed = 0;
@@ -117,6 +118,37 @@ function runTests() {
     assert(
       computeCollectionRate(10, 10) === 100,
       "Expected 100 when everything is paid",
+    );
+  });
+
+  // ── allSendsSucceeded — the "may we mark this condo as sent" gate ────────
+
+  test("allSendsSucceeded: empty batch (no admins to email) -> true", () => {
+    assert(
+      allSendsSucceeded([]) === true,
+      "An empty batch has nothing that could fail",
+    );
+  });
+
+  test("allSendsSucceeded: every send succeeded -> true", () => {
+    assert(
+      allSendsSucceeded([{ success: true }, { success: true }]) === true,
+      "Expected true when every send succeeded",
+    );
+  });
+
+  test("allSendsSucceeded: one send failed -> false (the bug this guards against)", () => {
+    assert(
+      allSendsSucceeded([{ success: true }, { success: false }]) === false,
+      "A single failure must prevent marking the condo as sent — otherwise " +
+        "a transient outage silently skips it for the rest of the month",
+    );
+  });
+
+  test("allSendsSucceeded: every send failed -> false", () => {
+    assert(
+      allSendsSucceeded([{ success: false }, { success: false }]) === false,
+      "Expected false when every send failed",
     );
   });
 

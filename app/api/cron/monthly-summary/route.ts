@@ -12,6 +12,7 @@ import {
   previousMonthRange,
   isSameUtcMonth,
   computeCollectionRate,
+  allSendsSucceeded,
 } from "@/services/monthly-summary.service";
 import {
   sendEmailBatch,
@@ -129,67 +130,77 @@ export async function GET(request: Request) {
         totalCount,
       );
 
-      if (admins.length > 0) {
-        const sendItems: SendEmailParams[] = admins.map((admin) => {
-          const locale: Locale = admin.locale === "en" ? "en" : "pt";
-          const data: MonthlySummaryEmailData = {
-            condominiumName: condo.name,
-            condominiumAddress: condo.address ?? undefined,
-            month: formatMonthName(monthStart, locale),
-            year: monthStart.getUTCFullYear(),
-            revenue: formatCurrency(Number(revenue), locale),
-            expenses: formatCurrency(Number(expenses), locale),
-            balance: formatCurrency(Number(balance), locale),
-            collectionRate,
-            paidCount: collectionStatus.paid.count,
-            totalCount,
-            pendingCount: collectionStatus.pending.count,
-            pendingAmount: formatCurrency(
-              Number(collectionStatus.pending.amount),
-              locale,
-            ),
-            overdueCount: collectionStatus.overdue.count,
-            overdueAmount: formatCurrency(
-              Number(collectionStatus.overdue.amount),
-              locale,
-            ),
-            openTickets,
-            resolvedTickets,
-            reserveFund: formatCurrency(
-              Number(reserveFundStatus.balance),
-              locale,
-            ),
-            reserveFundHealthy: reserveFundStatus.isCompliant,
-            dashboardUrl: buildPortalUrl(locale, "/admin/financial/reports"),
-          };
-          return {
-            to: admin.email,
-            template: "MONTHLY_SUMMARY" as EmailType,
-            locale,
-            condominiumId: condo.id,
-            recipientId: admin.id,
-            data,
-          };
+      if (admins.length === 0) {
+        // Nothing to send — trivially "done" for this condo this month.
+        await prisma.condominium.update({
+          where: { id: condo.id },
+          data: { lastMonthlySummarySentAt: now },
         });
+        condosProcessed++;
+        continue;
+      }
 
-        const results = await sendEmailBatch(prisma, sendItems);
-        emailsSent += results.filter((r) => r.success).length;
-        emailsFailed += results.filter((r) => !r.success).length;
-        for (const result of results) {
-          if (!result.success) {
-            errors.push(
-              `Condo ${condo.id}: ${result.error ?? "Unknown error"}`,
-            );
-          }
+      const sendItems: SendEmailParams[] = admins.map((admin) => {
+        const locale: Locale = admin.locale === "en" ? "en" : "pt";
+        const data: MonthlySummaryEmailData = {
+          condominiumName: condo.name,
+          condominiumAddress: condo.address ?? undefined,
+          month: formatMonthName(monthStart, locale),
+          year: monthStart.getUTCFullYear(),
+          revenue: formatCurrency(Number(revenue), locale),
+          expenses: formatCurrency(Number(expenses), locale),
+          balance: formatCurrency(Number(balance), locale),
+          collectionRate,
+          paidCount: collectionStatus.paid.count,
+          totalCount,
+          pendingCount: collectionStatus.pending.count,
+          pendingAmount: formatCurrency(
+            Number(collectionStatus.pending.amount),
+            locale,
+          ),
+          overdueCount: collectionStatus.overdue.count,
+          overdueAmount: formatCurrency(
+            Number(collectionStatus.overdue.amount),
+            locale,
+          ),
+          openTickets,
+          resolvedTickets,
+          reserveFund: formatCurrency(
+            Number(reserveFundStatus.balance),
+            locale,
+          ),
+          reserveFundHealthy: reserveFundStatus.isCompliant,
+          dashboardUrl: buildPortalUrl(locale, "/admin/financial/reports"),
+        };
+        return {
+          to: admin.email,
+          template: "MONTHLY_SUMMARY" as EmailType,
+          locale,
+          condominiumId: condo.id,
+          recipientId: admin.id,
+          data,
+        };
+      });
+
+      const results = await sendEmailBatch(prisma, sendItems);
+      emailsSent += results.filter((r) => r.success).length;
+      emailsFailed += results.filter((r) => !r.success).length;
+      for (const result of results) {
+        if (!result.success) {
+          errors.push(`Condo ${condo.id}: ${result.error ?? "Unknown error"}`);
         }
       }
 
-      // Mark "already ran this month" regardless of whether there were any
-      // ADMIN users to email — see the route's docstring.
-      await prisma.condominium.update({
-        where: { id: condo.id },
-        data: { lastMonthlySummarySentAt: now },
-      });
+      // See allSendsSucceeded's docstring: only mark "already ran this
+      // month" when every admin's send succeeded, so a transient failure
+      // leaves this condo eligible for a full retry next run instead of
+      // being silently skipped for the rest of the month.
+      if (allSendsSucceeded(results)) {
+        await prisma.condominium.update({
+          where: { id: condo.id },
+          data: { lastMonthlySummarySentAt: now },
+        });
+      }
       condosProcessed++;
     } catch (err) {
       errors.push(

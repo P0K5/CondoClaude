@@ -79,7 +79,7 @@ export async function GET(request: Request) {
           },
         },
       },
-    })) as unknown as ChargeForReminderGrouping[];
+    })) satisfies ChargeForReminderGrouping[];
 
     chargesConsidered = overdueCharges.length;
 
@@ -143,6 +143,12 @@ export async function GET(request: Request) {
       ? await sendEmailBatch(prisma, sendItems)
       : [];
 
+    // `results[i]`/`groups[i]`/`chargeIdsByOwnerIndex[i]` line up by
+    // construction: `sendItems` and `chargeIdsByOwnerIndex` were each
+    // pushed exactly once per `groups` entry in the loop above (same
+    // length, same order), and `sendEmailBatch` is a straight sequential
+    // `for` loop that always returns one result per input item in order
+    // (services/email.service.ts) — never fewer/reordered.
     const successfulChargeIds: string[] = [];
     for (let i = 0; i < results.length; i++) {
       const result = results[i]!;

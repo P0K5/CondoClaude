@@ -37,15 +37,33 @@ export function previousMonthRange(now: Date): MonthRange {
 /**
  * Whether two dates fall in the same UTC calendar month/year. Used to check
  * `Condominium.lastMonthlySummarySentAt` against the target month's start —
- * "already ran this month" per the issue's idempotency requirement, tracked
- * regardless of whether any ADMIN user actually received an email that run
- * (see the route's docstring).
+ * "already ran this month" per the issue's idempotency requirement. The
+ * route only sets `lastMonthlySummarySentAt` when every admin's send
+ * succeeded (see `allSendsSucceeded` below) — a condo whose run failed for
+ * every admin stays unmarked, so the next run retries it in full.
  */
 export function isSameUtcMonth(a: Date, b: Date): boolean {
   return (
     a.getUTCFullYear() === b.getUTCFullYear() &&
     a.getUTCMonth() === b.getUTCMonth()
   );
+}
+
+// ---------------------------------------------------------------------------
+// allSendsSucceeded — the "may we mark this condo as sent" gate
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether a batch of MonthlySummary sends succeeded completely — the only
+ * condition under which the route marks `lastMonthlySummarySentAt`. An empty
+ * batch (no ADMIN users to email) counts as succeeded: there was nothing
+ * that could fail. Any failure keeps the condo eligible for a full retry on
+ * the next run, rather than silently skipping it for the rest of the month
+ * (the bug this guards against: marking "sent" on a run where a transient
+ * Resend outage meant zero admins actually received anything).
+ */
+export function allSendsSucceeded(results: { success: boolean }[]): boolean {
+  return results.every((r) => r.success);
 }
 
 // ---------------------------------------------------------------------------
