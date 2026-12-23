@@ -5,6 +5,7 @@ import type { NextAuthConfig } from "next-auth";
 import type { UserRole } from "@prisma/client";
 import { sendMagicLinkEmail } from "@/lib/auth/email";
 import { rateLimitMagicLink } from "@/lib/auth/rate-limit";
+import { resolveVerificationEmailPlan } from "@/lib/auth/verification-email";
 import { sendEmail } from "@/services/email.service";
 
 const authConfig: NextAuthConfig = {
@@ -26,51 +27,35 @@ const authConfig: NextAuthConfig = {
       sendVerificationRequest: async ({ identifier, url, provider }) => {
         await rateLimitMagicLink(identifier);
 
-        // A user who has never signed in before (lastLoginAt is still null —
-        // set exclusively by the jwt callback above, on sign-in) is a
-        // brand-new invite activating their account for the first time:
-        // send the branded Welcome template (#60/#92) instead of the plain
-        // sign-in email every *returning* user gets. `url` is Auth.js's own,
-        // already-hashed-and-stored verification link — never regenerate a
-        // token by hand here (see git history on #92 for why that breaks).
-        const user = await prisma.user.findUnique({
-          where: { email: identifier },
-          select: {
-            id: true,
-            name: true,
-            lastLoginAt: true,
-            condominiumId: true,
-            ownedUnits: { select: { identifier: true }, take: 1 },
-            tenantUnit: { select: { identifier: true } },
-          },
-        });
+        // See lib/auth/verification-email.ts for why this decision lives in
+        // its own importable function rather than inline here. `url` is
+        // Auth.js's own, already-hashed-and-stored verification link —
+        // never regenerate a token by hand (see git history on #92 for why
+        // that breaks).
+        const plan = await resolveVerificationEmailPlan(
+          prisma,
+          identifier,
+          url,
+          provider.maxAge ?? 24 * 60 * 60,
+        );
 
-        if (user && user.lastLoginAt === null) {
-          if (process.env.E2E_TESTING === "true") return;
+        if (plan.kind === "skip") return;
 
-          const condominium = await prisma.condominium.findUnique({
-            where: { id: user.condominiumId },
-            select: { name: true, address: true },
-          });
-
-          await sendEmail(prisma, {
-            to: identifier,
-            template: "WELCOME",
-            locale: "pt", // Welcome is bilingual (PT+EN) — locale is unused by it
-            condominiumId: user.condominiumId,
-            recipientId: user.id,
-            data: {
-              recipientName: user.name,
-              unitIdentifier:
-                user.tenantUnit?.identifier ??
-                user.ownedUnits[0]?.identifier ??
-                "—",
-              condominiumName: condominium?.name ?? "Condominium",
-              condominiumAddress: condominium?.address ?? undefined,
-              magicLinkUrl: url,
-              expiresIn: (provider.maxAge ?? 24 * 60 * 60) / 3600,
-            },
-          });
+        if (plan.kind === "welcome") {
+          try {
+            await sendEmail(prisma, {
+              to: identifier,
+              template: "WELCOME",
+              locale: "pt", // Welcome is bilingual (PT+EN) — locale unused by it
+              condominiumId: plan.condominiumId,
+              recipientId: plan.recipientId,
+              data: plan.data,
+            });
+          } catch (err) {
+            // Non-blocking per #92: a transient Welcome-email failure must
+            // never fail the sign-in/invite request that triggered it.
+            console.error("[auth] Failed to send Welcome email:", err);
+          }
           return;
         }
 
