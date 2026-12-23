@@ -51,21 +51,21 @@ All emails share a common structure:
 
 ### Email Design Tokens
 
-| Token | Value | Notes |
-|---|---|---|
-| Max width | 600px | Standard email width |
-| Background | `#F8FAFC` | Light gray outer background |
-| Card background | `#FFFFFF` | White content area |
-| Header background | `#2A3F6F` | Primary navy |
-| Header text | `#FFFFFF` | White on navy |
-| Body text | `#0F172A` | Dark foreground |
-| Muted text | `#64748B` | Secondary text, footer |
-| CTA button | `#2A3F6F` bg, `#FFFFFF` text | Primary action |
-| Link color | `#0EA5E9` | Accent blue |
-| Border | `#E2E8F0` | Dividers |
-| Font | System font stack | `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif` |
-| Body font size | 16px | |
-| Small text | 14px | Captions, footer |
+| Token             | Value                        | Notes                                                               |
+| ----------------- | ---------------------------- | ------------------------------------------------------------------- |
+| Max width         | 600px                        | Standard email width                                                |
+| Background        | `#F8FAFC`                    | Light gray outer background                                         |
+| Card background   | `#FFFFFF`                    | White content area                                                  |
+| Header background | `#2A3F6F`                    | Primary navy                                                        |
+| Header text       | `#FFFFFF`                    | White on navy                                                       |
+| Body text         | `#0F172A`                    | Dark foreground                                                     |
+| Muted text        | `#64748B`                    | Secondary text, footer                                              |
+| CTA button        | `#2A3F6F` bg, `#FFFFFF` text | Primary action                                                      |
+| Link color        | `#0EA5E9`                    | Accent blue                                                         |
+| Border            | `#E2E8F0`                    | Dividers                                                            |
+| Font              | System font stack            | `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif` |
+| Body font size    | 16px                         |                                                                     |
+| Small text        | 14px                         | Captions, footer                                                    |
 
 **Rationale:** Email clients have limited CSS support. We use system fonts (no web fonts), table-based layouts, and inline styles. Colors match the app palette for brand consistency.
 
@@ -211,6 +211,7 @@ charge) holds either way, only the lookup path differs.]
 ```
 
 **Type badge styling:**
+
 - INFO: Blue background, ℹ️ icon
 - WARNING: Amber background, ⚠️ icon
 - URGENT: Red background, 🚨 icon
@@ -548,6 +549,6 @@ Admins can preview how emails look before the system sends them:
 
 ## Open questions
 
-1. **Bilingual approach:** Full bilingual in every email (PT + EN side by side) or send in recipient's preferred language? → *Recommendation: Send in recipient's preferred language (from user.locale field). Simpler, cleaner, and respects the user's choice. Bilingual only for the welcome email (since we don't know preference yet).*
-2. **Email sending domain:** Which domain for the "from" address? → *[Tech question for Senior Dev — affects Resend setup]*
-3. **Retry policy — RESOLVED (2026-12-18, see #56):** 3 retries with exponential backoff (1s / 4s / 16s). Each outgoing email is tracked through a `PENDING → SENT` or `PENDING → FAILED` status. *UX note (unchanged): the admin-facing email log must show this final per-message status (Sent / Failed) so a failed delivery is visible and actionable rather than silent; intermediate retry attempts don't need their own UI state — only the terminal outcome.*
+1. **Bilingual approach:** Full bilingual in every email (PT + EN side by side) or send in recipient's preferred language? → _Recommendation: Send in recipient's preferred language (from user.locale field). Simpler, cleaner, and respects the user's choice. Bilingual only for the welcome email (since we don't know preference yet)._
+2. **Email sending domain:** Which domain for the "from" address? → _[Tech question for Senior Dev — affects Resend setup]_
+3. **Retry policy — RESOLVED (2026-12-18, see #56):** 3 retries with exponential backoff (1s / 4s / 16s). Each outgoing email is tracked through a `PENDING → SENT` or `PENDING → FAILED` status. _UX note (unchanged): the admin-facing email log must show this final per-message status (Sent / Failed) so a failed delivery is visible and actionable rather than silent; intermediate retry attempts don't need their own UI state — only the terminal outcome._
