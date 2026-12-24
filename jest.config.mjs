@@ -12,6 +12,5 @@ export default createJestConfig({
     "^@/(.*)$": "<rootDir>/$1",
   },
   testMatch: ["<rootDir>/**/*.test.tsx", "<rootDir>/lib/**/*.test.ts"],
-  testPathIgnorePatterns: ["/node_modules/", "/.next/", "/e2e/", "/.claude/worktrees/"],
-  transformIgnorePatterns: [],
+  testPathIgnorePatterns: ["/node_modules/", "/.next/", "/e2e/"],
 });
