@@ -102,6 +102,11 @@ async function runTests() {
     assert(html.includes("<strong>"), "Bold should render");
     assert(html.includes("<em>"), "Italic should render");
     assert(html.includes("<a"), "Link should render");
+    assert(html.includes('target="_blank"'), "Links should open in new tab");
+    assert(
+      html.includes('rel="noopener noreferrer"'),
+      "Links should have noopener noreferrer for security",
+    );
     assert(html.includes("<h2>"), "Heading should render");
   });
 
