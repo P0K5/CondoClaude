@@ -127,7 +127,11 @@ async function notifyBudgetActivation(
       );
       if (!ordinaryCharge) {
         // Unit wasn't part of this month's distribution (shouldn't happen
-        // for an active unit, but never block other owners' emails on it).
+        // for an active unit, but never block other owners' emails on it) —
+        // logged so a silent skip is still observable (AI review on #338).
+        console.error(
+          `[budget.service] notifyBudgetActivation: no first-month ordinary charge found for unit ${unit.id} (budget ${budget.id}) — skipping this owner's email.`,
+        );
         continue;
       }
       const rfCharge = rfQuota?.charges.find((c) => c.unitId === unit.id);
