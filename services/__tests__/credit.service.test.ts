@@ -960,6 +960,99 @@ async function runTests() {
     }
   });
 
+  await test("applyCreditsToUnit sends one CreditApplied per charge when credit covers multiple charges (PR #338 PM review fix)", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const entries: MockCreditEntry[] = [
+        {
+          id: "e1",
+          condominiumId: "condo-1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal(100),
+          source: "MANUAL",
+          sourceRef: null,
+          relatedPaymentId: null,
+          notes: null,
+          createdAt: BASE_DATE,
+          updatedAt: BASE_DATE,
+        },
+      ];
+      // Two outstanding charges, earliest-due first (the mock's charge.findMany
+      // doesn't itself sort — see buildPrismaMock — so insertion order must
+      // already match the dueDate-ascending order both getOutstandingCharges
+      // and registerPayment's FIFO allocation rely on).
+      const charges = [
+        makeCharge({
+          id: "c1",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal("80.00"),
+          condominiumId: "condo-1",
+          dueDate: new Date(2026, 4, 1),
+          quotaDescription: "Quota Ordinária — Maio 2026",
+        }),
+        makeCharge({
+          id: "c2",
+          unitId: "unit-1",
+          amount: new Prisma.Decimal("50.00"),
+          condominiumId: "condo-1",
+          dueDate: new Date(2026, 5, 1),
+          quotaDescription: "Quota Ordinária — Junho 2026",
+        }),
+      ];
+      const prisma = buildPrismaMock({
+        creditEntries: entries,
+        charges,
+        unitCondominiumId: "condo-1",
+      });
+
+      // balance=100, totalOutstanding=130 -> amountToApply=100, FIFO:
+      // c1 (80) fully covered, c2 gets the remaining 20 (partial).
+      const result = await applyCreditsToUnit(prisma, "unit-1", "user-1");
+      assert(
+        result.creditConsumed.equals(new Prisma.Decimal(100)),
+        `expected 100 consumed, got ${result.creditConsumed}`,
+      );
+
+      const emailLogs = prisma._emailLogs();
+      assert(
+        emailLogs.length === 2,
+        `expected 2 CreditApplied emails (one per covered charge), got ${emailLogs.length}`,
+      );
+
+      type Payload = {
+        creditAmountApplied: string;
+        chargeAppliedTo: { label: string; period: string };
+        remainingCreditBalance?: string;
+      };
+      const payloads = emailLogs.map((l) => l["payload"] as Payload);
+      const forMay = payloads.find((p) =>
+        p.chargeAppliedTo.label.includes("Maio"),
+      );
+      const forJune = payloads.find((p) =>
+        p.chargeAppliedTo.label.includes("Junho"),
+      );
+      assert(
+        forMay !== undefined && forMay.creditAmountApplied === "€ 80,00",
+        `expected € 80,00 applied to May's charge, got ${forMay?.creditAmountApplied}`,
+      );
+      assert(
+        forJune !== undefined && forJune.creditAmountApplied === "€ 20,00",
+        `expected € 20,00 applied to June's charge (the FIFO remainder), not the ` +
+          `full € 100,00 — this is the exact misstatement flagged in AI review on ` +
+          `PR #338: a single email reporting the full amount next to only one ` +
+          `charge would overstate how much went to it, got ${forJune?.creditAmountApplied}`,
+      );
+      // balance - amountToApply = 100 - 100 = 0 -> omitted on every email, not
+      // just the last one.
+      assert(
+        payloads.every((p) => p.remainingCreditBalance === undefined),
+        "expected remainingCreditBalance omitted (zero) on every email",
+      );
+    } finally {
+      restore();
+    }
+  });
+
   await test("applyCreditsToUnit omits remainingCreditBalance when the balance reaches zero", async () => {
     const restore = resendAlwaysSucceeds();
     try {

@@ -22,27 +22,28 @@ import {
 } from "../lib/email-notification-format";
 
 /**
- * Send CreditApplied for a single applyCreditsToUnit() call. Non-blocking:
- * wrapped in try/catch by the caller, must never affect the credit
- * application it describes (which has already committed by the time this
- * runs).
+ * Send CreditApplied for ONE charge actually paid down by a credit
+ * application. Non-blocking: wrapped in try/catch by the caller, must never
+ * affect the credit application it describes (which has already committed
+ * by the time this runs).
  *
- * NOTE (flagged for PM review per issue #326): a single applyCreditsToUnit()
- * call can pay down MULTIPLE outstanding charges via one FIFO-allocated
- * CREDIT payment, but CreditApplied's `chargeAppliedTo` field only names
- * ONE charge. This fires exactly once per applyCreditsToUnit() call (same
- * granularity as the one UnitCreditEntry it writes) and shows the
- * earliest-due charge among those paid down — if more than one charge was
- * actually covered, the email under-reports which fees were paid. Open
- * question: should this instead send one email per covered charge, or list
- * every covered charge in a single email (would need a template change)?
+ * PM review (issue #326 / PR #338): a single applyCreditsToUnit() call can
+ * FIFO-allocate its credit across MULTIPLE outstanding charges
+ * (registerPayment's own `allocations`), but CreditApplied's copy says "we
+ * used your credit to pay one of your fees" and visually pairs
+ * `creditAmountApplied` with a single `chargeAppliedTo`. Reporting the FULL
+ * amount applied next to only the first charge would misstate how much went
+ * where whenever more than one charge is covered. So this function takes
+ * `amountApplied` as the amount applied to THIS charge specifically (not
+ * the total), and the caller (applyCreditsToUnit) sends one of these per
+ * allocation rather than one for the whole credit application.
  */
 async function notifyCreditApplied(
   prisma: PrismaClient,
   unitId: string,
   amountApplied: Prisma.Decimal,
   remainingBalance: Prisma.Decimal,
-  representativeChargeId: string,
+  chargeId: string,
 ): Promise<void> {
   const unit = await prisma.unit.findUniqueOrThrow({
     where: { id: unitId },
@@ -59,7 +60,7 @@ async function notifyCreditApplied(
   if (!owner?.email) return;
 
   const chargeDetail = await prisma.charge.findUniqueOrThrow({
-    where: { id: representativeChargeId },
+    where: { id: chargeId },
     select: {
       kind: true,
       dueDate: true,
@@ -278,25 +279,24 @@ export async function applyCreditsToUnit(
   });
 
   // Notify the owner — non-blocking: a failure here must never roll back or
-  // affect the credit application above, which has already committed.
-  // `outstanding` is ordered by dueDate ascending (see getOutstandingCharges),
-  // so [0] is the earliest-due charge — see notifyCreditApplied's docstring
-  // for the multi-charge caveat flagged for PM review. `outstanding.length`
-  // is already guaranteed > 0 here (step 3 above returns `empty` otherwise),
-  // but the guard is repeated explicitly rather than asserted away with `!`
-  // — this call site should never crash notifyCreditApplied's caller-side
-  // `.catch()` on an invariant that isn't visibly proven at the call site.
-  const representativeCharge = outstanding[0];
-  if (representativeCharge) {
+  // affect the credit application above, which has already committed. One
+  // email per charge actually covered (registerPayment's own FIFO
+  // `allocations`, same data already used for the Payment rows above),
+  // each reporting only the amount applied to THAT charge — see
+  // notifyCreditApplied's docstring for why a single email naming only one
+  // charge would misstate the amount whenever more than one charge is
+  // covered. Each allocation is notified independently so one failure never
+  // suppresses the others.
+  for (const allocation of result.allocations) {
     await notifyCreditApplied(
       prisma,
       unitId,
-      amountToApply,
+      allocation.allocated,
       balance.sub(amountToApply),
-      representativeCharge.id,
+      allocation.chargeId,
     ).catch((err) => {
       console.error(
-        `[credit.service] notifyCreditApplied failed for unit ${unitId}:`,
+        `[credit.service] notifyCreditApplied failed for unit ${unitId} charge ${allocation.chargeId}:`,
         err,
       );
     });
