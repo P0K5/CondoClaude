@@ -13,6 +13,7 @@ import {
 } from "@/lib/charge-description";
 import { translate } from "@/lib/translate";
 import { resolveLocale, formatEuro } from "@/lib/email-notification-format";
+import { isPenaltyEnabledForCharge } from "@/services/charge-penalty.service";
 
 // GET /api/cron/daily-financial-sweep
 // Protected by CRON_SECRET — called by Vercel Cron daily at 06:00 UTC
@@ -114,24 +115,13 @@ export async function GET(request: Request) {
         });
 
         for (const charge of overdueCharges) {
-          // Check penaltyEnabled:
-          // - BUDGET charges: check charge.quota.penaltyEnabled
-          // - ADJUSTMENT charges (quotaId may be null): if quotaId is null, walk parentChargeId
-          let penaltyEnabled = false;
-          if (charge.quota) {
-            penaltyEnabled = charge.quota.penaltyEnabled;
-          } else if (charge.kind === "ADJUSTMENT") {
-            // Walk parent charge to find the quota
-            if (charge.parentChargeId) {
-              const parent = await prisma.charge.findUnique({
-                where: { id: charge.parentChargeId },
-                include: { quota: { select: { penaltyEnabled: true } } },
-              });
-              penaltyEnabled = parent?.quota?.penaltyEnabled ?? true; // default true for rare edge case
-            } else {
-              penaltyEnabled = true; // rare edge case per spec
-            }
-          }
+          // Check penaltyEnabled (BUDGET: charge.quota.penaltyEnabled;
+          // quota-less ADJUSTMENT: walk parentChargeId) — shared with the
+          // overdue-reminders cron, see services/charge-penalty.service.ts.
+          const penaltyEnabled = await isPenaltyEnabledForCharge(
+            prisma,
+            charge,
+          );
 
           if (!penaltyEnabled) continue;
 

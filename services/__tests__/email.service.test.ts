@@ -18,6 +18,8 @@ import {
   RETRY_DELAYS_MS,
   TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER,
   type ReceiptEmailData,
+  type ReminderEmailData,
+  type MonthlySummaryEmailData,
 } from "../email.service";
 import { resend } from "../../lib/resend";
 import { translate } from "../../lib/translate";
@@ -828,7 +830,7 @@ async function runTests() {
 
     const result = await sendEmail(prisma, {
       to: "owner@example.com",
-      template: "REMINDER",
+      template: "ANNOUNCEMENT",
       locale: "pt",
       condominiumId: "condo-1",
       data: dummyReceiptData({ receiptNumber: "x" }),
@@ -836,7 +838,7 @@ async function runTests() {
 
     assert(
       !result.success,
-      "should fail — REMINDER template isn't implemented yet",
+      "should fail — ANNOUNCEMENT template isn't implemented yet",
     );
     const emailLogs = prisma._emailLogs();
     assert(
@@ -848,7 +850,7 @@ async function runTests() {
       `expected FAILED, got ${emailLogs[0]!.status}`,
     );
     assert(
-      emailLogs[0]!.subject === "(template not implemented: REMINDER)",
+      emailLogs[0]!.subject === "(template not implemented: ANNOUNCEMENT)",
       `expected a readable placeholder subject, got: ${emailLogs[0]!.subject}`,
     );
   });
@@ -1041,7 +1043,7 @@ async function runTests() {
       prisma,
       {
         to: "owner@example.com",
-        template: "REMINDER",
+        template: "ANNOUNCEMENT",
         locale: "pt",
         condominiumId: "condo-1",
         data: dummyReceiptData({ receiptNumber: "x" }),
@@ -1087,7 +1089,7 @@ async function runTests() {
       prisma,
       {
         to: "owner@example.com",
-        template: "REMINDER",
+        template: "ANNOUNCEMENT",
         locale: "pt",
         condominiumId: "condo-1",
         data: dummyReceiptData({ receiptNumber: "x" }),
@@ -1331,7 +1333,7 @@ async function runTests() {
   await test("resendEmail: returns the new EmailLog id, original row untouched", async () => {
     // This seeded row's failure reason ("boom") is an arbitrary, unrelated
     // prior failure — NOT one tagged with TEMPLATE_NOT_IMPLEMENTED_ERROR_MARKER
-    // — so the new render-failure guard below doesn't apply to it. REMINDER
+    // — so the new render-failure guard below doesn't apply to it. ANNOUNCEMENT
     // still has no implemented template (see renderTemplate's default case
     // — that's #56's explicit scope, not a bug here), so the resend attempt
     // itself fails too, but resendEmail should still create a new log row
@@ -1342,10 +1344,10 @@ async function runTests() {
     const prisma = buildPrismaMock();
     prisma._emailLogs().push({
       id: "log-original-failed",
-      type: "REMINDER",
+      type: "ANNOUNCEMENT",
       recipientEmail: "owner@example.com",
       recipientId: null,
-      subject: "Reminder",
+      subject: "Announcement",
       status: "FAILED",
       sentAt: null,
       error: "boom",
@@ -1357,7 +1359,7 @@ async function runTests() {
 
     const result = await resendEmail(prisma, "log-original-failed");
 
-    assert(!result.success, "REMINDER has no template yet, so this fails");
+    assert(!result.success, "ANNOUNCEMENT has no template yet, so this fails");
     assert(
       typeof result.emailLogId === "string" &&
         result.emailLogId !== "log-original-failed",
@@ -1385,12 +1387,12 @@ async function runTests() {
     const prisma = buildPrismaMock();
     const original = await sendEmail(prisma, {
       to: "owner@example.com",
-      template: "REMINDER",
+      template: "ANNOUNCEMENT",
       locale: "pt",
       condominiumId: "condo-1",
       data: dummyReceiptData({ receiptNumber: "x" }),
     });
-    assert(!original.success, "REMINDER has no template yet");
+    assert(!original.success, "ANNOUNCEMENT has no template yet");
 
     const originalLog = prisma
       ._emailLogs()
@@ -1489,6 +1491,152 @@ async function runTests() {
       );
     } finally {
       console.warn = originalWarn;
+      restore();
+    }
+  });
+
+  // ── REMINDER / MONTHLY_SUMMARY dispatch (#64) ───────────────────────────
+  // Covers renderTemplate's REMINDER/MONTHLY_SUMMARY cases through the real
+  // sendEmail() dispatch — not just rendering the React component directly
+  // (PaymentReminder.test.tsx does that), so a wiring mistake in
+  // renderTemplate's switch (wrong case, wrong subject, wrong cast) would
+  // actually fail here.
+
+  await test("sendEmail: REMINDER dispatches through renderTemplate and sends", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+      const data: ReminderEmailData = {
+        recipientName: "João Silva",
+        condominiumName: "Edifício Central",
+        condominiumAddress: "Rua das Flores, 12",
+        overdueCharges: [
+          {
+            label: "Quota Ordinária — Março 2026",
+            amount: "€ 450,00",
+            daysOverdue: 12,
+            penaltyEnabled: true,
+          },
+        ],
+        totalOverdue: "€ 450,00",
+        portalUrl: "https://app.condogest.pt/financial/payments",
+      };
+
+      const result = await sendEmail(prisma, {
+        to: "joao@example.com",
+        template: "REMINDER",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data,
+      });
+
+      assert(result.success, `expected success, got error: ${result.error}`);
+      const logs = prisma._emailLogs();
+      assert(logs.length === 1, `expected 1 EmailLog, got ${logs.length}`);
+      assert(
+        logs[0]!.type === "REMINDER",
+        `expected type REMINDER, got ${logs[0]!.type}`,
+      );
+      assert(
+        logs[0]!.status === "SENT",
+        `expected SENT, got ${logs[0]!.status}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  await test("sendEmail: MONTHLY_SUMMARY dispatches through renderTemplate and sends", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+      const data: MonthlySummaryEmailData = {
+        condominiumName: "Edifício Central",
+        condominiumAddress: "Rua das Flores, 12",
+        month: "Março",
+        year: 2026,
+        revenue: "€ 9.200,00",
+        expenses: "€ 3.400,00",
+        balance: "€ 5.800,00",
+        collectionRate: 72,
+        paidCount: 26,
+        totalCount: 36,
+        pendingCount: 5,
+        pendingAmount: "€ 2.100,00",
+        overdueCount: 5,
+        overdueAmount: "€ 1.500,00",
+        openTickets: 4,
+        resolvedTickets: 2,
+        reserveFund: "€ 8.450,00",
+        reserveFundHealthy: true,
+        dashboardUrl: "https://app.condogest.pt/admin/financial/reports",
+      };
+
+      const result = await sendEmail(prisma, {
+        to: "admin@example.com",
+        template: "MONTHLY_SUMMARY",
+        locale: "pt",
+        condominiumId: "condo-1",
+        data,
+      });
+
+      assert(result.success, `expected success, got error: ${result.error}`);
+      const logs = prisma._emailLogs();
+      assert(logs.length === 1, `expected 1 EmailLog, got ${logs.length}`);
+      assert(
+        logs[0]!.type === "MONTHLY_SUMMARY",
+        `expected type MONTHLY_SUMMARY, got ${logs[0]!.type}`,
+      );
+      assert(
+        logs[0]!.status === "SENT",
+        `expected SENT, got ${logs[0]!.status}`,
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  // ── Welcome email: sent successfully with magic link ─────────────────────────
+
+  await test("sendEmail: WELCOME email sent successfully", async () => {
+    const restore = resendAlwaysSucceeds();
+    try {
+      const prisma = buildPrismaMock();
+
+      const result = await sendEmail(prisma, {
+        to: "newowner@example.com",
+        template: "WELCOME",
+        locale: "pt",
+        condominiumId: "condo-1",
+        recipientId: "user-1",
+        data: {
+          recipientName: "João Silva",
+          unitIdentifier: "A01",
+          condominiumName: "Edifício Central",
+          condominiumAddress: "Rua das Flores, 12, Lisboa",
+          magicLinkUrl:
+            "https://app.condogest.pt/api/auth/callback/email?token=abc123&email=newowner@example.com",
+          expiresIn: 24,
+        },
+      });
+
+      assert(result.success, `expected success, got error: ${result.error}`);
+
+      const logs = prisma._emailLogs();
+      assert(logs.length === 1, `expected 1 email log, got ${logs.length}`);
+
+      const log = logs[0]!;
+      assert(log.type === "WELCOME", `expected type WELCOME, got ${log.type}`);
+      assert(
+        log.subject.includes("CondoGest"),
+        `expected subject to include 'CondoGest', got: ${log.subject}`,
+      );
+      assert(log.status === "SENT", `expected status SENT, got ${log.status}`);
+      assert(
+        log.recipientEmail === "newowner@example.com",
+        `expected recipient email newowner@example.com, got ${log.recipientEmail}`,
+      );
+    } finally {
       restore();
     }
   });

@@ -20,6 +20,12 @@ export interface OverdueCharge {
   label: string;
   amount: string;
   daysOverdue: number;
+  /** Whether a penalty may still be applied for this specific charge (see
+   * `Quota.penaltyEnabled`, walked up for quota-less ADJUSTMENT charges —
+   * services/charge-penalty.service.ts). Omit/false renders no penalty
+   * language at all for that line, per issue #64's "Update (2026-12-18)":
+   * never threaten a penalty where it doesn't apply. */
+  penaltyEnabled?: boolean;
 }
 
 export interface PaymentReminderProps {
@@ -87,6 +93,15 @@ export function PaymentReminder({
                   })}
                   )
                 </span>
+                {charge.penaltyEnabled ? (
+                  <span style={penaltyNoteStyle}>
+                    {" — "}
+                    {t(locale, {
+                      pt: "sujeito a penalidade",
+                      en: "subject to a penalty",
+                    })}
+                  </span>
+                ) : null}
               </Text>
             ))}
             <Hr style={hrStyle} />
@@ -106,6 +121,15 @@ export function PaymentReminder({
           en: "Please settle your outstanding payments.",
         })}
       </Text>
+
+      {overdueCharges.some((charge) => charge.penaltyEnabled) ? (
+        <Text style={mutedStyle}>
+          {t(locale, {
+            pt: "Os valores assinalados como “sujeito a penalidade” podem ter uma penalidade adicional aplicada caso o atraso se mantenha.",
+            en: "Amounts marked “subject to a penalty” may have an additional penalty applied if the delay continues.",
+          })}
+        </Text>
+      ) : null}
 
       <Button href={portalUrl} style={ctaButtonStyle}>
         {t(locale, { pt: "Ver detalhes", en: "View Details" })}
@@ -152,6 +176,11 @@ const chargeLineStyle: React.CSSProperties = {
 
 const mutedStyle: React.CSSProperties = {
   color: "#64748B",
+};
+
+const penaltyNoteStyle: React.CSSProperties = {
+  color: "#B45309",
+  fontWeight: 600,
 };
 
 const hrStyle: React.CSSProperties = {

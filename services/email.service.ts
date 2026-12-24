@@ -25,6 +25,10 @@ import {
   type PenaltyAppliedProps,
 } from "@/emails/PenaltyApplied";
 import { CreditApplied, type CreditAppliedProps } from "@/emails/CreditApplied";
+import { PaymentReminder } from "@/emails/PaymentReminder";
+import type { OverdueCharge } from "@/emails/PaymentReminder";
+import { MonthlySummary } from "@/emails/MonthlySummary";
+import { Welcome } from "@/emails/Welcome";
 import { describeCharge } from "@/lib/charge-description";
 import {
   buildReceiptLineItems,
@@ -71,12 +75,60 @@ export type MidYearRevisionEmailData = Omit<MidYearRevisionProps, "locale">;
 export type PenaltyAppliedEmailData = Omit<PenaltyAppliedProps, "locale">;
 export type CreditAppliedEmailData = Omit<CreditAppliedProps, "locale">;
 
+/** Per-owner data for the REMINDER template — sent by the overdue-reminders
+ * cron (#64). One email per owner, aggregating every OVERDUE charge of
+ * theirs the cron found. */
+export interface ReminderEmailData {
+  recipientName: string;
+  condominiumName: string;
+  condominiumAddress?: string;
+  overdueCharges: OverdueCharge[];
+  totalOverdue: string; // formatted, e.g. "€ 900,00"
+  portalUrl: string;
+}
+
+/** Per-condominium data for the MONTHLY_SUMMARY template — sent by the
+ * monthly-summary cron (#64) to every ADMIN user of the condominium. */
+export interface MonthlySummaryEmailData {
+  condominiumName: string;
+  condominiumAddress?: string;
+  month: string; // localized month name, e.g. "Março" / "March"
+  year: number;
+  revenue: string; // formatted
+  expenses: string; // formatted
+  balance: string; // formatted
+  collectionRate: number; // percentage, e.g. 72
+  paidCount: number;
+  totalCount: number;
+  pendingCount: number;
+  pendingAmount: string; // formatted
+  overdueCount: number;
+  overdueAmount: string; // formatted
+  openTickets: number;
+  resolvedTickets: number;
+  reserveFund: string; // formatted
+  reserveFundHealthy: boolean;
+  dashboardUrl: string;
+}
+
+export interface WelcomeEmailData {
+  recipientName: string;
+  unitIdentifier: string;
+  condominiumName: string;
+  condominiumAddress?: string;
+  magicLinkUrl: string;
+  expiresIn: number; // hours
+}
+
 export type EmailTemplateData =
   | ReceiptEmailData
   | AnnualBudgetActivationEmailData
   | MidYearRevisionEmailData
   | PenaltyAppliedEmailData
-  | CreditAppliedEmailData;
+  | CreditAppliedEmailData
+  | ReminderEmailData
+  | MonthlySummaryEmailData
+  | WelcomeEmailData;
 
 export interface SendEmailParams {
   to: string;
@@ -347,10 +399,53 @@ function renderTemplate(
         }),
       };
     }
-    // REMINDER, ANNOUNCEMENT, TICKET_NEW, TICKET_UPDATE, WELCOME and
-    // MONTHLY_SUMMARY templates are built by their own issues (see #56
-    // "Update (2026-12-18)") — the enum + EmailLog schema already support
-    // them so those issues don't each need their own Prisma migration.
+    case "REMINDER": {
+      const reminderData = data as ReminderEmailData;
+      const subject =
+        locale === "pt"
+          ? `[${reminderData.condominiumName}] Pagamentos em atraso`
+          : `[${reminderData.condominiumName}] Overdue payments`;
+      return {
+        subject,
+        react: React.createElement(PaymentReminder, {
+          locale,
+          ...reminderData,
+        }),
+      };
+    }
+    case "MONTHLY_SUMMARY": {
+      const summaryData = data as MonthlySummaryEmailData;
+      const subject =
+        locale === "pt"
+          ? `[${summaryData.condominiumName}] Resumo Mensal — ${summaryData.month} ${summaryData.year}`
+          : `[${summaryData.condominiumName}] Monthly Summary — ${summaryData.month} ${summaryData.year}`;
+      return {
+        subject,
+        react: React.createElement(MonthlySummary, {
+          locale,
+          ...summaryData,
+        }),
+      };
+    }
+    case "WELCOME": {
+      const welcomeData = data as WelcomeEmailData;
+      const subject = "Bem-vindo ao CondoGest / Welcome to CondoGest";
+      return {
+        subject,
+        react: React.createElement(Welcome, {
+          recipientName: welcomeData.recipientName,
+          unitIdentifier: welcomeData.unitIdentifier,
+          condominiumName: welcomeData.condominiumName,
+          condominiumAddress: welcomeData.condominiumAddress,
+          magicLinkUrl: welcomeData.magicLinkUrl,
+          expiresIn: welcomeData.expiresIn,
+        }),
+      };
+    }
+    // ANNOUNCEMENT, TICKET_NEW and TICKET_UPDATE templates are built by
+    // their own issues (see #56 "Update (2026-12-18)") — the enum +
+    // EmailLog schema already support them so those issues don't each
+    // need their own Prisma migration.
     default:
       throw new TemplateNotImplementedError(template);
   }

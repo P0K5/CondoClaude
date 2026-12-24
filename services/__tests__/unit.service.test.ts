@@ -94,6 +94,7 @@ function makeUser(
     createdAt: BASE_DATE,
     updatedAt: BASE_DATE,
     tenantUnitId: null,
+    overdueReminderOptOut: false,
     ...overrides,
   };
 }
