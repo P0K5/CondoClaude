@@ -2,6 +2,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import type { AuditAction } from "@prisma/client";
+import {
+  sendEmail,
+  buildPortalUrl,
+  type PenaltyAppliedEmailData,
+} from "@/services/email.service";
+import {
+  describeCharge,
+  type ChargeForDescription,
+} from "@/lib/charge-description";
+import { translate } from "@/lib/translate";
+import { resolveLocale, formatEuro } from "@/lib/email-notification-format";
 import { isPenaltyEnabledForCharge } from "@/services/charge-penalty.service";
 
 // GET /api/cron/daily-financial-sweep
@@ -9,6 +20,12 @@ import { isPenaltyEnabledForCharge } from "@/services/charge-penalty.service";
 //
 // 1. Mark PENDING/PARTIAL charges as OVERDUE when past dueDate (skip PENALTY kind)
 // 2. Materialize penalty charges for qualifying OVERDUE charges (idempotent)
+
+function formatDateDDMMYYYY(date: Date): string {
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${day}/${month}/${date.getFullYear()}`;
+}
 
 export async function GET(request: Request) {
   // --- Auth check (same pattern as old route) ---
@@ -56,6 +73,8 @@ export async function GET(request: Request) {
       },
       select: {
         id: true,
+        name: true,
+        address: true,
         penaltyGracePeriodDays: true,
         penaltyType: true,
         penaltyValue: true,
@@ -84,7 +103,14 @@ export async function GET(request: Request) {
             },
           },
           include: {
-            quota: { select: { penaltyEnabled: true } },
+            quota: { select: { penaltyEnabled: true, description: true } },
+            unit: {
+              select: {
+                currentOwner: {
+                  select: { id: true, name: true, email: true, locale: true },
+                },
+              },
+            },
           },
         });
 
@@ -148,6 +174,61 @@ export async function GET(request: Request) {
           });
 
           penaltiesCreated++;
+
+          // Notify the unit's current owner — non-blocking: wrapped in its
+          // own try/catch so a send failure for THIS unit never aborts the
+          // loop over the rest of overdueCharges (issue #326's explicit
+          // requirement for this cron route).
+          try {
+            const owner = charge.unit.currentOwner;
+            if (owner?.email) {
+              const locale = resolveLocale(owner.locale);
+              const tCharge = await translate.getTranslations({
+                locale,
+                namespace: "payments.charge",
+              });
+              const chargeForDescription: ChargeForDescription = {
+                kind: charge.kind,
+                quota: charge.quota
+                  ? { description: charge.quota.description }
+                  : null,
+                parentCharge: null,
+              };
+              const originalLabel = describeCharge(
+                chargeForDescription,
+                tCharge,
+              );
+              const totalNowDue = outstanding.add(penaltyAmount);
+
+              const data: PenaltyAppliedEmailData = {
+                recipientName: owner.name,
+                condominiumName: condo.name,
+                condominiumAddress: condo.address || undefined,
+                originalCharge: {
+                  label: originalLabel,
+                  amount: formatEuro(outstanding),
+                  dueDate: formatDateDDMMYYYY(charge.dueDate),
+                },
+                penaltyAmount: formatEuro(penaltyAmount),
+                totalNowDue: formatEuro(totalNowDue),
+                portalUrl: buildPortalUrl(locale, "/financial/payments"),
+              };
+
+              await sendEmail(prisma, {
+                to: owner.email,
+                template: "PENALTY_APPLIED",
+                locale,
+                condominiumId: condo.id,
+                recipientId: owner.id,
+                data,
+              });
+            }
+          } catch (emailErr) {
+            console.error(
+              `[cron/daily-financial-sweep] Failed to send PenaltyApplied for charge ${charge.id}:`,
+              emailErr,
+            );
+          }
         }
       } catch (err) {
         errors.push(
