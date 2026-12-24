@@ -12,9 +12,6 @@ export default createJestConfig({
     "^@/(.*)$": "<rootDir>/$1",
   },
   testMatch: ["<rootDir>/**/*.test.tsx", "<rootDir>/lib/**/*.test.ts"],
-  testPathIgnorePatterns: ["/node_modules/", "/.next/", "/e2e/"],
-  extensionsToTreatAsEsm: [".ts", ".tsx"],
-  transformIgnorePatterns: [
-    "node_modules/(?!(react-markdown|remark-gfm|rehype-sanitize|mdast-util-to-jsx-runtime)/)",
-  ],
+  testPathIgnorePatterns: ["/node_modules/", "/.next/", "/e2e/", "/.claude/worktrees/"],
+  transformIgnorePatterns: [],
 });
