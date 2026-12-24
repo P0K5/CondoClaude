@@ -20,7 +20,7 @@ interface MarkdownContentProps {
  * Sanitization schema for allowed HTML elements
  * Whitelists only safe elements: bold, italic, lists, links, h2/h3, horizontal rules
  */
-const sanitizationSchema = {
+export const sanitizationSchema = {
   ...defaultSchema,
   attributes: {
     ...defaultSchema.attributes,
