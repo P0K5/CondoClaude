@@ -11,8 +11,6 @@ import {
   BarChart3,
   Building2,
   Users,
-  Megaphone,
-  Ticket,
   Settings,
   ChevronLeft,
   ChevronRight,
@@ -48,11 +46,16 @@ const NAV_SECTIONS: NavSection[] = [
     sectionKey: "financial",
     labelKey: "financial",
     items: [
-      { key: "budgets", href: "/financial/budgets", icon: Landmark, labelKey: "budgets" },
+      {
+        key: "budgets",
+        href: "/financial/budgets",
+        icon: Landmark,
+        labelKey: "budgets",
+      },
       { key: "fees", href: "/financial/fees", icon: Receipt, labelKey: "fees" },
       {
         key: "payments",
-        href: "/admin/payments",
+        href: "/financial/payments",
         icon: CreditCard,
         labelKey: "payments",
       },
@@ -64,7 +67,7 @@ const NAV_SECTIONS: NavSection[] = [
       },
       {
         key: "reports",
-        href: "/admin/reports",
+        href: "/financial/reports",
         icon: BarChart3,
         labelKey: "reports",
       },
@@ -88,29 +91,14 @@ const NAV_SECTIONS: NavSection[] = [
       },
     ],
   },
-  {
-    sectionKey: "communication",
-    labelKey: "communication",
-    items: [
-      {
-        key: "announcements",
-        href: "/admin/announcements",
-        icon: Megaphone,
-        labelKey: "announcements",
-      },
-      {
-        key: "tickets",
-        href: "/admin/tickets",
-        icon: Ticket,
-        labelKey: "tickets",
-      },
-    ],
-  },
+  // "communication" (Announcements/Tickets) intentionally omitted — Epic
+  // 8/9 haven't built those pages yet (#341); re-add once they exist
+  // instead of linking to routes that 404.
 ];
 
 const SETTINGS_ITEM: NavItem = {
   key: "settings",
-  href: "/admin/settings",
+  href: "/settings",
   icon: Settings,
   labelKey: "settings",
 };
@@ -139,12 +127,7 @@ interface NavLinkProps {
   onNavigate?: () => void;
 }
 
-function NavLink({
-  item,
-  isExpanded,
-  currentPath,
-  onNavigate,
-}: NavLinkProps) {
+function NavLink({ item, isExpanded, currentPath, onNavigate }: NavLinkProps) {
   const t = useTranslations("navigation.admin");
   const Icon = item.icon;
 
@@ -166,7 +149,7 @@ function NavLink({
               "before:absolute before:left-0 before:top-0 before:h-full before:w-[3px]",
               "before:rounded-l-sm before:bg-accent",
             ]
-          : "text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground"
+          : "text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground",
       )}
       aria-current={isActive ? "page" : undefined}
     >
@@ -175,7 +158,7 @@ function NavLink({
           "h-5 w-5 shrink-0",
           isActive
             ? "text-primary-foreground"
-            : "text-primary-foreground/70 group-hover:text-primary-foreground"
+            : "text-primary-foreground/70 group-hover:text-primary-foreground",
         )}
         aria-hidden="true"
       />
@@ -200,7 +183,10 @@ function SidebarNav({
   const t = useTranslations("navigation");
 
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Admin navigation">
+    <nav
+      className="flex-1 overflow-y-auto px-3 py-4"
+      aria-label="Admin navigation"
+    >
       {/* Top-level items */}
       <div className="space-y-0.5">
         {NAV_ITEMS_TOP.map((item) => (
@@ -280,7 +266,7 @@ function SidebarHeader({
             "flex h-8 w-8 items-center justify-center rounded-md",
             "text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground",
             "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            !isExpanded && "mx-auto"
+            !isExpanded && "mx-auto",
           )}
           aria-label={t("toggleSidebar")}
         >
@@ -297,7 +283,7 @@ function SidebarHeader({
           className={cn(
             "ml-auto flex h-8 w-8 items-center justify-center rounded-md",
             "text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground",
-            "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
           aria-label={t("closeMenu")}
         >
@@ -346,7 +332,7 @@ export function AdminSidebar({
         className={cn(
           "hidden lg:flex flex-col fixed inset-y-0 left-0 z-30",
           "bg-primary transition-all duration-300",
-          isExpanded ? "w-64" : "w-16"
+          isExpanded ? "w-64" : "w-16",
         )}
         aria-label="Admin sidebar"
       >
@@ -357,10 +343,7 @@ export function AdminSidebar({
           onToggle={onToggleExpanded}
           onClose={onCloseMobile}
         />
-        <SidebarNav
-          isExpanded={isExpanded}
-          currentPath={currentPath}
-        />
+        <SidebarNav isExpanded={isExpanded} currentPath={currentPath} />
         <SidebarFooter isExpanded={isExpanded} currentPath={currentPath} />
       </aside>
 
@@ -368,7 +351,7 @@ export function AdminSidebar({
       <aside
         className={cn(
           "hidden md:flex lg:hidden flex-col fixed inset-y-0 left-0 z-30",
-          "bg-primary w-16 hover:w-64 group/tablet transition-all duration-300 overflow-hidden"
+          "bg-primary w-16 hover:w-64 group/tablet transition-all duration-300 overflow-hidden",
         )}
         aria-label="Admin sidebar"
       >
@@ -379,10 +362,7 @@ export function AdminSidebar({
           onToggle={onToggleExpanded}
           onClose={onCloseMobile}
         />
-        <SidebarNav
-          isExpanded={false}
-          currentPath={currentPath}
-        />
+        <SidebarNav isExpanded={false} currentPath={currentPath} />
         <SidebarFooter isExpanded={false} currentPath={currentPath} />
       </aside>
 
