@@ -17,7 +17,10 @@ export default async function ReportsPage({ params }: ReportsPageProps) {
   }
 
   if (session.user.role !== "ADMIN") {
-    return redirect({ href: "/dashboard", locale });
+    return redirect({
+      href: { pathname: "/auth/error", query: { error: "AccessDenied" } },
+      locale,
+    });
   }
 
   const t = await getTranslations({ locale, namespace: "financial.reports" });
