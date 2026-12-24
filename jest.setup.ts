@@ -56,3 +56,48 @@ jest.mock("next-intl/server", () => ({
   getLocale: jest.fn(async () => "pt"),
   setRequestLocale: jest.fn(),
 }));
+// react-markdown is ESM-only too
+jest.mock("react-markdown", () => {
+  const React = require("react");
+  return {
+    __esModule: true,
+    default: ({ children, components }: any) => {
+      // Simple mock that renders children as-is for testing
+      if (typeof children === "string") {
+        // Parse simple markdown-like patterns for testing
+        let html = children
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/\*(.+?)\*/g, "<em>$1</em>")
+          .replace(
+            /\[(.+?)\]\((.+?)\)/g,
+            `<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>`,
+          )
+          .replace(/^#{3}\s(.+?)$/gm, "<h3>$1</h3>")
+          .replace(/^#{2}\s(.+?)$/gm, "<h2>$1</h2>")
+          .replace(/^-\s(.+?)$/gm, "<li>$1</li>")
+          .replace(/^(\d+)\.\s(.+?)$/gm, "<li>$2</li>")
+          .replace(/(<li>[\s\S]*<\/li>)/g, (match) => {
+            const tag = /^\d+\. /.test(children) ? "ol" : "ul";
+            return `<${tag}>${match}</${tag}>`;
+          })
+          .replace(/^-{3,}$/gm, "<hr />");
+        return React.createElement("div", {
+          dangerouslySetInnerHTML: { __html: html },
+        });
+      }
+      return React.createElement("div", null, children);
+    },
+  };
+});
+jest.mock("rehype-sanitize", () => ({
+  __esModule: true,
+  default: undefined,
+  defaultSchema: {
+    attributes: {},
+    tagNames: [],
+  },
+}));
+jest.mock("remark-gfm", () => ({
+  __esModule: true,
+  default: () => {},
+}));
